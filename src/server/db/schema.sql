@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS users (
   identity_status TEXT NOT NULL DEFAULT 'Pending' CHECK (identity_status IN ('Verified', 'Pending', 'Rejected')),
   selfie_url TEXT,
   id_document_url TEXT,
+  custom_designation TEXT,
+  assigned_shift TEXT,
+  allowed_pages JSONB NOT NULL DEFAULT '[]'::jsonb,
   availability_status TEXT NOT NULL DEFAULT 'Offline' CHECK (availability_status IN ('Online', 'Busy', 'Offline')),
   availability JSONB NOT NULL DEFAULT '{}'::jsonb,
   rating NUMERIC(4,2) NOT NULL DEFAULT 0,
@@ -70,6 +73,9 @@ CREATE TABLE IF NOT EXISTS users (
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS selfie_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS id_document_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_designation TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS assigned_shift TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_pages JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, status);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(LOWER(email));

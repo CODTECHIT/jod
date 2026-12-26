@@ -2816,54 +2816,31 @@ export const AdminScreensPart2: React.FC = () => {
               ? 'Marketing'
               : 'Moderator';
 
+      let createdId = '';
       try {
-        await api('/api/admin/staff', {
+        const res = await api('/api/admin/staff', {
           method: 'POST',
-          body: JSON.stringify({ name: staffName, email: staffEmail, mobile: staffMobile, role: mappedRole }),
-        });
-      } catch {
-        // local fallback when running static
-      }
-
-      const newStaffId = `u-staff-${Date.now()}`;
-      updateDb((prev) => ({
-        ...prev,
-        users: [
-          {
-            ...prev.users[0],
-            id: newStaffId,
-            jodId: `JOD-ST-${Math.floor(100 + Math.random() * 899)}`,
-            role: 'admin',
-            name: staffName.trim(),
-            displayName: staffName.trim(),
-            email: staffEmail.trim(),
-            mobile: staffMobile.trim(),
-            adminRole: mappedRole,
+          body: JSON.stringify({
+            name: staffName,
+            email: staffEmail,
+            mobile: staffMobile,
+            role: mappedRole,
             customDesignation: finalDesignation,
+            assignedShift: staffShift,
             allowedPages: staffPages,
-            twoFactorEnabled: true,
-            status: 'Active',
-            createdAt: 'Today',
-          } as any,
-          ...prev.users,
-        ],
-        auditLogs: [
-          {
-            id: `al-${Date.now()}`,
-            code: `STF-${Math.floor(1000 + Math.random() * 8999)}`,
-            adminName: 'Super Admin',
-            module: 'Staff Management',
-            action: `Added staff ${staffName.trim()} (${finalDesignation}) • Pages: ${staffPages.length}`,
-            timestamp: 'Just now',
-            result: 'Success',
-          },
-          ...prev.auditLogs,
-        ],
-      }));
-      setAttendanceMap((prev) => ({
-        ...prev,
-        [newStaffId]: { shift: staffShift, checkIn: '09:00 AM', checkOut: '—', status: 'On Shift' },
-      }));
+          }),
+        });
+        createdId = res?.staff?.id || '';
+      } catch (err: any) {
+        notify(err?.message || 'Unable to create staff account', 'error');
+        return;
+      }
+      if (createdId) {
+        setAttendanceMap((prev) => ({
+          ...prev,
+          [createdId]: { shift: staffShift, checkIn: '09:00 AM', checkOut: '—', status: 'On Shift' },
+        }));
+      }
 
       setStaffName('');
       setStaffEmail('');

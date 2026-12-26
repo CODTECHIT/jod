@@ -1452,10 +1452,11 @@ async function startServer() {
   });
 
   app.post('/api/tickets', requireAuth, (req: AuthedRequest, res) => {
-    const { category, subject, description } = req.body as {
+    const { category, subject, description, attachmentUrl } = req.body as {
       category?: string;
       subject?: string;
       description?: string;
+      attachmentUrl?: string;
     };
     const s = store.getState();
     const user = s.users.find((u) => u.id === req.auth!.userId);
@@ -1475,6 +1476,7 @@ async function startServer() {
       priority: 'Normal' as const,
       assignedTo: 'Support 01',
       status: 'Under review' as const,
+      attachmentUrl: attachmentUrl || undefined,
       createdAt: formatDateTime(),
       messages: [
         {
@@ -1919,12 +1921,80 @@ async function startServer() {
     res.json({ campaign: nc });
   });
 
+  app.post('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
+    const { role, name, city, purchasedCoins } = req.body as {
+      role?: 'male' | 'female';
+      name?: string;
+      city?: string;
+      purchasedCoins?: number;
+    };
+    if (!role || !name?.trim()) {
+      res.status(400).json({ error: 'Role and name are required.' });
+      return;
+    }
+    const s = store.getState();
+    const num = store.nextId('user');
+    const prefix = role === 'female' ? 'F' : 'M';
+    const cleanName = name.trim();
+    const newUser: UserAccount = {
+      ...s.users.find((u) => u.role === 'admin')!,
+      id: `u-${prefix.toLowerCase()}${num}`,
+      jodId: `JOD-${prefix}${num}`,
+      role,
+      adminRole: undefined,
+      name: cleanName,
+      displayName: cleanName.split(' ')[0],
+      email: `${prefix.toLowerCase()}${num}@jod.example`,
+      mobile: `+91 98480 ${String(10000 + (num % 89999))}`,
+      passwordHash: hashPassword('Jod@2026'),
+      dob: '15 / 05 / 1998',
+      age: 26,
+      city: city?.trim() || 'Hyderabad',
+      languages: ['English', 'Hindi'],
+      interests: ['Music', 'Travel'],
+      bio: role === 'female' ? 'Verified creator on JOD.' : 'Member on JOD.',
+      avatarUrl: '',
+      photos: [],
+      mobileVerified: true,
+      emailVerified: true,
+      ageConsentAccepted: true,
+      status: 'Active',
+      createdAt: formatShortDate(),
+      purchasedCoins: role === 'male' ? Math.max(0, Number(purchasedCoins) || 500) : 0,
+      bonusCoins: 0,
+      verificationStatus: 'Approved',
+      selfieStatus: 'Verified',
+      identityStatus: 'Verified',
+      availabilityStatus: role === 'female' ? 'Online' : 'Offline',
+      availability: {
+        online: role === 'female',
+        acceptChat: role === 'female',
+        audioCalls: role === 'female',
+        videoCalls: role === 'female',
+        randomMatching: role === 'female',
+        groupRequests: role === 'female',
+      },
+      availableEarnings: 0,
+      pendingEarnings: 0,
+      lifetimeEarnings: 0,
+      totalPaid: 0,
+      todayEarnings: 0,
+    };
+    s.users.unshift(newUser);
+    store.addAudit(getAdminActor(req), 'Users', `Created ${role} user ${newUser.displayName} (${newUser.jodId})`);
+    store.commit('state:updated', { type: 'admin-user-created', userId: newUser.id });
+    res.json({ user: store.sanitizeUser(newUser) });
+  });
+
   app.post('/api/admin/staff', requireAdmin, (req: AuthedRequest, res) => {
-    const { name, email, mobile, role } = req.body as {
+    const { name, email, mobile, role, customDesignation, assignedShift, allowedPages } = req.body as {
       name?: string;
       email?: string;
       mobile?: string;
       role?: UserAccount['adminRole'];
+      customDesignation?: string;
+      assignedShift?: string;
+      allowedPages?: string[];
     };
     if (!name?.trim() || !email?.trim()) {
       res.status(400).json({ error: 'Name and email are required.' });
@@ -1941,6 +2011,9 @@ async function startServer() {
       email: email.trim().toLowerCase(),
       mobile: mobile?.trim() || '+91 90000 00099',
       adminRole: role || 'Moderator',
+      customDesignation: customDesignation?.trim() || role || 'Moderator',
+      assignedShift: assignedShift || '09:00 AM – 06:00 PM',
+      allowedPages: Array.isArray(allowedPages) ? allowedPages : [],
       twoFactorEnabled: false,
       status: 'Active',
       createdAt: formatShortDate(),

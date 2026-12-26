@@ -185,6 +185,9 @@ function rowToUser(r: any): UserAccount {
     identityStatus: r.identity_status,
     selfieUrl: r.selfie_url || undefined,
     idDocumentUrl: r.id_document_url || undefined,
+    customDesignation: r.custom_designation || undefined,
+    assignedShift: r.assigned_shift || undefined,
+    allowedPages: Array.isArray(r.allowed_pages) ? r.allowed_pages : [],
     availabilityStatus: r.availability_status,
     availability: r.availability || {
       online: false,
@@ -351,14 +354,14 @@ class JodPgStore {
             purchased_coins, bonus_coins, free_audio_seconds, free_video_seconds,
             free_chat_messages, free_talk_expiry, daily_check_in_day, last_check_in_date,
             favourites, verification_status, verification_rejection_reason, verification_next_step,
-            selfie_status, identity_status, selfie_url, id_document_url, availability_status, availability, rating, rating_count,
+            selfie_status, identity_status, selfie_url, id_document_url, custom_designation, assigned_shift, allowed_pages, availability_status, availability, rating, rating_count,
             available_earnings, pending_earnings, lifetime_earnings, total_paid, today_earnings,
             featured_placement, featured_priority, is_featured, privacy, notification_settings,
             blocked_user_ids, two_factor_enabled
           ) VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16,$17::jsonb,$18,
             $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35::jsonb,$36,$37,$38,
-            $39,$40,$41,$42,$43,$44::jsonb,$45,$46,$47,$48,$49,$50,$51,$52,$53,$54,$55::jsonb,$56::jsonb,$57::jsonb,$58
+            $39,$40,$41,$42,$43,$44,$45::jsonb,$46,$47::jsonb,$48,$49,$50,$51,$52,$53,$54,$55,$56,$57,$58::jsonb,$59::jsonb,$60::jsonb,$61
           )
           ON CONFLICT (id) DO UPDATE SET
             jod_id=EXCLUDED.jod_id, role=EXCLUDED.role, admin_role=EXCLUDED.admin_role,
@@ -380,6 +383,8 @@ class JodPgStore {
             verification_next_step=EXCLUDED.verification_next_step,
             selfie_status=EXCLUDED.selfie_status, identity_status=EXCLUDED.identity_status,
             selfie_url=EXCLUDED.selfie_url, id_document_url=EXCLUDED.id_document_url,
+            custom_designation=EXCLUDED.custom_designation, assigned_shift=EXCLUDED.assigned_shift,
+            allowed_pages=EXCLUDED.allowed_pages,
             availability_status=EXCLUDED.availability_status, availability=EXCLUDED.availability,
             rating=EXCLUDED.rating, rating_count=EXCLUDED.rating_count,
             available_earnings=EXCLUDED.available_earnings, pending_earnings=EXCLUDED.pending_earnings,
@@ -399,7 +404,8 @@ class JodPgStore {
             u.freeTalkExpiry, Math.round(u.dailyCheckInDay), u.lastCheckInDate || null,
             JSON.stringify(u.favourites || []), u.verificationStatus, u.verificationRejectionReason || null,
             u.verificationNextStep || null, u.selfieStatus, u.identityStatus, u.selfieUrl || null,
-            u.idDocumentUrl || null, u.availabilityStatus,
+            u.idDocumentUrl || null, u.customDesignation || null, u.assignedShift || null,
+            JSON.stringify(u.allowedPages || []), u.availabilityStatus,
             JSON.stringify(u.availability || {}), u.rating, u.ratingCount, u.availableEarnings,
             u.pendingEarnings, u.lifetimeEarnings, u.totalPaid, u.todayEarnings,
             u.featuredPlacement || null, u.featuredPriority || null, Boolean(u.isFeatured),

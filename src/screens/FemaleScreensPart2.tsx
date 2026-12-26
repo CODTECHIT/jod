@@ -119,6 +119,7 @@ export const FemaleScreensPart2: React.FC = () => {
   const [ticketCat, setTicketCat] = useState(params.category || 'Payment or payout');
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketDesc, setTicketDesc] = useState('');
+  const [ticketAttachmentUrl, setTicketAttachmentUrl] = useState('');
 
   // F66 ticket reply
   const [ticketReply, setTicketReply] = useState('');
@@ -1620,9 +1621,38 @@ export const FemaleScreensPart2: React.FC = () => {
               value={ticketDesc}
               onChange={(e) => setTicketDesc(e.target.value)}
             />
-            <FormInput label="Attachment" placeholder="Optional" />
+            <div>
+              <span className="block text-xs font-bold text-[#301050] mb-1.5">Attachment (optional)</span>
+              <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+                <span className="text-xs text-[#6B5082]">
+                  {ticketAttachmentUrl ? 'Attachment uploaded ✓' : 'Upload screenshot / file'}
+                </span>
+                <span className="text-xs font-bold text-[#F10082]">Choose file</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setBusy(true);
+                      notify('Uploading attachment...', 'info');
+                      const url = await uploadMedia(file, 'chat', 'female');
+                      setTicketAttachmentUrl(url);
+                      notify('Attachment uploaded!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to upload attachment', 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
           </div>
           <PrimaryButton
+            disabled={busy}
             onClick={async () => {
               if (!ticketSubject.trim()) {
                 notify('Please enter a ticket subject.', 'error');
@@ -1634,10 +1664,12 @@ export const FemaleScreensPart2: React.FC = () => {
                   category: ticketCat,
                   subject: ticketSubject,
                   description: ticketDesc || ticketSubject,
+                  attachmentUrl: ticketAttachmentUrl || undefined,
                 }),
               });
               setTicketSubject('');
               setTicketDesc('');
+              setTicketAttachmentUrl('');
               notify(`Free support ticket ${res.ticket.code} created.`, 'success');
               navigate('F66', { ticketId: res.ticket.id });
             }}

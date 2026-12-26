@@ -105,6 +105,9 @@ export interface UserAccount {
   identityStatus: 'Verified' | 'Pending' | 'Rejected';
   selfieUrl?: string;
   idDocumentUrl?: string;
+  customDesignation?: string;
+  assignedShift?: string;
+  allowedPages?: string[];
   availabilityStatus: AvailabilityStatus;
   availability: UserAvailability;
   rating: number;
@@ -451,6 +454,7 @@ export interface SupportTicket {
   priority: 'High' | 'Normal' | 'Low';
   assignedTo: string;
   status: 'Under review' | 'Open' | 'Resolved' | 'Closed';
+  attachmentUrl?: string;
   createdAt: string;
   messages: Array<{
     id: string;

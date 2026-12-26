@@ -871,30 +871,24 @@ export const AdminScreensPart1: React.FC = () => {
               <PrimaryButton
                 fullWidth={false}
                 className="px-6 py-2.5"
-                onClick={() => {
+                onClick={async () => {
                   const name = newMaleName.trim() || 'New User';
-                  const num = Math.floor(1200 + Math.random() * 800);
-                  updateDb((prev) => ({
-                    ...prev,
-                    users: [
-                      {
-                        ...prev.users[0],
-                        id: `u-m${num}`,
-                        jodId: `JOD-M${num}`,
+                  try {
+                    await api('/api/admin/users', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        role: 'male',
                         name,
-                        displayName: name,
                         city: newMaleCity.trim() || 'Hyderabad',
                         purchasedCoins: Number(newMaleCoins) || 500,
-                        bonusCoins: 0,
-                        createdAt: 'Just now',
-                        status: 'Active',
-                      },
-                      ...prev.users,
-                    ],
-                  }));
-                  setNewMaleName('');
-                  setShowAddMale(false);
-                  notify(`Added male user ${name}`, 'success');
+                      }),
+                    });
+                    setNewMaleName('');
+                    setShowAddMale(false);
+                    notify(`Added male user ${name}`, 'success');
+                  } catch (err: any) {
+                    notify(err?.message || 'Unable to add male user', 'error');
+                  }
                 }}
               >
                 Create user
@@ -1167,33 +1161,23 @@ export const AdminScreensPart1: React.FC = () => {
               <PrimaryButton
                 fullWidth={false}
                 className="px-6 py-2.5"
-                onClick={() => {
+                onClick={async () => {
                   const name = newFemaleName.trim() || 'Tanya';
-                  const num = Math.floor(1200 + Math.random() * 800);
-                  const template = femaleUsers[0];
-                  updateDb((prev) => ({
-                    ...prev,
-                    users: [
-                      {
-                        ...template,
-                        id: `u-f${num}`,
-                        jodId: `JOD-F${num}`,
+                  try {
+                    await api('/api/admin/users', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        role: 'female',
                         name,
-                        displayName: name,
                         city: newFemaleCity.trim() || 'Bengaluru',
-                        availabilityStatus: 'Online',
-                        verificationStatus: 'Approved',
-                        status: 'Active',
-                        availableEarnings: 0,
-                        lifetimeEarnings: 0,
-                        createdAt: 'Just now',
-                      },
-                      ...prev.users,
-                    ],
-                  }));
-                  setNewFemaleName('');
-                  setShowAddFemale(false);
-                  notify(`Added creator ${name}`, 'success');
+                      }),
+                    });
+                    setNewFemaleName('');
+                    setShowAddFemale(false);
+                    notify(`Added creator ${name}`, 'success');
+                  } catch (err: any) {
+                    notify(err?.message || 'Unable to add creator', 'error');
+                  }
                 }}
               >
                 Create creator
