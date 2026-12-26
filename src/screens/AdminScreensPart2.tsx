@@ -61,7 +61,7 @@ const SETTINGS_LINKS = [
 ];
 
 export const AdminScreensPart2: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, downloadCsv, updateDb } = useJod();
+  const { db, screenId, params, navigate, api, notify, downloadCsv, updateDb, uploadMedia } = useJod();
 
   // A51 • Wallet Management & Coin Ledger
   const [adjUserId, setAdjUserId] = useState('u-m1042');
@@ -1971,16 +1971,17 @@ export const AdminScreensPart2: React.FC = () => {
 
   // A62 • Create banner
   if (screenId === 'A62') {
-    const handleBannerImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleBannerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setBnImage(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      try {
+        notify('Uploading image...', 'info');
+        const url = await uploadMedia(file, 'banners', 'admin');
+        setBnImage(url);
+        notify('Image uploaded', 'success');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to upload image', 'error');
+      }
     };
 
     const publishBanner = async () => {

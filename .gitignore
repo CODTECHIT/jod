@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 .jod-store.json
+AWS credentials.md
+*.pem

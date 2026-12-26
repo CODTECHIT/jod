@@ -1,0 +1,261 @@
+import type {
+  AiGenerationSettings,
+  AppSettingsConfig,
+  CoinPackage,
+  CommissionRules,
+  DatabaseState,
+  GiftItem,
+  GroupRoomSettings,
+  PolicyDocument,
+  RandomMatchingSettings,
+  RolePermissionRow,
+  SecuritySettingsConfig,
+  ServiceRateConfig,
+  UserAccount,
+} from '../../shared/types.ts';
+
+export function createProductionConfigState(adminPasswordHash: string): DatabaseState {
+  const adminEmail = process.env.INITIAL_ADMIN_EMAIL || 'admin@jod.example';
+  const adminUser: UserAccount = {
+    id: 'u-a01',
+    jodId: 'JOD-A001',
+    role: 'admin',
+    adminRole: 'Super admin',
+    name: 'Super Admin',
+    displayName: 'Super Admin',
+    email: adminEmail,
+    mobile: '+91 90000 00001',
+    passwordHash: adminPasswordHash,
+    dob: '15 / 01 / 1990',
+    age: 36,
+    city: 'Hyderabad',
+    languages: ['English', 'Hindi'],
+    interests: ['Platform Operations'],
+    bio: 'Primary platform administrator.',
+    avatarUrl: '',
+    photos: [],
+    mobileVerified: true,
+    emailVerified: true,
+    ageConsentAccepted: true,
+    status: 'Active',
+    createdAt: new Date().toISOString(),
+    purchasedCoins: 0,
+    bonusCoins: 0,
+    freeAudioSeconds: 0,
+    freeVideoSeconds: 0,
+    freeChatMessages: 0,
+    freeTalkExpiry: '',
+    dailyCheckInDay: 0,
+    favourites: [],
+    verificationStatus: 'Approved',
+    selfieStatus: 'Verified',
+    identityStatus: 'Verified',
+    availabilityStatus: 'Online',
+    availability: {
+      online: true,
+      acceptChat: false,
+      audioCalls: false,
+      videoCalls: false,
+      randomMatching: false,
+      groupRequests: false,
+    },
+    rating: 5,
+    ratingCount: 0,
+    availableEarnings: 0,
+    pendingEarnings: 0,
+    lifetimeEarnings: 0,
+    totalPaid: 0,
+    todayEarnings: 0,
+    privacy: {
+      onlineVisibility: false,
+      randomRequests: false,
+      profileDiscovery: false,
+      readReceipts: true,
+      showGeneralLocation: false,
+    },
+    notificationSettings: {
+      newChats: true,
+      incomingCalls: true,
+      liveInvitations: true,
+      giftsEarnings: true,
+      promotions: false,
+    },
+    blockedUserIds: [],
+    twoFactorEnabled: false,
+  };
+
+  const serviceRates: ServiceRateConfig[] = [
+    { id: 'private_chat', label: 'Private Chat', maleCoinsPerMin: 10, femaleRupeesPerMin: 5, billingInterval: 'Per second', minimumBilled: '1 message', effectiveDate: 'Today', status: 'Active' },
+    { id: 'audio_call', label: 'Audio Call', maleCoinsPerMin: 40, femaleRupeesPerMin: 18, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+    { id: 'video_call', label: 'Video Call', maleCoinsPerMin: 80, femaleRupeesPerMin: 36, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+    { id: 'random_chat', label: 'Random Chat', maleCoinsPerMin: 15, femaleRupeesPerMin: 6, billingInterval: 'Per second', minimumBilled: '1 message', effectiveDate: 'Today', status: 'Active' },
+    { id: 'random_audio', label: 'Random Audio', maleCoinsPerMin: 45, femaleRupeesPerMin: 20, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+    { id: 'random_video', label: 'Random Video', maleCoinsPerMin: 90, femaleRupeesPerMin: 40, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+    { id: 'live_viewing', label: 'Live Viewing', maleCoinsPerMin: 20, femaleRupeesPerMin: 8, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+    { id: 'group_participant', label: 'Group Room', maleCoinsPerMin: 25, femaleRupeesPerMin: 10, billingInterval: 'Per second', minimumBilled: '1 sec', effectiveDate: 'Today', status: 'Active' },
+  ];
+
+  const commissionRules: CommissionRules = {
+    model: 'Fixed rate / Percentage',
+    femaleSharePct: 45,
+    platformGrossSharePct: 55,
+    giftSharePct: 50,
+    groupPerParticipantEnabled: true,
+    effectiveDate: 'Today',
+  };
+
+  const coinPackages: CoinPackage[] = [
+    { id: 'pkg-1', name: 'Starter Pack', coins: 200, bonusCoins: 20, priceInr: 99, sku: 'JOD_COIN_200', startDate: 'Today', displayOrder: 1, status: 'Active' },
+    { id: 'pkg-2', name: 'Popular Pack', coins: 600, bonusCoins: 100, priceInr: 299, sku: 'JOD_COIN_600', startDate: 'Today', displayOrder: 2, status: 'Active' },
+    { id: 'pkg-3', name: 'VIP Pack', coins: 1500, bonusCoins: 350, priceInr: 699, sku: 'JOD_COIN_1500', startDate: 'Today', displayOrder: 3, status: 'Active' },
+    { id: 'pkg-4', name: 'Royal Pack', coins: 3500, bonusCoins: 1000, priceInr: 1499, sku: 'JOD_COIN_3500', startDate: 'Today', displayOrder: 4, status: 'Active' },
+  ];
+
+  const gifts: GiftItem[] = [
+    { id: 'gift-1', name: 'Red Rose', category: 'Romantic', coins: 20, creatorRupees: 10, icon: 'rose', status: 'Active', sortOrder: 1 },
+    { id: 'gift-2', name: 'Sweet Heart', category: 'Romantic', coins: 50, creatorRupees: 25, icon: 'heart', status: 'Active', sortOrder: 2 },
+    { id: 'gift-3', name: 'Cuddle Teddy', category: 'Cute', coins: 120, creatorRupees: 60, icon: 'teddy', status: 'Active', sortOrder: 3 },
+    { id: 'gift-4', name: 'Sparkle Diamond', category: 'Luxury', coins: 300, creatorRupees: 150, icon: 'diamond', status: 'Active', sortOrder: 4 },
+    { id: 'gift-5', name: 'Royal Crown', category: 'VIP', coins: 600, creatorRupees: 300, icon: 'crown', status: 'Active', sortOrder: 5 },
+    { id: 'gift-6', name: 'Shooting Star', category: 'Special', coins: 1000, creatorRupees: 500, icon: 'star', status: 'Active', sortOrder: 6 },
+  ];
+
+  const rolePermissions: RolePermissionRow[] = [
+    { module: 'Users & Verification', superAdmin: 'Full', moderator: 'Manage', finance: 'View', support: 'View' },
+    { module: 'Calls, Chats & Live', superAdmin: 'Full', moderator: 'Manage', finance: 'View', support: 'View' },
+    { module: 'Revenue & Withdrawals', superAdmin: 'Full', moderator: 'None', finance: 'Full', support: 'View' },
+    { module: 'Pricing & Gifts', superAdmin: 'Full', moderator: 'View', finance: 'Manage', support: 'None' },
+    { module: 'Safety & Support', superAdmin: 'Full', moderator: 'Full', finance: 'None', support: 'Full' },
+    { module: 'Marketing & Banners', superAdmin: 'Full', moderator: 'Manage', finance: 'None', support: 'View' },
+  ];
+
+  const appSettings: AppSettingsConfig = {
+    appName: 'JOD',
+    logo: 'JOD',
+    minAge: 18,
+    supportEmail: 'support@jod.example',
+    maintenanceMode: false,
+    minimumVersion: '1.0.0',
+    femaleVerificationRequired: true,
+  };
+
+  const policies: PolicyDocument[] = [
+    {
+      id: 'pol-privacy',
+      title: 'Privacy Policy',
+      subtitle: 'How JOD protects your personal data',
+      status: 'Published',
+      content: 'Your personal details, media, and private communications are encrypted and protected under applicable privacy standards.',
+      updatedAt: 'Today',
+    },
+    {
+      id: 'pol-terms',
+      title: 'Terms of Service',
+      subtitle: 'Platform rules and 18+ eligibility',
+      status: 'Published',
+      content: 'Users must be at least 18 years old. Harassment, recording private calls, or sharing illegal content results in permanent suspension.',
+      updatedAt: 'Today',
+    },
+    {
+      id: 'pol-safety',
+      title: 'Community & Safety Guidelines',
+      subtitle: 'Respectful interactions on JOD',
+      status: 'Published',
+      content: 'Treat all creators and members with respect. Zero tolerance for abuse, impersonation, or off-platform solicitation.',
+      updatedAt: 'Today',
+    },
+  ];
+
+  const securitySettings: SecuritySettingsConfig = {
+    otpVerification: true,
+    duplicateDetection: true,
+    privateCallRecording: false,
+    adminTimeoutMin: 60,
+    apiRateLimit: true,
+    backupsEnabled: true,
+    providerKeysStatus: 'Masked',
+  };
+
+  const aiSettings: AiGenerationSettings = {
+    provider: 'JOD AI Studio',
+    dailyLimit: 5,
+    cost: 'Free',
+    labelRequired: true,
+    contentFilter: true,
+    status: 'Enabled',
+  };
+
+  const randomSettings: RandomMatchingSettings = {
+    randomChat: true,
+    randomAudio: true,
+    randomVideo: true,
+    requestTimeoutSec: 30,
+    dailyLimit: 50,
+    requireAdultVerification: true,
+  };
+
+  const groupSettings: GroupRoomSettings = {
+    audioRooms: true,
+    videoRooms: true,
+    maxParticipants: 20,
+    paidEntry: 'Optional',
+    perParticipantBilling: true,
+    speakerApproval: 'Required',
+  };
+
+  return {
+    users: [adminUser],
+    bankAccounts: [],
+    serviceRates,
+    commissionRules,
+    rateOverrides: [],
+    coinPackages,
+    gifts,
+    requests: [],
+    sessions: [],
+    conversations: [],
+    messages: [],
+    liveStreams: [],
+    groupRooms: [],
+    coinLedger: [],
+    earningLedger: [],
+    giftTransactions: [],
+    payments: [],
+    refunds: [],
+    withdrawals: [],
+    ratings: [],
+    reports: [],
+    tickets: [],
+    deletionRequests: [],
+    freeCoinCampaigns: [],
+    freeTalkOffers: [],
+    rewardClaims: [],
+    banners: [],
+    notificationCampaigns: [],
+    notifications: [],
+    aiAvatarStyles: [],
+    aiAvatarReviews: [],
+    aiSettings,
+    randomSettings,
+    groupSettings,
+    rolePermissions,
+    auditLogs: [],
+    appSettings,
+    policies,
+    securitySettings,
+    counters: {
+      user: 1,
+      session: 1,
+      ledger: 1,
+      earning: 1,
+      gift: 1,
+      payment: 1,
+      withdrawal: 1,
+      ticket: 1,
+      report: 1,
+      audit: 1,
+      live: 1,
+      group: 1,
+    },
+  };
+}

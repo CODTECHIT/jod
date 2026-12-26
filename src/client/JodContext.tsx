@@ -1,7 +1,23 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { DatabaseState, PolicyDocument, PortalType, UserAccount } from '../shared/types';
 import { portalForScreen } from '../shared/screens';
-import { createSeedState } from '../shared/seedState';
+import { uploadMediaFile, type MediaFolder } from './mediaUpload';
+
+const DEFAULT_REMOTE_API = 'https://16-113-200-110.sslip.io';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const API_BASE = (
+  ((import.meta as any).env?.VITE_API_URL as string | undefined) ||
+  (isLocalHost ? '' : DEFAULT_REMOTE_API)
+).replace(/\/+$/, '');
+
+export const WS_URL =
+  ((import.meta as any).env?.VITE_WS_URL as string | undefined) ||
+  (isLocalHost
+    ? `${typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${typeof window !== 'undefined' ? window.location.host : 'localhost:3000'}/ws`
+    : 'wss://16-113-200-110.sslip.io/ws');
 
 export interface ToastItem {
   id: string;
@@ -39,7 +55,8 @@ interface JodContextValue {
   goBack: () => void;
   switchPortal: (portal: PortalType, screenId?: string, params?: Record<string, any>) => void;
   setPortalAuth: (portal: PortalType, token: string | null, userId: string | null) => void;
-  switchDemoUser: (portal: PortalType, userId: string) => Promise<void>;
+  promoteOnboardingAuth: (targetPortal: PortalType) => void;
+  uploadMedia: (file: File, folder: MediaFolder, portalOverride?: PortalType) => Promise<string>;
   api: <T = any>(path: string, opts?: RequestInit & { portalOverride?: PortalType }) => Promise<T>;
   refreshState: () => Promise<void>;
   updateDb: (updater: (prev: DatabaseState) => DatabaseState) => void;
@@ -120,8 +137,8 @@ const getInitialEntryFromPath = (): NavEntry => {
 };
 
 export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [db, setDb] = useState<DatabaseState | null>(() => createSeedState());
-  const [loading, setLoading] = useState(false);
+  const [db, setDb] = useState<DatabaseState | null>(null);
+  const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<NavEntry[]>(() => [getInitialEntryFromPath()]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [activePolicy, setActivePolicy] = useState<PolicyDocument | null>(null);
@@ -129,18 +146,13 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Tokens live strictly in React memory (never persisted to localStorage)
   const [sessions, setSessions] = useState<Record<PortalType, PortalSession>>({
     onboarding: { token: null, userId: null },
-    male: { token: null, userId: 'u-m1042' },
-    female: { token: null, userId: 'u-f1042' },
-    admin: { token: null, userId: 'u-a01' },
+    male: { token: null, userId: null },
+    female: { token: null, userId: null },
+    admin: { token: null, userId: null },
   });
 
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
-  const isStaticHost =
-    typeof window !== 'undefined' &&
-    window.location.hostname !== 'localhost' &&
-    window.location.hostname !== '127.0.0.1';
-  const staticModeRef = useRef(isStaticHost);
 
   const currentNav = history[history.length - 1];
   const portal = currentNav.portal;
@@ -156,59 +168,26 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshState = useCallback(async () => {
-    if (staticModeRef.current) {
-      setDb((prev) => prev ?? createSeedState());
-      setLoading(false);
-      return;
-    }
     try {
-      const res = await fetch('/api/state');
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        const data = (await res.json()) as DatabaseState;
-        staticModeRef.current = false;
-        setDb(data);
-        return;
-      }
-      staticModeRef.current = true;
-      setDb((prev) => prev ?? createSeedState());
-    } catch {
-      staticModeRef.current = true;
-      setDb((prev) => prev ?? createSeedState());
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchDemoToken = useCallback(async (targetPortal: PortalType, userId: string) => {
-    if (staticModeRef.current) return;
-    try {
-      const res = await fetch('/api/auth/demo-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
+      const activeToken = sessionsRef.current[portal]?.token;
+      const res = await fetch(`${API_BASE}/api/state`, {
+        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
       });
       const ct = res.headers.get('content-type') || '';
       if (res.ok && ct.includes('application/json')) {
-        const data = await res.json();
-        setSessions((prev) => ({
-          ...prev,
-          [targetPortal]: { token: data.token, userId: data.user.id },
-        }));
+        const data = (await res.json()) as DatabaseState;
+        setDb(data);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('Failed to sync state:', err);
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [portal]);
 
-  // Hydrate initial state + demo tokens for immediate working portals
   useEffect(() => {
     void refreshState();
-    void fetchDemoToken('male', 'u-m1042');
-    void fetchDemoToken('female', 'u-f1042');
-    void fetchDemoToken('admin', 'u-a01');
-    void fetchDemoToken('onboarding', 'u-f1102');
-  }, [refreshState, fetchDemoToken]);
+  }, [refreshState, sessions.male.token, sessions.female.token, sessions.admin.token, sessions.onboarding.token]);
 
   // Live WebSocket connection for instant cross-portal sync & per-second billing ticks
   useEffect(() => {
@@ -217,10 +196,9 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let alive = true;
 
     const connect = () => {
-      if (!alive || staticModeRef.current) return;
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      if (!alive) return;
       try {
-        ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+        ws = new WebSocket(WS_URL);
         ws.onmessage = (ev) => {
           try {
             const parsed = JSON.parse(ev.data);
@@ -232,7 +210,7 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         };
         ws.onclose = () => {
-          if (alive && !staticModeRef.current) {
+          if (alive) {
             reconnectTimer = setTimeout(connect, 2500);
           }
         };
@@ -259,13 +237,12 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
-  const switchDemoUser = useCallback(
-    async (p: PortalType, userId: string) => {
-      await fetchDemoToken(p, userId);
-      await refreshState();
-    },
-    [fetchDemoToken, refreshState]
-  );
+  const promoteOnboardingAuth = useCallback((targetPortal: PortalType) => {
+    setSessions((prev) => ({
+      ...prev,
+      [targetPortal]: { ...prev.onboarding },
+    }));
+  }, []);
 
   const navigate = useCallback(
     (nextScreen: string, nextParams: Record<string, any> = {}, forcePortal?: PortalType) => {
@@ -324,373 +301,6 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const api = useCallback(
     async <T = any,>(path: string, opts: RequestInit & { portalOverride?: PortalType } = {}): Promise<T> => {
-      if (staticModeRef.current) {
-        const body = opts.body && typeof opts.body === 'string' ? JSON.parse(opts.body) : {};
-        if (path === '/api/auth/login') {
-          const role = body.role === 'admin' ? 'admin' : body.role === 'female' ? 'female' : 'male';
-          const fallbackId = role === 'admin' ? 'u-a01' : role === 'female' ? 'u-f1042' : 'u-m1042';
-          const matched =
-            db?.users.find(
-              (u) =>
-                u.role === role &&
-                (u.email.toLowerCase() === String(body.identifier || '').toLowerCase() ||
-                  u.mobile === body.identifier)
-            ) || db?.users.find((u) => u.id === fallbackId) || db?.users.find((u) => u.role === role);
-          return { token: 'demo-static-token', userId: matched?.id || fallbackId, user: matched, previewOtp: '123456' } as T;
-        }
-        if (path === '/api/auth/admin-2fa') {
-          const matched = db?.users.find((u) => u.id === body.userId) || db?.users.find((u) => u.role === 'admin');
-          return { token: 'demo-static-token', user: matched } as T;
-        }
-        if (path === '/api/auth/register') {
-          const role = body.role === 'female' ? 'female' : 'male';
-          const baseUser = db?.users.find((u) => u.role === role);
-          const num = Math.floor(1200 + Math.random() * 800);
-          const newUser: UserAccount = {
-            ...(baseUser as UserAccount),
-            id: `u-${role[0]}${num}`,
-            jodId: `JOD-${role === 'female' ? 'F' : 'M'}${num}`,
-            role,
-            name: body.name || baseUser?.name || (role === 'female' ? 'Kavya Reddy' : 'Siddharth Rao'),
-            displayName: (body.name || (role === 'female' ? 'Kavya' : 'Siddharth')).split(' ')[0],
-            mobile: body.mobile || baseUser?.mobile || '+91 98480 00000',
-            email: body.email || `${role}${num}@jod.example`,
-            dob: body.dob || baseUser?.dob || '1999-05-14',
-            age: Number(body.age) || baseUser?.age || 25,
-            city: body.city || 'Hyderabad',
-            languages: Array.isArray(body.languages) && body.languages.length ? body.languages : ['English', 'Hindi'],
-            interests: Array.isArray(body.interests) ? body.interests : (baseUser?.interests || []),
-            bio: body.bio || baseUser?.bio || '',
-            avatarUrl: body.avatarUrl || baseUser?.avatarUrl || '',
-            purchasedCoins: role === 'male' ? 100 : 0,
-            bonusCoins: role === 'male' ? 50 : 0,
-            availableEarnings: 0,
-            lifetimeEarnings: 0,
-            todayEarnings: 0,
-            pendingEarnings: 0,
-            totalPaid: 0,
-            verificationStatus: role === 'female' ? 'Pending' : 'Approved',
-            identityStatus: role === 'female' ? 'Pending' : 'Verified',
-            selfieStatus: role === 'female' ? 'Pending' : 'Verified',
-            status: 'Active',
-            createdAt: 'Today',
-          };
-          setDb((prev) => (prev ? { ...prev, users: [newUser, ...prev.users] } : prev));
-          return {
-            token: 'demo-static-token',
-            user: newUser,
-            previewMobileOtp: '123456',
-            previewEmailOtp: '123456',
-          } as T;
-        }
-        if (path === '/api/users/profile' && opts.method === 'PATCH') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId;
-          if (activeId) {
-            setDb((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    users: prev.users.map((u) => (u.id === activeId ? { ...u, ...body } : u)),
-                  }
-                : prev
-            );
-          }
-        }
-        if (path === '/api/creator/bank-accounts' && opts.method === 'POST') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId || 'u-f1042';
-          const numStr = String(body.accountNumber || '4821');
-          const masked = `•••• ${numStr.slice(-4)}`;
-          const bankName = String(body.ifsc || '').toUpperCase().startsWith('HDFC')
-            ? 'HDFC Bank'
-            : String(body.ifsc || '').toUpperCase().startsWith('ICIC')
-              ? 'ICICI Bank'
-              : String(body.ifsc || '').toUpperCase().startsWith('SBIN')
-                ? 'State Bank of India'
-                : 'Verified Bank';
-          const newBank = {
-            id: `ba-${Date.now()}`,
-            userId: activeId,
-            accountHolder: String(body.accountHolder || 'Creator'),
-            bankName,
-            accountNumberMasked: masked,
-            ifsc: String(body.ifsc || '').toUpperCase(),
-            upiId: body.upiId ? String(body.upiId) : undefined,
-            verified: true,
-            isPrimary: true,
-            createdAt: 'Today',
-          };
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  bankAccounts: [
-                    newBank,
-                    ...prev.bankAccounts.map((b) => (b.userId === activeId ? { ...b, isPrimary: false } : b)),
-                  ],
-                }
-              : prev
-          );
-          return { ok: true, bankAccount: newBank } as T;
-        }
-        if (path === '/api/creator/withdrawals' && opts.method === 'POST') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId || 'u-f1042';
-          const creator = db?.users.find((u) => u.id === activeId);
-          const bank = db?.bankAccounts.find((b) => b.id === body.bankAccountId) || db?.bankAccounts.find((b) => b.userId === activeId);
-          const amt = Number(body.amountInr) || 0;
-          const newWd = {
-            id: `wd-${Date.now()}`,
-            code: `JOD-WD-${Math.floor(1100 + Math.random() * 899)}`,
-            creatorId: activeId,
-            creatorName: creator?.displayName || 'Creator',
-            amountInr: amt,
-            bankAccountId: bank?.id || 'ba-1',
-            bankLabel: bank ? `${bank.bankName} ${bank.accountNumberMasked}` : 'Verified Bank',
-            bankVerified: true,
-            status: 'Under review' as const,
-            requestedAt: 'Just now',
-          };
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  withdrawals: [newWd, ...prev.withdrawals],
-                  users: prev.users.map((u) =>
-                    u.id === activeId
-                      ? { ...u, availableEarnings: Math.max(0, u.availableEarnings - amt), pendingEarnings: u.pendingEarnings + amt }
-                      : u
-                  ),
-                }
-              : prev
-          );
-          return { ok: true, withdrawal: newWd } as T;
-        }
-        if (path === '/api/male/recharge' && opts.method === 'POST') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId || 'u-m1042';
-          const male = db?.users.find((u) => u.id === activeId);
-          const pkg = db?.coinPackages.find((p) => p.id === body.packageId);
-          if (pkg && male) {
-            const totalCredited = pkg.coins + pkg.bonusCoins;
-            const nextBal = Math.floor(male.purchasedCoins + male.bonusCoins + totalCredited);
-            setDb((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    users: prev.users.map((u) =>
-                      u.id === activeId ? { ...u, purchasedCoins: u.purchasedCoins + totalCredited } : u
-                    ),
-                    payments: [
-                      {
-                        id: `pay-${Date.now()}`,
-                        code: `JOD-RC-${Math.floor(1100 + Math.random() * 899)}`,
-                        userId: activeId,
-                        userName: male.displayName,
-                        packageName: pkg.name,
-                        amountInr: pkg.priceInr,
-                        coinsCredited: pkg.coins,
-                        bonusCoins: pkg.bonusCoins,
-                        reference: `PAY-${Date.now().toString().slice(-6)}`,
-                        status: 'Success',
-                        createdAt: 'Today',
-                      },
-                      ...prev.payments,
-                    ],
-                    coinLedger: [
-                      {
-                        id: `cl-${Date.now()}`,
-                        code: `CL-${Math.floor(1100 + Math.random() * 899)}`,
-                        userId: activeId,
-                        userName: male.displayName,
-                        type: 'Recharge',
-                        delta: totalCredited,
-                        balanceAfter: nextBal,
-                        description: `${pkg.name} pack (${pkg.coins} + ${pkg.bonusCoins} bonus)`,
-                        createdAt: 'Today',
-                      },
-                      ...prev.coinLedger,
-                    ],
-                  }
-                : prev
-            );
-          }
-        }
-        if (path === '/api/reports' && opts.method === 'POST') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId || 'u-m1042';
-          const reporter = db?.users.find((u) => u.id === activeId);
-          const target = db?.users.find((u) => u.id === body.targetId);
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  reports: [
-                    {
-                      id: `rp-${Date.now()}`,
-                      code: `JOD-RP-${Math.floor(1100 + Math.random() * 899)}`,
-                      reporterId: activeId,
-                      reporterName: reporter?.displayName || 'User',
-                      targetId: String(body.targetId || ''),
-                      targetName: target?.displayName || 'User',
-                      category: String(body.category || 'Harassment'),
-                      evidence: String(body.details || 'User submitted report'),
-                      priority: 'High',
-                      assignedTo: 'Moderator 01',
-                      status: 'Open',
-                      createdAt: 'Just now',
-                    },
-                    ...prev.reports,
-                  ],
-                }
-              : prev
-          );
-        }
-        if (path === '/api/tickets' && opts.method === 'POST') {
-          const activeId = sessionsRef.current[opts.portalOverride || portal]?.userId || 'u-m1042';
-          const usr = db?.users.find((u) => u.id === activeId);
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  tickets: [
-                    {
-                      id: `tk-${Date.now()}`,
-                      code: `JOD-ST-${Math.floor(1100 + Math.random() * 899)}`,
-                      userId: activeId,
-                      userName: usr?.displayName || 'User',
-                      userRole: usr?.role === 'female' ? 'Female' : 'Male',
-                      category: String(body.category || 'General'),
-                      subject: String(body.subject || 'Support request'),
-                      priority: 'Medium',
-                      assignedTo: 'Support 01',
-                      status: 'Open',
-                      messages: [{ sender: usr?.displayName || 'User', text: String(body.message || ''), at: 'Just now' }],
-                      createdAt: 'Just now',
-                    },
-                    ...prev.tickets,
-                  ],
-                }
-              : prev
-          );
-        }
-        if (path === '/api/admin/banners' && opts.method === 'POST') {
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  banners: [
-                    {
-                      id: `bn-${Date.now()}`,
-                      title: String(body.title || 'New Banner'),
-                      imageUrl: body.imageUrl,
-                      audience: String(body.audience || 'All users'),
-                      placement: String(body.placement || 'Home'),
-                      actionTarget: String(body.actionTarget || 'Home'),
-                      startDate: String(body.startDate || 'Today'),
-                      expiryDate: String(body.expiryDate || '31 Dec'),
-                      status: (body.status || 'Active') as any,
-                    },
-                    ...prev.banners,
-                  ],
-                }
-              : prev
-          );
-        }
-        if (path === '/api/admin/notifications' && opts.method === 'POST') {
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  notificationCampaigns: [
-                    {
-                      id: `nc-${Date.now()}`,
-                      title: String(body.title || 'Notification'),
-                      message: String(body.message || ''),
-                      audience: String(body.audience || 'All users'),
-                      channel: (body.channel || 'Push + in-app') as any,
-                      redirect: String(body.redirect || 'Home'),
-                      scheduledAt: String(body.scheduledAt || 'Send now'),
-                      status: 'Sent',
-                    },
-                    ...prev.notificationCampaigns,
-                  ],
-                }
-              : prev
-          );
-        }
-        if (path === '/api/admin/gifts' && opts.method === 'POST') {
-          setDb((prev) => {
-            if (!prev) return prev;
-            const exists = body.id && prev.gifts.some((g) => g.id === body.id);
-            const updatedGift = {
-              id: body.id || `g-${Date.now()}`,
-              name: String(body.name || 'Gift'),
-              category: String(body.category || 'Classic'),
-              icon: (body.icon || 'gift') as any,
-              coins: Number(body.coins) || 10,
-              creatorRupees: Number(body.creatorRupees) || 4,
-              status: (body.status || 'Active') as any,
-              sortOrder: Number(body.sortOrder) || 1,
-            };
-            return {
-              ...prev,
-              gifts: exists
-                ? prev.gifts.map((g) => (g.id === body.id ? updatedGift : g))
-                : [updatedGift, ...prev.gifts],
-            };
-          });
-        }
-        if (path === '/api/admin/pricing' && opts.method === 'PUT' && Array.isArray(body.rates)) {
-          setDb((prev) => (prev ? { ...prev, serviceRates: body.rates } : prev));
-        }
-        if (path.startsWith('/api/admin/verification/') && opts.method === 'POST') {
-          const uid = path.split('/').pop();
-          const decision = body.decision === 'Approved' ? 'Approved' : 'Rejected';
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  users: prev.users.map((u) =>
-                    u.id === uid
-                      ? {
-                          ...u,
-                          verificationStatus: decision,
-                          identityStatus: decision === 'Approved' ? 'Verified' : 'Rejected',
-                          selfieStatus: decision === 'Approved' ? 'Verified' : 'Rejected',
-                        }
-                      : u
-                  ),
-                }
-              : prev
-          );
-        }
-        if (path.startsWith('/api/admin/withdrawals/') && path.endsWith('/review') && opts.method === 'POST') {
-          const wid = path.split('/')[4];
-          const decision = body.decision === 'Approved' ? 'Approved' : 'Rejected';
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  withdrawals: prev.withdrawals.map((w) => (w.id === wid ? { ...w, status: decision } : w)),
-                }
-              : prev
-          );
-        }
-        if (path.startsWith('/api/admin/withdrawals/') && path.endsWith('/confirm-paid') && opts.method === 'POST') {
-          const wid = path.split('/')[4];
-          setDb((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  withdrawals: prev.withdrawals.map((w) =>
-                    w.id === wid
-                      ? { ...w, status: 'Paid', transferId: body.transferId, paidAt: body.paidDate || 'Today' }
-                      : w
-                  ),
-                }
-              : prev
-          );
-        }
-        return { ok: true } as T;
-      }
-
       const p = opts.portalOverride || portal;
       const token = sessionsRef.current[p]?.token;
       const headers: Record<string, string> = {
@@ -698,7 +308,8 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...(opts.headers as Record<string, string>),
       };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(path, { ...opts, headers });
+      const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+      const res = await fetch(url, { ...opts, headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || `Request failed (${res.status})`;
@@ -707,14 +318,24 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void refreshState();
       return data as T;
     },
-    [db, portal, refreshState]
+    [portal, refreshState]
+  );
+
+  const uploadMedia = useCallback(
+    async (file: File, folder: MediaFolder, portalOverride?: PortalType): Promise<string> => {
+      const p = portalOverride || portal;
+      const token = sessionsRef.current[p]?.token;
+      const { assetUrl } = await uploadMediaFile(file, folder, token);
+      return assetUrl;
+    },
+    [portal]
   );
 
   const downloadCsv = useCallback(
     async (dataset: string) => {
       try {
         const token = sessionsRef.current.admin?.token;
-        const res = await fetch(`/api/admin/export/${dataset}`, {
+        const res = await fetch(`${API_BASE}/api/admin/export/${dataset}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) throw new Error('Unable to export CSV');
@@ -736,22 +357,19 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const maleUser = useMemo(
-    () => db?.users.find((u) => u.id === sessions.male.userId) || db?.users.find((u) => u.role === 'male') || null,
+    () => (sessions.male.userId ? db?.users.find((u) => u.id === sessions.male.userId) || null : null),
     [db, sessions.male.userId]
   );
   const femaleUser = useMemo(
-    () => db?.users.find((u) => u.id === sessions.female.userId) || db?.users.find((u) => u.role === 'female') || null,
+    () => (sessions.female.userId ? db?.users.find((u) => u.id === sessions.female.userId) || null : null),
     [db, sessions.female.userId]
   );
   const adminUser = useMemo(
-    () => db?.users.find((u) => u.id === sessions.admin.userId) || db?.users.find((u) => u.role === 'admin') || null,
+    () => (sessions.admin.userId ? db?.users.find((u) => u.id === sessions.admin.userId) || null : null),
     [db, sessions.admin.userId]
   );
   const onboardingUser = useMemo(
-    () =>
-      db?.users.find((u) => u.id === sessions.onboarding.userId) ||
-      db?.users.find((u) => u.id === 'u-f1102') ||
-      null,
+    () => (sessions.onboarding.userId ? db?.users.find((u) => u.id === sessions.onboarding.userId) || null : null),
     [db, sessions.onboarding.userId]
   );
 
@@ -787,7 +405,8 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     goBack,
     switchPortal,
     setPortalAuth,
-    switchDemoUser,
+    promoteOnboardingAuth,
+    uploadMedia,
     api,
     refreshState,
     updateDb,

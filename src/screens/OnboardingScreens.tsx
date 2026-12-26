@@ -20,7 +20,7 @@ export const OnboardingScreens: React.FC = () => {
     navigate,
     switchPortal,
     setPortalAuth,
-    switchDemoUser,
+    promoteOnboardingAuth,
     api,
     notify,
     onboardingUser,
@@ -338,11 +338,6 @@ export const OnboardingScreens: React.FC = () => {
                     {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-[#765C89] mt-1">
-                  {isFemale
-                    ? 'Demo: ananya@jod.example (Approved) • meera@jod.example (Pending) • aisha@jod.example (Rejected)'
-                    : 'Demo: rahul@jod.example • Password: Jod@2026'}
-                </p>
               </div>
               {errorMsg && (
                 <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
@@ -1187,9 +1182,9 @@ export const OnboardingScreens: React.FC = () => {
         </div>
 
         <PrimaryButton
-          onClick={async () => {
-            if (onboardingUser && onboardingUser.role === 'female' && onboardingUser.verificationStatus === 'Approved') {
-              await switchDemoUser('female', onboardingUser.id);
+          onClick={() => {
+            if (onboardingUser && onboardingUser.role === 'female') {
+              promoteOnboardingAuth('female');
             }
             switchPortal('female', 'F01');
           }}

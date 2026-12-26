@@ -3,6 +3,9 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import http from 'http';
 import path from 'path';
 import fs from 'fs';
+import helmet from 'helmet';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   store,
@@ -13,9 +16,12 @@ import {
   computeAgeFromDob,
   formatShortDate,
   formatDateTime,
-  PROFILE_IMAGES,
   type AuthTokenPayload,
 } from './src/server/store.ts';
+import { pool } from './src/server/db/pool.ts';
+import { ensureRedis, storeOtp, verifyOtpCode, acquireCallLock, releaseCallLock } from './src/server/db/redis.ts';
+import { createPresignedUpload, createPresignedViewUrl } from './src/server/services/s3Media.ts';
+import { sendOtpEmail } from './src/server/services/emailOtp.ts';
 import type { ServiceType, UserAccount } from './src/shared/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -25,24 +31,18 @@ interface AuthedRequest extends Request {
   auth?: AuthTokenPayload;
 }
 
-const otpStore = new Map<string, { code: string; expiresAt: number }>();
-
-function generateOtp(key: string): string {
+async function generateOtp(key: string, email?: string, purpose: 'verification' | 'password_reset' = 'verification'): Promise<string> {
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  otpStore.set(key, { code, expiresAt: Date.now() + 1000 * 60 * 10 });
+  await storeOtp(key, code);
+  if (email) {
+    await sendOtpEmail(email, code, purpose);
+  }
   return code;
 }
 
-function checkOtp(key: string, code: string): boolean {
-  const rec = otpStore.get(key);
-  if (!rec) return /^\d{6}$/.test(code); // Allow 6-digit demo OTP entry smoothly if no pending OTP
-  if (rec.expiresAt < Date.now()) {
-    otpStore.delete(key);
-    return false;
-  }
-  const ok = rec.code === code || code === '123456';
-  if (ok) otpStore.delete(key);
-  return ok;
+async function checkOtp(key: string, code: string): Promise<boolean> {
+  const res = await verifyOtpCode(key, code);
+  return res.ok;
 }
 
 function extractAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
@@ -71,51 +71,6 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
-function buildPublicPayload() {
-  const s = store.getState();
-  return {
-    users: s.users.map((u) => store.sanitizeUser(u)),
-    bankAccounts: s.bankAccounts,
-    serviceRates: s.serviceRates,
-    commissionRules: s.commissionRules,
-    rateOverrides: s.rateOverrides,
-    coinPackages: s.coinPackages,
-    gifts: s.gifts,
-    requests: s.requests,
-    sessions: s.sessions,
-    conversations: s.conversations,
-    messages: s.messages,
-    liveStreams: s.liveStreams,
-    groupRooms: s.groupRooms,
-    coinLedger: s.coinLedger,
-    earningLedger: s.earningLedger,
-    giftTransactions: s.giftTransactions,
-    payments: s.payments,
-    refunds: s.refunds,
-    withdrawals: s.withdrawals,
-    ratings: s.ratings,
-    reports: s.reports,
-    tickets: s.tickets,
-    deletionRequests: s.deletionRequests,
-    freeCoinCampaigns: s.freeCoinCampaigns,
-    freeTalkOffers: s.freeTalkOffers,
-    rewardClaims: s.rewardClaims,
-    banners: s.banners,
-    notificationCampaigns: s.notificationCampaigns,
-    notifications: s.notifications,
-    aiAvatarStyles: s.aiAvatarStyles,
-    aiAvatarReviews: s.aiAvatarReviews,
-    aiSettings: s.aiSettings,
-    randomSettings: s.randomSettings,
-    groupSettings: s.groupSettings,
-    rolePermissions: s.rolePermissions,
-    auditLogs: s.auditLogs,
-    appSettings: s.appSettings,
-    policies: s.policies,
-    securitySettings: s.securitySettings,
-  };
-}
-
 function getAdminActor(req: AuthedRequest): string {
   const s = store.getState();
   const u = s.users.find((x) => x.id === req.auth?.userId);
@@ -123,8 +78,33 @@ function getAdminActor(req: AuthedRequest): string {
 }
 
 async function startServer() {
+  await store.init();
+  await ensureRedis();
+
+  const allowedOrigins = new Set(
+    (process.env.ALLOWED_ORIGINS || 'https://jod-six.vercel.app,http://localhost:3000,http://localhost:5173')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+
   const app = express();
-  app.use(express.json({ limit: '5mb' }));
+  app.set('trust proxy', 1);
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(
+    cors({
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true);
+        const clean = origin.replace(/\/+$/, '');
+        if (allowedOrigins.has(clean)) return cb(null, true);
+        return cb(new Error('Not allowed by CORS'));
+      },
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '2mb' }));
+  app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }));
+  app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false }));
   app.use(extractAuth);
 
   const server = http.createServer(app);
@@ -164,28 +144,68 @@ async function startServer() {
   }, 1000);
 
   // ============== HEALTH & BOOTSTRAP ==============
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, app: 'JOD' });
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      const r = await ensureRedis();
+      await r.ping();
+      res.json({ ok: true, app: 'JOD', db: 'connected', cache: 'connected' });
+    } catch (err) {
+      res.status(503).json({ ok: false, error: 'Service dependency unavailable' });
+    }
   });
 
-  app.get('/api/state', (_req, res) => {
-    res.json(buildPublicPayload());
+  app.get('/api/state', (req: AuthedRequest, res) => {
+    res.json(store.getScopedState(req.auth));
+  });
+
+  // ============== MEDIA UPLOAD & VIEW (CLOUD STORAGE) ==============
+  app.post('/api/media/upload-url', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const { folder, contentType, fileSize } = req.body as {
+        folder?: string;
+        contentType?: string;
+        fileSize?: number;
+      };
+      const result = await createPresignedUpload({
+        folder: folder || 'avatars',
+        contentType: contentType || 'image/jpeg',
+        fileSize,
+        userId: req.auth!.userId,
+      });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Unable to prepare media upload' });
+    }
+  });
+
+  app.get('/api/media/view', async (req: AuthedRequest, res) => {
+    try {
+      const key = String(req.query.key || '');
+      if (!key) {
+        res.status(400).json({ error: 'Missing media key' });
+        return;
+      }
+      if (key.startsWith('kyc/')) {
+        if (!req.auth) {
+          res.status(401).json({ error: 'Authentication required' });
+          return;
+        }
+        const ownerId = key.split('/')[1];
+        if (req.auth.role !== 'admin' && req.auth.userId !== ownerId) {
+          res.status(403).json({ error: 'Forbidden' });
+          return;
+        }
+      }
+      const signedUrl = await createPresignedViewUrl(key);
+      res.redirect(302, signedUrl);
+    } catch {
+      res.status(404).json({ error: 'Media not found' });
+    }
   });
 
   // ============== AUTH & ONBOARDING ==============
-  app.post('/api/auth/demo-session', (req, res) => {
-    const { userId } = req.body as { userId?: string };
-    const s = store.getState();
-    const user = s.users.find((u) => u.id === userId);
-    if (!user) {
-      res.status(404).json({ error: 'Account not found' });
-      return;
-    }
-    const token = signToken({ userId: user.id, role: user.role, adminRole: user.adminRole });
-    res.json({ token, user: store.sanitizeUser(user) });
-  });
-
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const { identifier, password, role } = req.body as {
       identifier?: string;
       password?: string;
@@ -209,19 +229,19 @@ async function startServer() {
       return;
     }
     if (password && !verifyPassword(password, user.passwordHash)) {
-      res.status(401).json({ error: 'Invalid password. (Demo password: Jod@2026)' });
+      res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
     if (user.role === 'admin') {
-      const code = generateOtp(`admin:${user.id}`);
-      res.json({ requires2fa: true, userId: user.id, previewOtp: code });
+      await generateOtp(`admin:${user.id}`, user.email, 'verification');
+      res.json({ requires2fa: true, userId: user.id });
       return;
     }
     const token = signToken({ userId: user.id, role: user.role });
     res.json({ token, user: store.sanitizeUser(user) });
   });
 
-  app.post('/api/auth/admin-2fa', (req, res) => {
+  app.post('/api/auth/admin-2fa', async (req, res) => {
     const { userId, code } = req.body as { userId?: string; code?: string };
     const s = store.getState();
     const admin = s.users.find((u) => u.id === userId && u.role === 'admin') || s.users.find((u) => u.role === 'admin');
@@ -233,8 +253,9 @@ async function startServer() {
       res.status(400).json({ error: 'Enter a valid 6-digit authentication code' });
       return;
     }
-    if (!checkOtp(`admin:${admin.id}`, code.trim())) {
-      res.status(401).json({ error: 'Invalid 2FA verification code' });
+    const ok = await checkOtp(`admin:${admin.id}`, code.trim());
+    if (!ok) {
+      res.status(401).json({ error: 'Invalid or expired 2FA verification code' });
       return;
     }
     store.addAudit(admin.displayName, 'Settings', 'Admin signed in with 2FA', 'Success');
@@ -243,7 +264,7 @@ async function startServer() {
     res.json({ token, user: store.sanitizeUser(admin) });
   });
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', async (req, res) => {
     const { role, name, mobile, email, dob, city, languages, password } = req.body as {
       role?: 'male' | 'female';
       name?: string;
@@ -283,8 +304,8 @@ async function startServer() {
       languages: languages?.length ? languages : ['Telugu', 'English'],
       interests: ['Music', 'Travel'],
       bio: role === 'female' ? 'Verified creator on JOD.' : 'New member on JOD.',
-      avatarUrl: role === 'female' ? PROFILE_IMAGES.ananya : '',
-      photos: role === 'female' ? [PROFILE_IMAGES.ananya] : [],
+      avatarUrl: '',
+      photos: [],
       mobileVerified: false,
       emailVerified: false,
       ageConsentAccepted: false,
@@ -334,19 +355,17 @@ async function startServer() {
       blockedUserIds: [],
     };
     s.users.unshift(newUser);
-    const mobileOtp = generateOtp(`mobile:${newUser.id}`);
-    const emailOtp = generateOtp(`email:${newUser.id}`);
+    await generateOtp(`mobile:${newUser.id}`);
+    await generateOtp(`email:${newUser.id}`, newUser.email, 'verification');
     store.commit('state:updated', { type: 'user-registered', userId: newUser.id });
     const token = signToken({ userId: newUser.id, role: newUser.role });
     res.json({
       token,
       user: store.sanitizeUser(newUser),
-      previewMobileOtp: mobileOtp,
-      previewEmailOtp: emailOtp,
     });
   });
 
-  app.post('/api/auth/verify-otp', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/verify-otp', requireAuth, async (req: AuthedRequest, res) => {
     const { code, channel } = req.body as { code?: string; channel?: 'mobile' | 'email' };
     const s = store.getState();
     const user = s.users.find((u) => u.id === req.auth!.userId);
@@ -359,8 +378,9 @@ async function startServer() {
       return;
     }
     const ch = channel || 'mobile';
-    if (!checkOtp(`${ch}:${user.id}`, code.trim())) {
-      res.status(400).json({ error: 'Incorrect verification code.' });
+    const ok = await checkOtp(`${ch}:${user.id}`, code.trim());
+    if (!ok) {
+      res.status(400).json({ error: 'Incorrect or expired verification code.' });
       return;
     }
     if (ch === 'mobile') user.mobileVerified = true;
@@ -369,7 +389,24 @@ async function startServer() {
     res.json({ user: store.sanitizeUser(user) });
   });
 
-  app.post('/api/auth/reset-password', (req, res) => {
+  app.post('/api/auth/forgot-password', async (req, res) => {
+    const { identifier } = req.body as { identifier?: string };
+    if (!identifier?.trim()) {
+      res.status(400).json({ error: 'Enter your registered email or mobile number.' });
+      return;
+    }
+    const s = store.getState();
+    const clean = identifier.trim().toLowerCase();
+    const user = s.users.find(
+      (u) => u.email.toLowerCase() === clean || u.mobile.replace(/\s+/g, '').endsWith(clean.replace(/\s+/g, ''))
+    );
+    if (user) {
+      await generateOtp(`reset:${user.id}`, user.email, 'password_reset');
+    }
+    res.json({ ok: true, message: 'If an account matches, a 6-digit verification code has been sent.' });
+  });
+
+  app.post('/api/auth/reset-password', async (req, res) => {
     const { identifier, otp, newPassword } = req.body as { identifier?: string; otp?: string; newPassword?: string };
     if (!identifier?.trim() || !otp?.trim() || !newPassword || newPassword.length < 6) {
       res.status(400).json({ error: 'Provide registered email/mobile, 6-digit OTP, and a 6+ char password.' });
@@ -382,6 +419,11 @@ async function startServer() {
     );
     if (!user) {
       res.status(404).json({ error: 'No account matches those details.' });
+      return;
+    }
+    const ok = await checkOtp(`reset:${user.id}`, otp.trim());
+    if (!ok) {
+      res.status(400).json({ error: 'Invalid or expired verification code.' });
       return;
     }
     user.passwordHash = hashPassword(newPassword);
@@ -630,7 +672,7 @@ async function startServer() {
     res.json({ request: connReq });
   });
 
-  app.post('/api/requests/:id/respond', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/requests/:id/respond', requireAuth, async (req: AuthedRequest, res) => {
     const { action } = req.body as { action?: 'accept' | 'decline' | 'cancel' };
     const s = store.getState();
     const connReq = s.requests.find((r) => r.id === req.params.id);
@@ -676,17 +718,23 @@ async function startServer() {
       return;
     }
 
-    // Accept: create active session locking the current admin rate!
+    // Accept: acquire Redis lock so creator cannot be double-booked
+    const num = store.nextId('ses');
+    const sesId = `ses-${num}`;
+    const locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
+    if (!locked) {
+      res.status(409).json({ error: 'Creator is currently in another active session.' });
+      return;
+    }
     connReq.status = 'Accepted';
     connReq.acceptedAt = formatDateTime();
-    const num = store.nextId('ses');
     const prefix = connReq.serviceType.includes('video')
       ? 'VID'
       : connReq.serviceType.includes('audio')
       ? 'AUD'
       : 'CHAT';
     const session = {
-      id: `ses-${num}`,
+      id: sesId,
       code: `${prefix}-${num}`,
       serviceType: connReq.serviceType,
       maleId: connReq.maleId,
@@ -732,12 +780,13 @@ async function startServer() {
     res.json({ request: connReq, session, conversation: conv });
   });
 
-  app.post('/api/sessions/:id/end', requireAuth, (req, res) => {
+  app.post('/api/sessions/:id/end', requireAuth, async (req, res) => {
     const session = store.endSessionInternal(req.params.id, 'Ended by user');
     if (!session) {
       res.status(404).json({ error: 'Session not found' });
       return;
     }
+    await releaseCallLock(session.femaleId);
     res.json({ session });
   });
 
@@ -1054,7 +1103,7 @@ async function startServer() {
       code: `LIVE-${num}`,
       hostId: host.id,
       hostName: host.displayName,
-      hostAvatar: host.avatarUrl || PROFILE_IMAGES.ananya,
+      hostAvatar: host.avatarUrl || '',
       title: title?.trim() || 'Music & good vibes',
       description: description?.trim() || 'Live interactive session on JOD.',
       language: language || 'Telugu',
@@ -1152,7 +1201,7 @@ async function startServer() {
       description: description?.trim() || 'Friendly conversation',
       hostId: host.id,
       hostName: host.displayName,
-      hostAvatar: host.avatarUrl || PROFILE_IMAGES.ananya,
+      hostAvatar: host.avatarUrl || '',
       roomType: roomType || 'Audio',
       language: language || 'Telugu',
       capacity: maxCap,
@@ -1925,7 +1974,7 @@ async function startServer() {
           name: req.body.name,
           enabled: true,
           cost: 'Free',
-          previewUrl: PROFILE_IMAGES.nisha,
+          previewUrl: req.body.previewUrl || '',
         });
       }
     } else if (sec === 'ai-review') {

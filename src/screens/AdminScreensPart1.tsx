@@ -70,7 +70,7 @@ const GIFT_LINKS = [
 ];
 
 export const AdminScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb } = useJod();
+  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb, uploadMedia } = useJod();
 
   // Add / Edit user & creator inline drawers
   const [showAddMale, setShowAddMale] = useState(false);
@@ -364,8 +364,7 @@ export const AdminScreensPart1: React.FC = () => {
                     {showAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <div className="flex items-center justify-between mt-1.5">
-                  <p className="text-[11px] text-[#765C89]">Demo: admin@jod.example / Jod@2026</p>
+                <div className="flex items-center justify-end mt-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -3738,16 +3737,17 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Gifts', screen: 'A32' },
       { label: 'Transactions', screen: 'A34' },
     ];
-    const handleGiftImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleGiftImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setGiftImage(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      try {
+        notify('Uploading image...', 'info');
+        const url = await uploadMedia(file, 'gifts', 'admin');
+        setGiftImage(url);
+        notify('Image uploaded', 'success');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to upload image', 'error');
+      }
     };
 
     const saveGift = async () => {
@@ -3768,7 +3768,7 @@ export const AdminScreensPart1: React.FC = () => {
         updateDb((prev) => ({
           ...prev,
           gifts: prev.gifts.map((g) =>
-            g.id === giftId || g.name === giftName ? { ...g, icon: giftImage } : g
+            g.id === giftId || g.name === giftName ? { ...g, icon: giftImage as any } : g
           ),
         }));
       }
