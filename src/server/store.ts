@@ -127,6 +127,7 @@ const COLLECTION_KEYS = [
   'aiAvatarStyles',
   'aiAvatarReviews',
   'policies',
+  'staffSalaries',
 ] as const;
 
 const SINGLETON_KEYS = [
@@ -182,6 +183,8 @@ function rowToUser(r: any): UserAccount {
     verificationNextStep: r.verification_next_step || undefined,
     selfieStatus: r.selfie_status,
     identityStatus: r.identity_status,
+    selfieUrl: r.selfie_url || undefined,
+    idDocumentUrl: r.id_document_url || undefined,
     availabilityStatus: r.availability_status,
     availability: r.availability || {
       online: false,
@@ -348,14 +351,14 @@ class JodPgStore {
             purchased_coins, bonus_coins, free_audio_seconds, free_video_seconds,
             free_chat_messages, free_talk_expiry, daily_check_in_day, last_check_in_date,
             favourites, verification_status, verification_rejection_reason, verification_next_step,
-            selfie_status, identity_status, availability_status, availability, rating, rating_count,
+            selfie_status, identity_status, selfie_url, id_document_url, availability_status, availability, rating, rating_count,
             available_earnings, pending_earnings, lifetime_earnings, total_paid, today_earnings,
             featured_placement, featured_priority, is_featured, privacy, notification_settings,
             blocked_user_ids, two_factor_enabled
           ) VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16,$17::jsonb,$18,
             $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35::jsonb,$36,$37,$38,
-            $39,$40,$41,$42::jsonb,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52,$53::jsonb,$54::jsonb,$55::jsonb,$56
+            $39,$40,$41,$42,$43,$44::jsonb,$45,$46,$47,$48,$49,$50,$51,$52,$53,$54,$55::jsonb,$56::jsonb,$57::jsonb,$58
           )
           ON CONFLICT (id) DO UPDATE SET
             jod_id=EXCLUDED.jod_id, role=EXCLUDED.role, admin_role=EXCLUDED.admin_role,
@@ -376,6 +379,7 @@ class JodPgStore {
             verification_rejection_reason=EXCLUDED.verification_rejection_reason,
             verification_next_step=EXCLUDED.verification_next_step,
             selfie_status=EXCLUDED.selfie_status, identity_status=EXCLUDED.identity_status,
+            selfie_url=EXCLUDED.selfie_url, id_document_url=EXCLUDED.id_document_url,
             availability_status=EXCLUDED.availability_status, availability=EXCLUDED.availability,
             rating=EXCLUDED.rating, rating_count=EXCLUDED.rating_count,
             available_earnings=EXCLUDED.available_earnings, pending_earnings=EXCLUDED.pending_earnings,
@@ -394,7 +398,8 @@ class JodPgStore {
             Math.round(u.freeAudioSeconds), Math.round(u.freeVideoSeconds), Math.round(u.freeChatMessages),
             u.freeTalkExpiry, Math.round(u.dailyCheckInDay), u.lastCheckInDate || null,
             JSON.stringify(u.favourites || []), u.verificationStatus, u.verificationRejectionReason || null,
-            u.verificationNextStep || null, u.selfieStatus, u.identityStatus, u.availabilityStatus,
+            u.verificationNextStep || null, u.selfieStatus, u.identityStatus, u.selfieUrl || null,
+            u.idDocumentUrl || null, u.availabilityStatus,
             JSON.stringify(u.availability || {}), u.rating, u.ratingCount, u.availableEarnings,
             u.pendingEarnings, u.lifetimeEarnings, u.totalPaid, u.todayEarnings,
             u.featuredPlacement || null, u.featuredPriority || null, Boolean(u.isFeatured),
@@ -512,8 +517,17 @@ class JodPgStore {
     return entry;
   }
 
-  getRate(creatorId: string, serviceType: ServiceType): { maleCoinsPerMin: number; femaleRupeesPerMin: number } {
-    return this.getEffectiveRates(creatorId, serviceType);
+  getRate(serviceType: ServiceType, creatorId?: string): { label: string; maleCoinsPerMin: number; femaleRupeesPerMin: number } {
+    const base = this.state.serviceRates.find((r) => r.id === serviceType);
+    const label = base?.label || serviceType.replace('_', ' ');
+    if (creatorId) {
+      return { label, ...this.getEffectiveRates(creatorId, serviceType) };
+    }
+    return {
+      label,
+      maleCoinsPerMin: base?.maleCoinsPerMin ?? 40,
+      femaleRupeesPerMin: base?.femaleRupeesPerMin ?? 18,
+    };
   }
 
   getEffectiveRates(creatorId: string, serviceType: ServiceType): { maleCoinsPerMin: number; femaleRupeesPerMin: number } {
@@ -769,6 +783,7 @@ class JodPgStore {
         appSettings: s.appSettings,
         policies: s.policies,
         securitySettings: s.securitySettings,
+        staffSalaries: s.staffSalaries || [],
       };
     }
 

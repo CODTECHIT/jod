@@ -450,6 +450,9 @@ async function startServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
+    const { selfieUrl, idDocumentUrl } = req.body as { selfieUrl?: string; idDocumentUrl?: string };
+    if (selfieUrl) user.selfieUrl = selfieUrl;
+    if (idDocumentUrl) user.idDocumentUrl = idDocumentUrl;
     user.selfieStatus = 'Pending';
     user.identityStatus = 'Pending';
     user.verificationStatus = 'Pending';
@@ -1946,6 +1949,40 @@ async function startServer() {
     store.addAudit(getAdminActor(req), 'Settings', `Invited sub-admin ${staff.name} (${staff.adminRole})`);
     store.commit('state:updated', { type: 'staff-added' });
     res.json({ staff: store.sanitizeUser(staff) });
+  });
+
+  app.post('/api/admin/staff-salaries', requireAdmin, (req: AuthedRequest, res) => {
+    const { staffId, base, bonus, deduction, mode, status, paidDate } = req.body as {
+      staffId?: string;
+      base?: number;
+      bonus?: number;
+      deduction?: number;
+      mode?: string;
+      status?: 'Paid' | 'Pending';
+      paidDate?: string;
+    };
+    if (!staffId) {
+      res.status(400).json({ error: 'staffId is required' });
+      return;
+    }
+    const s = store.getState();
+    if (!s.staffSalaries) s.staffSalaries = [];
+    const existing = s.staffSalaries.find((x) => x.staffId === staffId);
+    const record = {
+      id: staffId,
+      staffId,
+      base: Number(base ?? existing?.base ?? 30000),
+      bonus: Number(bonus ?? existing?.bonus ?? 0),
+      deduction: Number(deduction ?? existing?.deduction ?? 0),
+      mode: mode || existing?.mode || 'Bank Transfer',
+      status: status || existing?.status || 'Pending',
+      paidDate: paidDate || existing?.paidDate || '—',
+    };
+    if (existing) Object.assign(existing, record);
+    else s.staffSalaries.push(record);
+    store.addAudit(getAdminActor(req), 'Finance', `Updated staff salary for ${staffId} (${record.status})`);
+    store.commit('state:updated', { type: 'staff-salary-updated' });
+    res.json({ salary: record });
   });
 
   app.put('/api/admin/settings/:section', requireAdmin, (req: AuthedRequest, res) => {

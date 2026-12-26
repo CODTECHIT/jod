@@ -3257,7 +3257,8 @@ export const AdminScreensPart2: React.FC = () => {
     };
 
     const salaryRows = adminUsers.map((u, idx) => {
-      const s = salaryMap[u.id] || defaultSalaryFor(u.adminRole, idx);
+      const persisted = (db.staffSalaries || []).find((x) => x.staffId === u.id);
+      const s = salaryMap[u.id] || persisted || defaultSalaryFor(u.adminRole, idx);
       const net = Math.max(0, s.base + s.bonus - s.deduction);
       return {
         id: u.id,
@@ -3278,18 +3279,23 @@ export const AdminScreensPart2: React.FC = () => {
       cur: typeof salaryRows[number],
       patch: Partial<{ base: number; bonus: number; deduction: number; mode: string; status: 'Paid' | 'Pending'; paidDate: string }>
     ) => {
+      const next = {
+        base: cur.base,
+        bonus: cur.bonus,
+        deduction: cur.deduction,
+        mode: cur.mode,
+        status: cur.status,
+        paidDate: cur.paidDate,
+        ...patch,
+      };
       setSalaryMap((prev) => ({
         ...prev,
-        [id]: {
-          base: cur.base,
-          bonus: cur.bonus,
-          deduction: cur.deduction,
-          mode: cur.mode,
-          status: cur.status,
-          paidDate: cur.paidDate,
-          ...patch,
-        },
+        [id]: next,
       }));
+      void api('/api/admin/staff-salaries', {
+        method: 'POST',
+        body: JSON.stringify({ staffId: id, ...next }),
+      });
     };
 
     return (

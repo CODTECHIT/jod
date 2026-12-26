@@ -243,6 +243,7 @@ export function createProductionConfigState(adminPasswordHash: string): Database
     appSettings,
     policies,
     securitySettings,
+    staffSalaries: [],
     counters: {
       user: 1,
       session: 1,

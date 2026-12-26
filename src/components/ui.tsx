@@ -82,7 +82,7 @@ export const MaleBrandHeader: React.FC = () => {
     () => (db?.notifications || []).filter((n) => n.userId === maleUser?.id && !n.read).length,
     [db, maleUser]
   );
-  const coinBalance = maleUser?.coinBalance ?? 2450;
+  const coinBalance = maleUser ? Math.floor((maleUser.purchasedCoins || 0) + (maleUser.bonusCoins || 0)) : 0;
 
   return (
     <header className="sticky top-0 z-20 shrink-0 flex items-center justify-between px-4 py-2.5 bg-white/75 backdrop-blur-md">
@@ -468,7 +468,7 @@ export const MaleBottomNav: React.FC<{ active: 'home' | 'discover' | 'live' | 'c
                 isActive ? 'text-[#F10082]' : 'text-[#301050]/80'
               }`}
             >
-              {isActive && item.key === 'discover' ? (
+              {(item.key as string) === 'discover' && isActive ? (
                 <span className="w-6 h-6 rounded-full bg-[#F10082] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(241,0,130,0.35)]">
                   <Compass className="w-3.5 h-3.5 stroke-[2.5]" />
                 </span>
@@ -476,7 +476,7 @@ export const MaleBottomNav: React.FC<{ active: 'home' | 'discover' | 'live' | 'c
                 <Icon
                   className={`w-5 h-5 ${
                     isActive
-                      ? item.key === 'home' || item.key === 'account' || item.key === 'chats'
+                      ? item.key === 'home' || item.key === 'account' || (item.key as string) === 'chats'
                         ? 'fill-[#F10082] stroke-[#F10082] stroke-[2]'
                         : 'text-[#F10082] stroke-[2.3]'
                       : 'stroke-[1.9]'
@@ -534,7 +534,7 @@ export const FemaleBottomNav: React.FC<{ active: 'home' | 'requests' | 'live' | 
                 isActive ? 'text-[#F10082]' : 'text-[#301050]/80'
               }`}
             >
-              {isActive && item.key === 'discover' ? (
+              {(item.key as string) === 'discover' && isActive ? (
                 <span className="w-6 h-6 rounded-full bg-[#F10082] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(241,0,130,0.35)]">
                   <Compass className="w-3.5 h-3.5 stroke-[2.5]" />
                 </span>
@@ -542,7 +542,7 @@ export const FemaleBottomNav: React.FC<{ active: 'home' | 'requests' | 'live' | 
                 <Icon
                   className={`w-5 h-5 ${
                     isActive
-                      ? item.key === 'home' || item.key === 'account' || item.key === 'chats'
+                      ? item.key === 'home' || item.key === 'account' || (item.key as string) === 'chats'
                         ? 'fill-[#F10082] stroke-[#F10082] stroke-[2]'
                         : 'text-[#F10082] stroke-[2.3]'
                       : 'stroke-[1.9]'

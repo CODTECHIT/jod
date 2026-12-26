@@ -49,7 +49,7 @@ import {
 import type { ServiceType, UserAccount } from '../shared/types';
 
 export const MaleScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, maleUser } = useJod();
+  const { db, screenId, params, navigate, api, notify, maleUser, uploadMedia } = useJod();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState({
@@ -1431,7 +1431,11 @@ export const MaleScreensPart1: React.FC = () => {
                           : 'jod-gloss-card border border-[#EED9F0] text-[#301050] rounded-bl-sm'
                       }`}
                     >
-                      <div>{m.text}</div>
+                      {m.kind === 'photo' && (m.text.startsWith('http') || m.text.startsWith('/')) ? (
+                        <img src={m.text} alt="Shared photo" className="w-48 max-w-full rounded-xl mb-1 object-cover" />
+                      ) : (
+                        <div>{m.text}</div>
+                      )}
                       <div className={`text-[10px] mt-1 text-right ${isMine ? 'text-white/80' : 'text-[#765C89]'}`}>
                         {m.createdAt}
                       </div>
@@ -1458,6 +1462,29 @@ export const MaleScreensPart1: React.FC = () => {
               }}
               className="flex items-center gap-2"
             >
+              <label className="w-12 h-12 rounded-2xl bg-white border border-[#EED9F0] text-[#7200D7] flex items-center justify-center shrink-0 cursor-pointer hover:border-[#F10082] transition">
+                <Camera className="w-5 h-5" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !conv) return;
+                    try {
+                      notify('Uploading photo...', 'info');
+                      const url = await uploadMedia(file, 'chat', 'male');
+                      await api(`/api/chats/${conv.id}/messages`, {
+                        method: 'POST',
+                        body: JSON.stringify({ text: url, kind: 'photo' }),
+                      });
+                      notify('Photo sent!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to send photo', 'error');
+                    }
+                  }}
+                />
+              </label>
               <input
                 type="text"
                 value={chatText}

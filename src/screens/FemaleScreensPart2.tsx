@@ -55,6 +55,7 @@ export const FemaleScreensPart2: React.FC = () => {
     notify,
     setActivePolicy,
     setPortalAuth,
+    uploadMedia,
   } = useJod();
 
   const [busy, setBusy] = useState(false);
@@ -1265,8 +1266,7 @@ export const FemaleScreensPart2: React.FC = () => {
 
   // F57 • Manage photos
   if (screenId === 'F57') {
-    const sampleGallery = db.aiAvatarStyles.map((s) => s.previewUrl);
-    const photos = localPhotos.length ? localPhotos : [femaleUser.avatarUrl].filter(Boolean);
+    const photos = localPhotos.length ? localPhotos : femaleUser.photos?.length ? femaleUser.photos : [femaleUser.avatarUrl].filter(Boolean);
 
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
@@ -1275,7 +1275,7 @@ export const FemaleScreensPart2: React.FC = () => {
           <div>
             <h2 className="font-display font-bold text-xl text-[#301050] mb-3">Your profile photos</h2>
             <div className="grid grid-cols-2 gap-3">
-              {photos.slice(0, 3).map((url, idx) => (
+              {photos.slice(0, 6).map((url, idx) => (
                 <div
                   key={`${url}-${idx}`}
                   className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)]"
@@ -1289,32 +1289,52 @@ export const FemaleScreensPart2: React.FC = () => {
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = sampleGallery[photos.length % sampleGallery.length];
-                  if (next) setLocalPhotos([...photos, next]);
-                  notify('Photo added to gallery.', 'info');
-                }}
-                className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center h-44 text-[#F10082] hover:border-[#F10082] cursor-pointer transition"
-              >
+              <label className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center h-44 text-[#F10082] hover:border-[#F10082] cursor-pointer transition">
                 <Plus className="w-7 h-7 mb-1" />
                 <span className="font-bold text-xs text-[#301050]">Add photo</span>
                 <span className="text-[11px] text-[#765C89]">Upload</span>
-              </button>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setBusy(true);
+                      notify('Uploading photo...', 'info');
+                      const url = await uploadMedia(file, 'avatars', 'female');
+                      const nextPhotos = [...photos, url];
+                      setLocalPhotos(nextPhotos);
+                      await api('/api/users/profile', {
+                        method: 'PATCH',
+                        portalOverride: 'female',
+                        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] }),
+                      });
+                      notify('Photo uploaded and saved!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to upload photo', 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              </label>
             </div>
           </div>
           <PrimaryButton
+            disabled={busy}
             onClick={async () => {
               await api('/api/users/profile', {
                 method: 'PATCH',
+                portalOverride: 'female',
                 body: JSON.stringify({ photos, avatarUrl: photos[0] || femaleUser.avatarUrl }),
               });
               notify('Profile photos saved.', 'success');
               goBack();
             }}
           >
-            Save photos
+            {busy ? 'Saving...' : 'Save photos'}
           </PrimaryButton>
         </div>
       </MobileShell>

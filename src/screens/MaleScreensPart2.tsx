@@ -61,6 +61,7 @@ export const MaleScreensPart2: React.FC = () => {
     navigate,
     switchPortal,
     setPortalAuth,
+    uploadMedia,
     api,
     notify,
     maleUser,
@@ -943,6 +944,11 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M53') {
+    const malePhotos = maleUser?.photos?.length
+      ? maleUser.photos
+      : maleUser?.avatarUrl
+        ? [maleUser.avatarUrl]
+        : [];
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
         <MobileHeader title="Manage photos" />
@@ -950,37 +956,46 @@ export const MaleScreensPart2: React.FC = () => {
           <div>
             <h2 className="font-display font-bold text-xl text-[#301050] mb-3">Your profile photos</h2>
             <div className="grid grid-cols-2 gap-3">
-              {[
-                { label: 'Primary photo', sub: 'Current', img: maleUser?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg' },
-                { label: 'Photo 2', sub: 'Visible', img: '/src/assets/images/profile_priya_1797869166092.jpg' },
-                { label: 'Photo 3', sub: 'Visible', img: '/src/assets/images/profile_riya_1797869165445.jpg' },
-              ].map((ph) => (
-                <div key={ph.label} className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)]">
-                  <img src={ph.img} alt={ph.label} className="w-full h-28 object-cover" />
+              {malePhotos.map((img, idx) => (
+                <div key={`${img}-${idx}`} className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)]">
+                  <img src={img} alt={`Photo ${idx + 1}`} className="w-full h-28 object-cover" />
                   <div className="p-2.5">
-                    <div className="font-display font-bold text-xs text-[#250842]">{ph.label}</div>
-                    <div className="text-[11px] text-[#6B5082]">{ph.sub}</div>
+                    <div className="font-display font-bold text-xs text-[#250842]">{idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}</div>
+                    <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Current' : 'Visible'}</div>
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={() => notify('Photo uploaded and saved to gallery', 'success')}
-                className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center p-4 gap-2 cursor-pointer hover:border-[#F10082] transition"
-              >
+              <label className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center p-4 gap-2 cursor-pointer hover:border-[#F10082] transition min-h-[140px]">
                 <Upload className="w-6 h-6 text-[#F10082]" />
                 <div className="font-bold text-xs text-[#301050]">Add photo</div>
                 <div className="text-[11px] text-[#765C89]">Upload</div>
-              </button>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      notify('Uploading photo...', 'info');
+                      const url = await uploadMedia(file, 'avatars', 'male');
+                      const nextPhotos = [...malePhotos, url];
+                      await api('/api/users/profile', {
+                        method: 'PATCH',
+                        portalOverride: 'male',
+                        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] }),
+                      });
+                      notify('Photo uploaded and saved!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to upload photo', 'error');
+                    }
+                  }}
+                />
+              </label>
             </div>
           </div>
-          <PrimaryButton
-            onClick={() => {
-              notify('Profile photos saved', 'success');
-              navigate('M48');
-            }}
-          >
-            Save photos
+          <PrimaryButton onClick={() => navigate('M48')}>
+            Done
           </PrimaryButton>
         </div>
       </MobileShell>

@@ -21,6 +21,7 @@ export const OnboardingScreens: React.FC = () => {
     switchPortal,
     setPortalAuth,
     promoteOnboardingAuth,
+    uploadMedia,
     api,
     notify,
     onboardingUser,
@@ -52,8 +53,11 @@ export const OnboardingScreens: React.FC = () => {
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [interests, setInterests] = useState('Music, Travel, Movies');
+  const [regAvatarUrl, setRegAvatarUrl] = useState('');
   const [selfieCaptured, setSelfieCaptured] = useState(false);
+  const [selfieUrl, setSelfieUrl] = useState('');
   const [idUploaded, setIdUploaded] = useState(false);
+  const [idDocUrl, setIdDocUrl] = useState('');
   const [bankHolder, setBankHolder] = useState('');
   const [bankAcc, setBankAcc] = useState('');
   const [bankConfirm, setBankConfirm] = useState('');
@@ -663,16 +667,27 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please enter your registered email ID or mobile number.');
                   return;
                 }
-                notify(`Verification code sent to ${identifier} (Code: 123456)`, 'info');
-                setUserForgotStep('code');
+                setBusy(true);
+                try {
+                  await api('/api/auth/forgot-password', {
+                    method: 'POST',
+                    body: JSON.stringify({ identifier: targetAccount }),
+                  });
+                  notify(`Verification code sent to ${targetAccount}`, 'info');
+                  setUserForgotStep('code');
+                } catch (err: any) {
+                  setErrorMsg(err.message);
+                } finally {
+                  setBusy(false);
+                }
                 return;
               }
               if (userForgotStep === 'code') {
-                if (resetOtp.trim() !== '123456') {
-                  setErrorMsg('Invalid authentication code. Use 123456.');
+                if (!/^\d{6}$/.test(resetOtp.trim())) {
+                  setErrorMsg('Enter the 6-digit authentication code.');
                   return;
                 }
-                notify('Code verified! Enter your new password.', 'success');
+                notify('Code entered. Set your new password below.', 'success');
                 setUserForgotStep('reset');
                 return;
               }
@@ -810,12 +825,37 @@ export const OnboardingScreens: React.FC = () => {
                 <span className="block text-xs font-bold text-[#301050] mb-1.5">
                   {isFemale ? 'Profile photos' : 'Profile photo'}
                 </span>
-                <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between">
-                  <span className="text-sm text-[#6B5082]">
-                    {isFemale ? 'Portrait photo attached' : 'Upload photo (optional)'}
-                  </span>
+                <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+                  <div className="flex items-center gap-3">
+                    {regAvatarUrl ? (
+                      <img src={regAvatarUrl} alt="Profile" className="w-10 h-10 rounded-xl object-cover border border-[#EED9F0]" />
+                    ) : null}
+                    <span className="text-sm text-[#6B5082]">
+                      {regAvatarUrl ? 'Photo uploaded ✓' : isFemale ? 'Upload portrait photo' : 'Upload photo (optional)'}
+                    </span>
+                  </div>
                   <Upload className="w-4 h-4 text-[#F10082]" />
-                </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setBusy(true);
+                        notify('Uploading photo...', 'info');
+                        const url = await uploadMedia(file, 'avatars', 'onboarding');
+                        setRegAvatarUrl(url);
+                        notify('Photo uploaded!', 'success');
+                      } catch (err: any) {
+                        notify(err?.message || 'Unable to upload photo', 'error');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                </label>
               </div>
               <FormInput
                 label="Display name"
@@ -877,6 +917,7 @@ export const OnboardingScreens: React.FC = () => {
                     languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
                     bio: bio || 'Friendly conversations and music.',
                     interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
+                    ...(regAvatarUrl ? { avatarUrl: regAvatarUrl, photos: [regAvatarUrl] } : {}),
                   }),
                 });
                 notify('Profile saved!', 'success');
@@ -905,45 +946,80 @@ export const OnboardingScreens: React.FC = () => {
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">Verify your identity</h2>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSelfieCaptured(true);
-                notify('Clear live selfie captured!', 'success');
-              }}
-              className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-8 px-4 flex flex-col items-center justify-center mb-4 hover:border-[#F10082] transition cursor-pointer"
-            >
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-3">
-                {selfieCaptured ? <CheckCircle2 className="w-10 h-10 text-[#117349]" /> : <Camera className="w-9 h-9" />}
+            <label className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-8 px-4 flex flex-col items-center justify-center mb-4 hover:border-[#F10082] transition cursor-pointer">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-3 overflow-hidden">
+                {selfieUrl ? (
+                  <img src={selfieUrl} alt="Selfie" className="w-full h-full object-cover" />
+                ) : selfieCaptured ? (
+                  <CheckCircle2 className="w-10 h-10 text-[#117349]" />
+                ) : (
+                  <Camera className="w-9 h-9" />
+                )}
               </div>
               <span className="font-bold text-sm text-[#F10082]">
-                {selfieCaptured ? 'Selfie captured ✓' : 'Capture selfie'}
+                {selfieCaptured ? 'Selfie uploaded ✓' : 'Capture / upload selfie'}
               </span>
-            </button>
+              <input
+                type="file"
+                accept="image/*"
+                capture="user"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    setBusy(true);
+                    notify('Uploading selfie...', 'info');
+                    const url = await uploadMedia(file, 'kyc', 'onboarding');
+                    setSelfieUrl(url);
+                    setSelfieCaptured(true);
+                    notify('Selfie uploaded!', 'success');
+                  } catch (err: any) {
+                    notify(err?.message || 'Unable to upload selfie', 'error');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+            </label>
 
             <div className="space-y-3">
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3">
                 <div className="text-xs font-bold text-[#250842]">Selfie</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {selfieCaptured ? 'Liveness check ready for admin review' : 'Capture clear selfie'}
+                  {selfieCaptured ? 'Liveness selfie ready for admin review' : 'Capture clear selfie'}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdUploaded(true);
-                  notify('Government ID uploaded securely', 'success');
-                }}
-                className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition"
-              >
+              <label className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
                 <div>
                   <div className="text-xs font-bold text-[#250842]">Identity document</div>
                   <div className="text-xs text-[#6B5082] mt-0.5">
-                    {idUploaded ? 'Aadhaar / PAN attached ✓' : 'Upload accepted ID'}
+                    {idUploaded ? 'Government ID uploaded ✓' : 'Upload Aadhaar / PAN / Passport'}
                   </div>
                 </div>
                 <Upload className="w-4 h-4 text-[#7200D7]" />
-              </button>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setBusy(true);
+                      notify('Uploading identity document...', 'info');
+                      const url = await uploadMedia(file, 'kyc', 'onboarding');
+                      setIdDocUrl(url);
+                      setIdUploaded(true);
+                      notify('Identity document uploaded!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to upload document', 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              </label>
               <button
                 type="button"
                 onClick={() => openPolicyByKey('privacy')}
@@ -963,7 +1039,11 @@ export const OnboardingScreens: React.FC = () => {
             onClick={async () => {
               setBusy(true);
               try {
-                await api('/api/auth/identity', { method: 'POST', portalOverride: 'onboarding' });
+                await api('/api/auth/identity', {
+                  method: 'POST',
+                  portalOverride: 'onboarding',
+                  body: JSON.stringify({ selfieUrl, idDocumentUrl: idDocUrl }),
+                });
                 notify('Identity documents submitted for admin verification.', 'success');
                 navigate('O14');
               } catch (err: any) {

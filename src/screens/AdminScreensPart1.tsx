@@ -199,10 +199,6 @@ export const AdminScreensPart1: React.FC = () => {
   const [ftExpiry, setFtExpiry] = useState('7 days');
 
   useEffect(() => {
-    if (params.previewOtp) setOtpCode(params.previewOtp);
-  }, [params.previewOtp]);
-
-  useEffect(() => {
     if (db) {
       setDraftRates(db.serviceRates);
       setCommModel(db.commissionRules.model);
@@ -393,25 +389,34 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A02 • Forgot Password & 2-Step Email Verification
   if (screenId === 'A02') {
-    const handleSendResetCode = () => {
+    const handleSendResetCode = async () => {
       if (!forgotEmail.trim()) {
         notify('Please enter your admin email ID.', 'error');
         return;
       }
-      notify(`Verification code sent to ${forgotEmail} (Code: 123456)`, 'info');
-      setForgotStep('code');
+      try {
+        await api('/api/auth/forgot-password', {
+          method: 'POST',
+          portalOverride: 'admin',
+          body: JSON.stringify({ identifier: forgotEmail.trim() }),
+        });
+        notify(`Verification code sent to ${forgotEmail.trim()}`, 'info');
+        setForgotStep('code');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to send verification code.', 'error');
+      }
     };
 
     const handleVerifyResetCode = () => {
-      if ((forgotCode.trim() || '') !== '123456') {
-        notify('Invalid authentication code. Use 123456.', 'error');
+      if (!/^\d{6}$/.test(forgotCode.trim())) {
+        notify('Enter the 6-digit authentication code sent to your email.', 'error');
         return;
       }
-      notify('Code verified! Enter your new password.', 'success');
+      notify('Code entered. Set your new password below.', 'success');
       setForgotStep('reset');
     };
 
-    const handleResetPassword = () => {
+    const handleResetPassword = async () => {
       if (newAdminPass.trim().length < 6) {
         notify('New password must be at least 6 characters.', 'error');
         return;
@@ -420,11 +425,24 @@ export const AdminScreensPart1: React.FC = () => {
         notify('Passwords do not match.', 'error');
         return;
       }
-      setAdminEmail(forgotEmail);
-      setAdminPass(newAdminPass);
-      setForgotStep('email');
-      notify('Password reset successfully! Sign in with your new password.', 'success');
-      navigate('A01');
+      try {
+        await api('/api/auth/reset-password', {
+          method: 'POST',
+          portalOverride: 'admin',
+          body: JSON.stringify({
+            identifier: forgotEmail.trim(),
+            otp: forgotCode.trim(),
+            newPassword: newAdminPass,
+          }),
+        });
+        setAdminEmail(forgotEmail);
+        setAdminPass(newAdminPass);
+        setForgotStep('email');
+        notify('Password updated! You can now sign in.', 'success');
+        navigate('A01');
+      } catch (err: any) {
+        notify(err?.message || 'Invalid or expired verification code.', 'error');
+      }
     };
 
     return (
@@ -553,7 +571,7 @@ export const AdminScreensPart1: React.FC = () => {
     const activeCalls = db.sessions.filter((s) => s.status === 'Active' && s.serviceType.includes('audio')).length;
     const activeVideoCalls = db.sessions.filter((s) => s.status === 'Active' && s.serviceType.includes('video')).length;
     const activeChats = db.conversations.length;
-    const activeGroups = db.groupRooms.filter((g) => g.status === 'Live' || g.status === 'Active').length;
+    const activeGroups = db.groupRooms.filter((g) => g.status === 'Active').length;
     const activeLives = db.liveStreams.filter((l) => l.status === 'Live').length;
     const pendingPayouts = db.withdrawals
       .filter((w) => w.status === 'Pending' || w.status === 'Under review' || w.status === 'Approved')
@@ -1288,7 +1306,7 @@ export const AdminScreensPart1: React.FC = () => {
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Rating & Calls</div>
                   <div className="text-[#250842] font-bold mt-0.5">
-                    ★ {viewingFemale.rating.toFixed(1)} • {viewingFemale.totalCalls} calls
+                    ★ {viewingFemale.rating.toFixed(1)} • {viewingFemale.ratingCount} ratings
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
@@ -1327,7 +1345,7 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Languages & Specialties</div>
                   <div className="text-[#250842] font-bold mt-0.5">
                     {(viewingFemale.languages || []).join(', ') || 'English, Hindi'} •{' '}
-                    {(viewingFemale.specialties || []).join(', ') || 'Video & Audio Calls'}
+                    {(viewingFemale.interests || []).join(', ') || 'Video & Audio Calls'}
                   </div>
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
@@ -1713,6 +1731,26 @@ export const AdminScreensPart1: React.FC = () => {
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
+            <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
+              <div className="text-xs text-[#765C89] font-medium mb-2">Uploaded Selfie</div>
+              {applicant.selfieUrl ? (
+                <img src={applicant.selfieUrl} alt="Applicant selfie" className="w-full h-44 object-cover rounded-xl border border-[#EED9F0]" />
+              ) : (
+                <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
+                  No selfie uploaded yet
+                </div>
+              )}
+            </div>
+            <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
+              <div className="text-xs text-[#765C89] font-medium mb-2">Uploaded Identity Document</div>
+              {applicant.idDocumentUrl ? (
+                <img src={applicant.idDocumentUrl} alt="Applicant ID" className="w-full h-44 object-cover rounded-xl border border-[#EED9F0]" />
+              ) : (
+                <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
+                  No ID document uploaded yet
+                </div>
+              )}
+            </div>
             {cards.map((c) => (
               <div key={c.label} className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
                 <div className="text-xs text-[#765C89] font-medium">{c.label}</div>
@@ -3305,7 +3343,7 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Group settings', screen: 'A31' },
     ];
     const totalGroups = db.groupRooms.length;
-    const activeGroups = db.groupRooms.filter((g) => g.status === 'Live' || g.status === 'Active').length;
+    const activeGroups = db.groupRooms.filter((g) => g.status === 'Active').length;
     const inactiveGroups = Math.max(0, totalGroups - activeGroups);
     const totalParticipants = db.groupRooms.reduce((s, g) => s + g.participants.length, 0);
     const totalGroupRevenue = db.groupRooms.reduce((s, g) => s + Math.max(120, g.participants.length * 45), 0);
@@ -3348,7 +3386,7 @@ export const AdminScreensPart1: React.FC = () => {
                   <img src={g.hostAvatar} alt={g.name} className="w-8 h-8 rounded-full object-cover border border-[#EED9F0]" />
                   <div>
                     <div className="font-bold text-[#250842]">{g.name}</div>
-                    <div className="text-[11px] text-[#6B5082]">{g.topic || 'Community group'}</div>
+                    <div className="text-[11px] text-[#6B5082]">{g.description || 'Community group'}</div>
                   </div>
                 </div>
               ),
@@ -3412,7 +3450,7 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                     <div className="text-[#6B5082] font-semibold">Group & Topic</div>
                     <div className="text-[#250842] font-bold mt-0.5">{viewingGroup.name}</div>
-                    <div className="text-[#52356B] mt-0.5">{viewingGroup.description || viewingGroup.topic || 'Community group'}</div>
+                    <div className="text-[#52356B] mt-0.5">{viewingGroup.description || 'Community group'}</div>
                   </div>
                   <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                     <div className="text-[#6B5082] font-semibold">Creator</div>
@@ -3469,7 +3507,7 @@ export const AdminScreensPart1: React.FC = () => {
                     onClick={() => {
                       const gid = viewingGroup.id;
                       const gname = viewingGroup.name;
-                      const nextStatus = viewingGroup.status === 'Ended' ? 'Live' : 'Ended';
+                      const nextStatus = viewingGroup.status === 'Ended' ? 'Active' : 'Ended';
                       updateDb((prev) => ({
                         ...prev,
                         groupRooms: prev.groupRooms.map((r) => (r.id === gid ? { ...r, status: nextStatus } : r)),
@@ -3559,7 +3597,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
             <div className="lg:col-span-7 space-y-2.5">
               {[
-                { label: 'Group Name & Description', val: `${grp.name} — ${grp.topic || 'Community interaction room'}` },
+                { label: 'Group Name & Description', val: `${grp.name} — ${grp.description || 'Community interaction room'}` },
                 { label: 'Creator & Session Type', val: `${grp.hostName} • ${grp.roomType}` },
                 { label: 'Participants', val: `${grp.participants.length}/${grp.capacity} active` },
                 { label: 'Reported Content', val: grp.reportedReason || 'No active guideline violation reported' },

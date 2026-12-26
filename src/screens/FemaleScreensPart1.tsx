@@ -561,9 +561,27 @@ export const FemaleScreensPart1: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation();
-                        void acceptRequest(r.id);
+                        try {
+                          const res = await api(`/api/requests/${r.id}/respond`, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'accept' }),
+                          });
+                          notify('Request accepted', 'success');
+                          const targetScreen = r.serviceType.includes('chat')
+                            ? 'F09'
+                            : r.serviceType.includes('video')
+                              ? 'F13'
+                              : 'F11';
+                          navigate(targetScreen, {
+                            requestId: r.id,
+                            sessionId: res.session?.id,
+                            conversationId: res.conversation?.id,
+                          });
+                        } catch (err: any) {
+                          notify(err?.message || 'Unable to accept request', 'error');
+                        }
                       }}
                       className="flex flex-col items-center gap-0.5 cursor-pointer"
                     >
@@ -576,8 +594,15 @@ export const FemaleScreensPart1: React.FC = () => {
                       type="button"
                       onClick={async (e) => {
                         e.stopPropagation();
-                        await api(`/api/requests/${r.id}/reject`, { method: 'POST' });
-                        notify('Request rejected', 'info');
+                        try {
+                          await api(`/api/requests/${r.id}/respond`, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'decline' }),
+                          });
+                          notify('Request declined', 'info');
+                        } catch (err: any) {
+                          notify(err?.message || 'Unable to decline request', 'error');
+                        }
                       }}
                       className="flex flex-col items-center gap-0.5 cursor-pointer"
                     >

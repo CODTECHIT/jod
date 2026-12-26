@@ -103,6 +103,8 @@ export interface UserAccount {
   verificationNextStep?: string;
   selfieStatus: 'Verified' | 'Pending' | 'Rejected';
   identityStatus: 'Verified' | 'Pending' | 'Rejected';
+  selfieUrl?: string;
+  idDocumentUrl?: string;
   availabilityStatus: AvailabilityStatus;
   availability: UserAvailability;
   rating: number;
@@ -630,6 +632,17 @@ export interface SecuritySettingsConfig {
   providerKeysStatus: 'Masked';
 }
 
+export interface StaffSalaryRecord {
+  id: string;
+  staffId: string;
+  base: number;
+  bonus: number;
+  deduction: number;
+  mode: string;
+  status: 'Paid' | 'Pending';
+  paidDate: string;
+}
+
 export interface DatabaseState {
   users: UserAccount[];
   bankAccounts: BankAccount[];
@@ -670,5 +683,6 @@ export interface DatabaseState {
   appSettings: AppSettingsConfig;
   policies: PolicyDocument[];
   securitySettings: SecuritySettingsConfig;
+  staffSalaries?: StaffSalaryRecord[];
   counters: Record<string, number>;
 }
