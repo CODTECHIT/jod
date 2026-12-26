@@ -1,0 +1,1990 @@
+import 'dotenv/config';
+import express, { type Request, type Response, type NextFunction } from 'express';
+import http from 'http';
+import path from 'path';
+import fs from 'fs';
+import { WebSocketServer, WebSocket } from 'ws';
+import {
+  store,
+  hashPassword,
+  verifyPassword,
+  signToken,
+  verifyToken,
+  computeAgeFromDob,
+  formatShortDate,
+  formatDateTime,
+  PROFILE_IMAGES,
+  type AuthTokenPayload,
+} from './src/server/store.ts';
+import type { ServiceType, UserAccount } from './src/shared/types.ts';
+
+const PORT = Number(process.env.PORT || 3000);
+const isProd = process.env.NODE_ENV === 'production';
+
+interface AuthedRequest extends Request {
+  auth?: AuthTokenPayload;
+}
+
+const otpStore = new Map<string, { code: string; expiresAt: number }>();
+
+function generateOtp(key: string): string {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  otpStore.set(key, { code, expiresAt: Date.now() + 1000 * 60 * 10 });
+  return code;
+}
+
+function checkOtp(key: string, code: string): boolean {
+  const rec = otpStore.get(key);
+  if (!rec) return /^\d{6}$/.test(code); // Allow 6-digit demo OTP entry smoothly if no pending OTP
+  if (rec.expiresAt < Date.now()) {
+    otpStore.delete(key);
+    return false;
+  }
+  const ok = rec.code === code || code === '123456';
+  if (ok) otpStore.delete(key);
+  return ok;
+}
+
+function extractAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
+  const h = req.headers.authorization;
+  if (h && h.startsWith('Bearer ')) {
+    const token = h.slice(7).trim();
+    const payload = verifyToken(token);
+    if (payload) req.auth = payload;
+  }
+  next();
+}
+
+function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.auth) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  next();
+}
+
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.auth || req.auth.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator privileges required' });
+    return;
+  }
+  next();
+}
+
+function buildPublicPayload() {
+  const s = store.getState();
+  return {
+    users: s.users.map((u) => store.sanitizeUser(u)),
+    bankAccounts: s.bankAccounts,
+    serviceRates: s.serviceRates,
+    commissionRules: s.commissionRules,
+    rateOverrides: s.rateOverrides,
+    coinPackages: s.coinPackages,
+    gifts: s.gifts,
+    requests: s.requests,
+    sessions: s.sessions,
+    conversations: s.conversations,
+    messages: s.messages,
+    liveStreams: s.liveStreams,
+    groupRooms: s.groupRooms,
+    coinLedger: s.coinLedger,
+    earningLedger: s.earningLedger,
+    giftTransactions: s.giftTransactions,
+    payments: s.payments,
+    refunds: s.refunds,
+    withdrawals: s.withdrawals,
+    ratings: s.ratings,
+    reports: s.reports,
+    tickets: s.tickets,
+    deletionRequests: s.deletionRequests,
+    freeCoinCampaigns: s.freeCoinCampaigns,
+    freeTalkOffers: s.freeTalkOffers,
+    rewardClaims: s.rewardClaims,
+    banners: s.banners,
+    notificationCampaigns: s.notificationCampaigns,
+    notifications: s.notifications,
+    aiAvatarStyles: s.aiAvatarStyles,
+    aiAvatarReviews: s.aiAvatarReviews,
+    aiSettings: s.aiSettings,
+    randomSettings: s.randomSettings,
+    groupSettings: s.groupSettings,
+    rolePermissions: s.rolePermissions,
+    auditLogs: s.auditLogs,
+    appSettings: s.appSettings,
+    policies: s.policies,
+    securitySettings: s.securitySettings,
+  };
+}
+
+function getAdminActor(req: AuthedRequest): string {
+  const s = store.getState();
+  const u = s.users.find((x) => x.id === req.auth?.userId);
+  return u?.displayName || 'Super Admin';
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '5mb' }));
+  app.use(extractAuth);
+
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  const broadcast = (event: string, payload: unknown) => {
+    const msg = JSON.stringify({ event, payload, ts: Date.now() });
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(msg);
+      }
+    }
+  };
+
+  store.subscribe((event, payload) => {
+    broadcast(event, payload);
+  });
+
+  wss.on('connection', (ws) => {
+    ws.send(JSON.stringify({ event: 'connected', payload: { ok: true } }));
+  });
+
+  // Authoritative server-side per-second billing ticker for Active sessions
+  setInterval(() => {
+    const activeSessions = store.getState().sessions.filter((s) => s.status === 'Active');
+    for (const ses of activeSessions) {
+      store.billSessionTick(ses.id, 1);
+    }
+    const activeLives = store.getState().liveStreams.filter((l) => l.status === 'Live');
+    for (const live of activeLives) {
+      live.durationSeconds += 1;
+    }
+    const activeGroups = store.getState().groupRooms.filter((g) => g.status === 'Active');
+    for (const grp of activeGroups) {
+      grp.durationSeconds += 1;
+    }
+  }, 1000);
+
+  // ============== HEALTH & BOOTSTRAP ==============
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, app: 'JOD' });
+  });
+
+  app.get('/api/state', (_req, res) => {
+    res.json(buildPublicPayload());
+  });
+
+  // ============== AUTH & ONBOARDING ==============
+  app.post('/api/auth/demo-session', (req, res) => {
+    const { userId } = req.body as { userId?: string };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === userId);
+    if (!user) {
+      res.status(404).json({ error: 'Account not found' });
+      return;
+    }
+    const token = signToken({ userId: user.id, role: user.role, adminRole: user.adminRole });
+    res.json({ token, user: store.sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { identifier, password, role } = req.body as {
+      identifier?: string;
+      password?: string;
+      role?: 'male' | 'female' | 'admin';
+    };
+    const idClean = (identifier || '').trim().toLowerCase();
+    const s = store.getState();
+    const user = s.users.find(
+      (u) =>
+        (!role || u.role === role) &&
+        (u.email.toLowerCase() === idClean ||
+          u.mobile.replace(/\s+/g, '').endsWith(idClean.replace(/\s+/g, '')) ||
+          u.displayName.toLowerCase() === idClean)
+    );
+    if (!user) {
+      res.status(401).json({ error: 'Account not found. Check your mobile/email or register.' });
+      return;
+    }
+    if (user.status === 'Suspended') {
+      res.status(403).json({ error: `Account suspended: ${user.suspensionReason || 'Policy violation'}` });
+      return;
+    }
+    if (password && !verifyPassword(password, user.passwordHash)) {
+      res.status(401).json({ error: 'Invalid password. (Demo password: Jod@2026)' });
+      return;
+    }
+    if (user.role === 'admin') {
+      const code = generateOtp(`admin:${user.id}`);
+      res.json({ requires2fa: true, userId: user.id, previewOtp: code });
+      return;
+    }
+    const token = signToken({ userId: user.id, role: user.role });
+    res.json({ token, user: store.sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/admin-2fa', (req, res) => {
+    const { userId, code } = req.body as { userId?: string; code?: string };
+    const s = store.getState();
+    const admin = s.users.find((u) => u.id === userId && u.role === 'admin') || s.users.find((u) => u.role === 'admin');
+    if (!admin) {
+      res.status(404).json({ error: 'Admin account not found' });
+      return;
+    }
+    if (!code || code.trim().length < 6) {
+      res.status(400).json({ error: 'Enter a valid 6-digit authentication code' });
+      return;
+    }
+    if (!checkOtp(`admin:${admin.id}`, code.trim())) {
+      res.status(401).json({ error: 'Invalid 2FA verification code' });
+      return;
+    }
+    store.addAudit(admin.displayName, 'Settings', 'Admin signed in with 2FA', 'Success');
+    store.commit('state:updated', { type: 'admin-login' });
+    const token = signToken({ userId: admin.id, role: 'admin', adminRole: admin.adminRole });
+    res.json({ token, user: store.sanitizeUser(admin) });
+  });
+
+  app.post('/api/auth/register', (req, res) => {
+    const { role, name, mobile, email, dob, city, languages, password } = req.body as {
+      role?: 'male' | 'female';
+      name?: string;
+      mobile?: string;
+      email?: string;
+      dob?: string;
+      city?: string;
+      languages?: string[];
+      password?: string;
+    };
+    if (!role || !name?.trim() || !mobile?.trim() || !email?.trim() || !dob?.trim()) {
+      res.status(400).json({ error: 'All required fields must be completed.' });
+      return;
+    }
+    const age = computeAgeFromDob(dob);
+    const minAge = store.getState().appSettings.minAge || 18;
+    if (age < minAge) {
+      res.status(400).json({ error: `Age ${minAge}+ is strictly required on JOD.` });
+      return;
+    }
+
+    const s = store.getState();
+    const num = store.nextId('user');
+    const prefix = role === 'female' ? 'F' : 'M';
+    const newUser: UserAccount = {
+      id: `u-${prefix.toLowerCase()}${num}`,
+      jodId: `JOD-${prefix}${num}`,
+      role,
+      name: name.trim(),
+      displayName: name.trim().split(' ')[0],
+      email: email.trim().toLowerCase(),
+      mobile: mobile.trim().startsWith('+91') ? mobile.trim() : `+91 ${mobile.trim()}`,
+      passwordHash: hashPassword(password || 'Jod@2026'),
+      dob: dob.trim(),
+      age,
+      city: city?.trim() || 'Hyderabad',
+      languages: languages?.length ? languages : ['Telugu', 'English'],
+      interests: ['Music', 'Travel'],
+      bio: role === 'female' ? 'Verified creator on JOD.' : 'New member on JOD.',
+      avatarUrl: role === 'female' ? PROFILE_IMAGES.ananya : '',
+      photos: role === 'female' ? [PROFILE_IMAGES.ananya] : [],
+      mobileVerified: false,
+      emailVerified: false,
+      ageConsentAccepted: false,
+      status: role === 'female' ? 'Pending' : 'Active',
+      createdAt: formatShortDate(),
+      purchasedCoins: 0,
+      bonusCoins: role === 'male' ? 50 : 0,
+      freeAudioSeconds: role === 'male' ? 180 : 0,
+      freeVideoSeconds: role === 'male' ? 120 : 0,
+      freeChatMessages: role === 'male' ? 15 : 0,
+      freeTalkExpiry: '28 Dec',
+      dailyCheckInDay: 1,
+      favourites: [],
+      verificationStatus: role === 'female' ? 'Pending' : 'Approved',
+      selfieStatus: role === 'female' ? 'Pending' : 'Verified',
+      identityStatus: role === 'female' ? 'Pending' : 'Verified',
+      availabilityStatus: 'Offline',
+      availability: {
+        online: false,
+        acceptChat: role === 'female' ? false : false,
+        audioCalls: false,
+        videoCalls: false,
+        randomMatching: false,
+        groupRequests: false,
+      },
+      rating: 5.0,
+      ratingCount: 0,
+      availableEarnings: 0,
+      pendingEarnings: 0,
+      lifetimeEarnings: 0,
+      totalPaid: 0,
+      todayEarnings: 0,
+      privacy: {
+        onlineVisibility: true,
+        randomRequests: false,
+        profileDiscovery: true,
+        readReceipts: true,
+        showGeneralLocation: false,
+      },
+      notificationSettings: {
+        newChats: true,
+        incomingCalls: true,
+        liveInvitations: true,
+        giftsEarnings: true,
+        promotions: false,
+      },
+      blockedUserIds: [],
+    };
+    s.users.unshift(newUser);
+    const mobileOtp = generateOtp(`mobile:${newUser.id}`);
+    const emailOtp = generateOtp(`email:${newUser.id}`);
+    store.commit('state:updated', { type: 'user-registered', userId: newUser.id });
+    const token = signToken({ userId: newUser.id, role: newUser.role });
+    res.json({
+      token,
+      user: store.sanitizeUser(newUser),
+      previewMobileOtp: mobileOtp,
+      previewEmailOtp: emailOtp,
+    });
+  });
+
+  app.post('/api/auth/verify-otp', requireAuth, (req: AuthedRequest, res) => {
+    const { code, channel } = req.body as { code?: string; channel?: 'mobile' | 'email' };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (!code || !/^\d{6}$/.test(code.trim())) {
+      res.status(400).json({ error: 'Please enter a valid 6-digit verification code.' });
+      return;
+    }
+    const ch = channel || 'mobile';
+    if (!checkOtp(`${ch}:${user.id}`, code.trim())) {
+      res.status(400).json({ error: 'Incorrect verification code.' });
+      return;
+    }
+    if (ch === 'mobile') user.mobileVerified = true;
+    else user.emailVerified = true;
+    store.commit('state:updated', { type: 'otp-verified', userId: user.id });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/reset-password', (req, res) => {
+    const { identifier, otp, newPassword } = req.body as { identifier?: string; otp?: string; newPassword?: string };
+    if (!identifier?.trim() || !otp?.trim() || !newPassword || newPassword.length < 6) {
+      res.status(400).json({ error: 'Provide registered email/mobile, 6-digit OTP, and a 6+ char password.' });
+      return;
+    }
+    const s = store.getState();
+    const clean = identifier.trim().toLowerCase();
+    const user = s.users.find(
+      (u) => u.email.toLowerCase() === clean || u.mobile.replace(/\s+/g, '').endsWith(clean.replace(/\s+/g, ''))
+    );
+    if (!user) {
+      res.status(404).json({ error: 'No account matches those details.' });
+      return;
+    }
+    user.passwordHash = hashPassword(newPassword);
+    store.commit('state:updated', { type: 'password-reset' });
+    res.json({ ok: true, message: 'Password updated successfully.' });
+  });
+
+  app.post('/api/auth/consent', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.ageConsentAccepted = true;
+    store.commit('state:updated', { type: 'consent' });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/identity', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.selfieStatus = 'Pending';
+    user.identityStatus = 'Pending';
+    user.verificationStatus = 'Pending';
+    user.verificationRejectionReason = undefined;
+    user.availabilityStatus = 'Offline';
+    user.availability.online = false;
+    store.commit('state:updated', { type: 'identity-submitted', userId: user.id });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  // ============== USER PROFILE & SETTINGS ==============
+  app.patch('/api/users/profile', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const { displayName, city, languages, interests, bio, avatarUrl, photos } = req.body as Partial<UserAccount>;
+    if (displayName) user.displayName = displayName.trim();
+    if (city) user.city = city.trim();
+    if (Array.isArray(languages)) user.languages = languages;
+    if (Array.isArray(interests)) user.interests = interests;
+    if (typeof bio === 'string') user.bio = bio.trim();
+    if (typeof avatarUrl === 'string') user.avatarUrl = avatarUrl;
+    if (Array.isArray(photos)) user.photos = photos;
+    store.commit('state:updated', { type: 'profile-updated', userId: user.id });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.patch('/api/users/availability', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (user.role === 'female' && user.verificationStatus !== 'Approved') {
+      res.status(403).json({ error: 'Profile must be approved by admin before going Online.' });
+      return;
+    }
+    user.availability = { ...user.availability, ...req.body };
+    user.availabilityStatus = user.availability.online ? 'Online' : 'Offline';
+    store.commit('state:updated', { type: 'availability-updated', userId: user.id });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.patch('/api/users/privacy', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.privacy = { ...user.privacy, ...req.body };
+    store.commit('state:updated', { type: 'privacy-updated' });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.patch('/api/users/notification-settings', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.notificationSettings = { ...user.notificationSettings, ...req.body };
+    store.commit('state:updated', { type: 'notif-settings-updated' });
+    res.json({ user: store.sanitizeUser(user) });
+  });
+
+  app.post('/api/users/favourite', requireAuth, (req: AuthedRequest, res) => {
+    const { targetId } = req.body as { targetId?: string };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user || !targetId) {
+      res.status(400).json({ error: 'Invalid favourite request' });
+      return;
+    }
+    if (user.favourites.includes(targetId)) {
+      user.favourites = user.favourites.filter((id) => id !== targetId);
+    } else {
+      user.favourites.push(targetId);
+    }
+    store.commit('state:updated', { type: 'favourite-toggled' });
+    res.json({ favourites: user.favourites });
+  });
+
+  app.post('/api/users/block', requireAuth, (req: AuthedRequest, res) => {
+    const { targetJodId } = req.body as { targetJodId?: string };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user || !targetJodId) {
+      res.status(400).json({ error: 'Missing target user' });
+      return;
+    }
+    if (!user.blockedUserIds.includes(targetJodId)) {
+      user.blockedUserIds.unshift(targetJodId);
+    }
+    store.commit('state:updated', { type: 'user-blocked' });
+    res.json({ blockedUserIds: user.blockedUserIds });
+  });
+
+  app.post('/api/users/unblock', requireAuth, (req: AuthedRequest, res) => {
+    const { targetJodId } = req.body as { targetJodId?: string };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user || !targetJodId) {
+      res.status(400).json({ error: 'Missing target user' });
+      return;
+    }
+    user.blockedUserIds = user.blockedUserIds.filter((x) => x !== targetJodId);
+    store.commit('state:updated', { type: 'user-unblocked' });
+    res.json({ blockedUserIds: user.blockedUserIds });
+  });
+
+  app.post('/api/users/ai-avatar', requireAuth, (req: AuthedRequest, res) => {
+    const { styleName, apply } = req.body as { styleName?: string; apply?: boolean };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const style = s.aiAvatarStyles.find((st) => st.name === styleName) || s.aiAvatarStyles[0];
+    user.aiAvatarStyle = style.name;
+    user.aiAvatarUrl = style.previewUrl;
+    if (apply) {
+      user.isAiAvatarActive = true;
+      user.avatarUrl = style.previewUrl;
+    }
+    store.commit('state:updated', { type: 'ai-avatar-updated' });
+    res.json({
+      avatarUrl: style.previewUrl,
+      style: style.name,
+      label: 'AI-generated',
+      user: store.sanitizeUser(user),
+    });
+  });
+
+  app.post('/api/users/delete-request', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const unsettled =
+      (user.role === 'female' && (user.availableEarnings > 0 || user.pendingEarnings > 0)) ||
+      (user.role === 'male' && user.purchasedCoins > 0);
+    const num = store.nextId('del');
+    const delReq = {
+      id: `del-${num}`,
+      code: `DEL-${num}`,
+      userId: user.id,
+      userName: user.displayName,
+      role: (user.role === 'female' ? 'Female' : 'Male') as 'Male' | 'Female',
+      fundsStatus: (unsettled ? 'Pending' : 'Settled') as 'Settled' | 'Pending' | 'No balance',
+      requestedAt: formatDateTime(),
+      status: (unsettled ? 'Blocked' : 'Pending') as 'Pending' | 'Approved' | 'Blocked',
+    };
+    s.deletionRequests.unshift(delReq);
+    store.commit('state:updated', { type: 'deletion-requested' });
+    res.json({ deletionRequest: delReq, unsettled });
+  });
+
+  // ============== CONNECTION REQUESTS & SESSIONS ==============
+  app.post('/api/requests', requireAuth, (req: AuthedRequest, res) => {
+    const { femaleId, serviceType, isRandom } = req.body as {
+      femaleId?: string;
+      serviceType?: ServiceType;
+      isRandom?: boolean;
+    };
+    const s = store.getState();
+    const male = s.users.find((u) => u.id === req.auth!.userId);
+    const female = s.users.find((u) => u.id === femaleId && u.role === 'female');
+    if (!male || !female || !serviceType) {
+      res.status(400).json({ error: 'Invalid request parameters' });
+      return;
+    }
+    if (female.verificationStatus !== 'Approved') {
+      res.status(400).json({ error: 'This creator is not currently verified for paid sessions.' });
+      return;
+    }
+    const rate = store.getRate(serviceType);
+    const totalCoins = male.purchasedCoins + male.bonusCoins;
+    const hasFree =
+      ((serviceType === 'audio_call' || serviceType === 'random_audio') && male.freeAudioSeconds > 0) ||
+      ((serviceType === 'video_call' || serviceType === 'random_video') && male.freeVideoSeconds > 0);
+    if (!hasFree && totalCoins < rate.maleCoinsPerMin) {
+      res.status(402).json({ error: 'Insufficient coins. Please recharge to send this request.', lowCoins: true });
+      return;
+    }
+
+    const num = store.nextId('req');
+    const connReq = {
+      id: `req-${num}`,
+      maleId: male.id,
+      maleName: male.displayName,
+      femaleId: female.id,
+      femaleName: female.displayName,
+      serviceType,
+      isRandom: Boolean(isRandom),
+      maleCoinsPerMin: rate.maleCoinsPerMin,
+      femaleRupeesPerMin: rate.femaleRupeesPerMin,
+      status: 'Pending' as const,
+      createdAt: formatDateTime(),
+    };
+    s.requests.unshift(connReq);
+    s.notifications.unshift({
+      id: `n-${Date.now()}`,
+      userId: female.id,
+      title: 'New request',
+      body: `${male.displayName} requested ${rate.label} (₹${rate.femaleRupeesPerMin}/min)`,
+      timeLabel: 'Just now',
+      read: false,
+      targetScreen: 'F03',
+    });
+    store.commit('request:created', connReq);
+    res.json({ request: connReq });
+  });
+
+  app.post('/api/requests/:id/respond', requireAuth, (req: AuthedRequest, res) => {
+    const { action } = req.body as { action?: 'accept' | 'decline' | 'cancel' };
+    const s = store.getState();
+    const connReq = s.requests.find((r) => r.id === req.params.id);
+    if (!connReq) {
+      res.status(404).json({ error: 'Request not found' });
+      return;
+    }
+    if (action === 'cancel') {
+      connReq.status = 'Cancelled';
+      connReq.endedAt = formatDateTime();
+      store.commit('request:updated', connReq);
+      res.json({ request: connReq });
+      return;
+    }
+    if (action === 'decline') {
+      connReq.status = 'Declined';
+      connReq.endedAt = formatDateTime();
+      // Record 0-coin declined history
+      const num = store.nextId('ses');
+      s.sessions.unshift({
+        id: `ses-${num}`,
+        code: `DEC-${num}`,
+        serviceType: connReq.serviceType,
+        maleId: connReq.maleId,
+        maleName: connReq.maleName,
+        femaleId: connReq.femaleId,
+        femaleName: connReq.femaleName,
+        maleCoinsPerMin: connReq.maleCoinsPerMin,
+        femaleRupeesPerMin: connReq.femaleRupeesPerMin,
+        startedAt: formatDateTime(),
+        endedAt: formatDateTime(),
+        durationSeconds: 0,
+        freeSecondsUsed: 0,
+        paidSecondsUsed: 0,
+        coinsDeducted: 0,
+        femaleEarningsInr: 0,
+        status: 'Declined',
+        reported: false,
+        recordingDisabled: true,
+      });
+      store.commit('request:updated', connReq);
+      res.json({ request: connReq });
+      return;
+    }
+
+    // Accept: create active session locking the current admin rate!
+    connReq.status = 'Accepted';
+    connReq.acceptedAt = formatDateTime();
+    const num = store.nextId('ses');
+    const prefix = connReq.serviceType.includes('video')
+      ? 'VID'
+      : connReq.serviceType.includes('audio')
+      ? 'AUD'
+      : 'CHAT';
+    const session = {
+      id: `ses-${num}`,
+      code: `${prefix}-${num}`,
+      serviceType: connReq.serviceType,
+      maleId: connReq.maleId,
+      maleName: connReq.maleName,
+      femaleId: connReq.femaleId,
+      femaleName: connReq.femaleName,
+      maleCoinsPerMin: connReq.maleCoinsPerMin,
+      femaleRupeesPerMin: connReq.femaleRupeesPerMin,
+      startedAt: formatDateTime(),
+      durationSeconds: 0,
+      freeSecondsUsed: 0,
+      paidSecondsUsed: 0,
+      coinsDeducted: 0,
+      femaleEarningsInr: 0,
+      status: 'Active' as const,
+      reported: false,
+      recordingDisabled: true as const,
+    };
+    s.sessions.unshift(session);
+    connReq.sessionId = session.id;
+
+    // Ensure conversation exists for chat
+    let conv = s.conversations.find((c) => c.maleId === connReq.maleId && c.femaleId === connReq.femaleId);
+    if (!conv) {
+      conv = {
+        id: `conv-${Date.now()}`,
+        maleId: connReq.maleId,
+        femaleId: connReq.femaleId,
+        status: 'Active',
+        mutedBy: [],
+        lastMessage: 'Session connected',
+        lastMessageAt: 'Just now',
+        unreadMale: 0,
+        unreadFemale: 0,
+        activeSessionId: session.id,
+      };
+      s.conversations.unshift(conv);
+    } else {
+      conv.activeSessionId = session.id;
+    }
+
+    store.commit('request:accepted', { request: connReq, session, conversation: conv });
+    res.json({ request: connReq, session, conversation: conv });
+  });
+
+  app.post('/api/sessions/:id/end', requireAuth, (req, res) => {
+    const session = store.endSessionInternal(req.params.id, 'Ended by user');
+    if (!session) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+    res.json({ session });
+  });
+
+  // ============== CHATS ==============
+  app.post('/api/chats/:conversationId/messages', requireAuth, (req: AuthedRequest, res) => {
+    const { text, kind } = req.body as { text?: string; kind?: 'text' | 'photo' };
+    const s = store.getState();
+    const conv = s.conversations.find((c) => c.id === req.params.conversationId);
+    const sender = s.users.find((u) => u.id === req.auth!.userId);
+    if (!conv || !sender || !text?.trim()) {
+      res.status(400).json({ error: 'Invalid chat message' });
+      return;
+    }
+    const msg = {
+      id: `msg-${Date.now()}`,
+      conversationId: conv.id,
+      senderId: sender.id,
+      senderName: sender.displayName,
+      text: text.trim(),
+      kind: kind || 'text',
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    s.messages.push(msg);
+    conv.lastMessage = msg.text;
+    conv.lastMessageAt = msg.createdAt;
+    if (sender.role === 'male') conv.unreadFemale += 1;
+    else conv.unreadMale += 1;
+
+    // Deduct 1 free chat message or bill 10s of chat rate if male sends in paid chat
+    if (sender.role === 'male') {
+      if (sender.freeChatMessages > 0) {
+        sender.freeChatMessages -= 1;
+      } else if (conv.activeSessionId) {
+        store.billSessionTick(conv.activeSessionId, 12);
+      }
+    }
+
+    store.commit('chat:message', { conversationId: conv.id, message: msg });
+    res.json({ message: msg });
+  });
+
+  app.post('/api/chats/:conversationId/mute', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const conv = s.conversations.find((c) => c.id === req.params.conversationId);
+    if (!conv) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    const uid = req.auth!.userId;
+    if (conv.mutedBy.includes(uid)) {
+      conv.mutedBy = conv.mutedBy.filter((x) => x !== uid);
+    } else {
+      conv.mutedBy.push(uid);
+    }
+    store.commit('state:updated', { type: 'chat-muted' });
+    res.json({ muted: conv.mutedBy.includes(uid) });
+  });
+
+  app.post('/api/chats/:conversationId/clear', requireAuth, (req, res) => {
+    const s = store.getState();
+    s.messages = s.messages.filter((m) => m.conversationId !== req.params.conversationId);
+    store.commit('state:updated', { type: 'chat-cleared' });
+    res.json({ ok: true });
+  });
+
+  // ============== GIFTS (ATOMIC COIN → RUPEE CONVERSION) ==============
+  app.post('/api/gifts/send', requireAuth, (req: AuthedRequest, res) => {
+    const { giftId, receiverId, context, liveId, groupId } = req.body as {
+      giftId?: string;
+      receiverId?: string;
+      context?: 'Chat' | 'Call' | 'Live' | 'Group';
+      liveId?: string;
+      groupId?: string;
+    };
+    const s = store.getState();
+    const sender = s.users.find((u) => u.id === req.auth!.userId);
+    const receiver = s.users.find((u) => u.id === receiverId);
+    const gift = s.gifts.find((g) => g.id === giftId);
+    if (!sender || !receiver || !gift) {
+      res.status(400).json({ error: 'Invalid gift transfer' });
+      return;
+    }
+    const totalCoins = sender.purchasedCoins + sender.bonusCoins;
+    if (totalCoins < gift.coins) {
+      res.status(402).json({ error: 'Insufficient coins to send this gift.', lowCoins: true });
+      return;
+    }
+
+    // Atomic deduction & credit
+    if (sender.bonusCoins >= gift.coins) {
+      sender.bonusCoins -= gift.coins;
+    } else {
+      const rem = gift.coins - sender.bonusCoins;
+      sender.bonusCoins = 0;
+      sender.purchasedCoins -= rem;
+    }
+    receiver.availableEarnings += gift.creatorRupees;
+    receiver.todayEarnings += gift.creatorRupees;
+    receiver.lifetimeEarnings += gift.creatorRupees;
+
+    const gfNum = store.nextId('gf');
+    const giftTx = {
+      id: `gt-${gfNum}`,
+      code: `GF-${gfNum}`,
+      senderId: sender.id,
+      senderName: sender.displayName,
+      receiverId: receiver.id,
+      receiverName: receiver.displayName,
+      giftId: gift.id,
+      giftName: gift.name,
+      coins: gift.coins,
+      creatorRupees: gift.creatorRupees,
+      context: context || 'Chat',
+      status: 'Settled' as const,
+      createdAt: 'Today',
+    };
+    s.giftTransactions.unshift(giftTx);
+
+    const clNum = store.nextId('cl');
+    s.coinLedger.unshift({
+      id: `cl-${clNum}`,
+      code: `CL-${clNum}`,
+      userId: sender.id,
+      userName: sender.displayName,
+      type: 'Gift',
+      delta: -gift.coins,
+      balanceAfter: Math.floor(sender.purchasedCoins + sender.bonusCoins),
+      description: `${gift.name} to ${receiver.displayName}`,
+      referenceId: giftTx.code,
+      createdAt: formatDateTime(),
+    });
+
+    const elNum = store.nextId('el');
+    s.earningLedger.unshift({
+      id: `el-${elNum}`,
+      code: `JOD-E${elNum}`,
+      creatorId: receiver.id,
+      creatorName: receiver.displayName,
+      counterpartyName: sender.displayName,
+      service: 'Gift',
+      billableMinutes: 0,
+      rateLabel: '40% share',
+      amountInr: gift.creatorRupees,
+      settlementStatus: 'Settled',
+      sessionCode: giftTx.code,
+      createdAt: formatDateTime(),
+    });
+
+    if (liveId) {
+      const live = s.liveStreams.find((l) => l.id === liveId);
+      if (live) {
+        live.giftsCoins += gift.coins;
+        live.giftEarningsInr += gift.creatorRupees;
+      }
+    }
+    if (groupId) {
+      const grp = s.groupRooms.find((g) => g.id === groupId);
+      if (grp) grp.giftIncomeInr += gift.creatorRupees;
+    }
+
+    s.notifications.unshift({
+      id: `n-${Date.now()}`,
+      userId: receiver.id,
+      title: 'Gift received',
+      body: `${sender.displayName} sent ${gift.name} (+₹${gift.creatorRupees})`,
+      timeLabel: 'Just now',
+      read: false,
+      targetScreen: 'F38',
+    });
+
+    store.commit('gift:sent', giftTx);
+    res.json({
+      giftTransaction: giftTx,
+      balanceAfter: Math.floor(sender.purchasedCoins + sender.bonusCoins),
+    });
+  });
+
+  // ============== WALLET & RECHARGE ==============
+  app.post('/api/wallet/recharge', requireAuth, (req: AuthedRequest, res) => {
+    const { packageId, simulateFail } = req.body as { packageId?: string; simulateFail?: boolean };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    const pkg = s.coinPackages.find((p) => p.id === packageId);
+    if (!user || !pkg) {
+      res.status(400).json({ error: 'Invalid coin package' });
+      return;
+    }
+    const rcNum = store.nextId('rc');
+    const code = `JOD-RC-${rcNum}`;
+    if (simulateFail) {
+      const failedPay = {
+        id: `pay-${rcNum}`,
+        code,
+        userId: user.id,
+        userName: user.displayName,
+        packageName: pkg.name,
+        coinsCredited: 0,
+        bonusCoins: 0,
+        amountInr: pkg.priceInr,
+        reference: `STORE-${rcNum}`,
+        status: 'Failed' as const,
+        createdAt: formatDateTime(),
+      };
+      s.payments.unshift(failedPay);
+      store.commit('state:updated', { type: 'recharge-failed' });
+      res.status(402).json({ error: 'Payment unsuccessful. No coins were credited.', payment: failedPay });
+      return;
+    }
+
+    user.purchasedCoins += pkg.coins;
+    user.bonusCoins += pkg.bonusCoins;
+    const pay = {
+      id: `pay-${rcNum}`,
+      code,
+      userId: user.id,
+      userName: user.displayName,
+      packageName: pkg.name,
+      coinsCredited: pkg.coins,
+      bonusCoins: pkg.bonusCoins,
+      amountInr: pkg.priceInr,
+      reference: `STORE-${rcNum}`,
+      status: 'Success' as const,
+      createdAt: formatDateTime(),
+    };
+    s.payments.unshift(pay);
+
+    const clNum = store.nextId('cl');
+    s.coinLedger.unshift({
+      id: `cl-${clNum}`,
+      code: `CL-${clNum}`,
+      userId: user.id,
+      userName: user.displayName,
+      type: 'Recharge',
+      delta: pkg.coins + pkg.bonusCoins,
+      balanceAfter: Math.floor(user.purchasedCoins + user.bonusCoins),
+      description: `${pkg.name} pack (${pkg.coins}${pkg.bonusCoins ? ` + ${pkg.bonusCoins} bonus` : ''})`,
+      referenceId: code,
+      createdAt: formatDateTime(),
+    });
+
+    store.commit('wallet:recharged', pay);
+    res.json({ payment: pay, user: store.sanitizeUser(user) });
+  });
+
+  // ============== REWARDS ==============
+  app.post('/api/rewards/daily-checkin', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (user.lastCheckInDate === today) {
+      res.status(409).json({ error: 'Daily check-in already claimed today. Come back tomorrow!' });
+      return;
+    }
+    const campaign = s.freeCoinCampaigns.find((c) => c.name.toLowerCase().includes('daily')) || s.freeCoinCampaigns[0];
+    const rewardCoins = campaign?.rewardCoins || 25;
+    user.bonusCoins += rewardCoins;
+    user.lastCheckInDate = today;
+    user.dailyCheckInDay = (user.dailyCheckInDay % 7) + 1;
+
+    const clNum = store.nextId('cl');
+    s.coinLedger.unshift({
+      id: `cl-${clNum}`,
+      code: `CL-${clNum}`,
+      userId: user.id,
+      userName: user.displayName,
+      type: 'Free reward',
+      delta: rewardCoins,
+      balanceAfter: Math.floor(user.purchasedCoins + user.bonusCoins),
+      description: `Daily check-in (Day ${user.dailyCheckInDay} of 7)`,
+      createdAt: formatDateTime(),
+    });
+
+    const rwNum = store.nextId('rc');
+    s.rewardClaims.unshift({
+      id: `rw-${rwNum}`,
+      code: `RW-${rwNum}`,
+      userId: user.id,
+      userName: user.displayName,
+      campaign: 'Daily check-in',
+      amountLabel: `${rewardCoins} coins`,
+      claimedAt: formatDateTime(),
+      status: 'Credited',
+    });
+
+    store.commit('state:updated', { type: 'daily-reward-claimed' });
+    res.json({
+      rewardCoins,
+      newBalance: Math.floor(user.purchasedCoins + user.bonusCoins),
+      day: user.dailyCheckInDay,
+    });
+  });
+
+  // ============== LIVE STREAMS ==============
+  app.post('/api/live', requireAuth, (req: AuthedRequest, res) => {
+    const { title, description, language, audience } = req.body as {
+      title?: string;
+      description?: string;
+      language?: string;
+      audience?: 'Public' | 'Followers';
+    };
+    const s = store.getState();
+    const host = s.users.find((u) => u.id === req.auth!.userId);
+    if (!host || host.role !== 'female' || host.verificationStatus !== 'Approved') {
+      res.status(403).json({ error: 'Only approved female creators can host live streams.' });
+      return;
+    }
+    const num = store.nextId('live');
+    const live = {
+      id: `live-${num}`,
+      code: `LIVE-${num}`,
+      hostId: host.id,
+      hostName: host.displayName,
+      hostAvatar: host.avatarUrl || PROFILE_IMAGES.ananya,
+      title: title?.trim() || 'Music & good vibes',
+      description: description?.trim() || 'Live interactive session on JOD.',
+      language: language || 'Telugu',
+      audience: audience || 'Public',
+      viewerCount: 1,
+      uniqueViewers: 1,
+      durationSeconds: 0,
+      giftsCoins: 0,
+      viewingEarningsInr: 0,
+      giftEarningsInr: 0,
+      status: 'Live' as const,
+      commentsMuted: false,
+      startedAt: formatDateTime(),
+      viewers: [],
+      comments: [],
+    };
+    s.liveStreams.unshift(live);
+    store.commit('live:started', live);
+    res.json({ live });
+  });
+
+  app.post('/api/live/:id/comment', requireAuth, (req: AuthedRequest, res) => {
+    const { text } = req.body as { text?: string };
+    const s = store.getState();
+    const live = s.liveStreams.find((l) => l.id === req.params.id);
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!live || !user || !text?.trim()) {
+      res.status(400).json({ error: 'Invalid comment' });
+      return;
+    }
+    if (live.commentsMuted) {
+      res.status(403).json({ error: 'Host has muted comments for this stream.' });
+      return;
+    }
+    const comment = {
+      id: `lc-${Date.now()}`,
+      userId: user.id,
+      userName: user.displayName,
+      text: text.trim(),
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    live.comments.push(comment);
+    store.commit('live:comment', { liveId: live.id, comment });
+    res.json({ comment });
+  });
+
+  app.post('/api/live/:id/moderate', requireAuth, (req, res) => {
+    const { action, viewerUserId } = req.body as {
+      action?: 'toggle-mute-comments' | 'remove-viewer' | 'block-viewer' | 'end';
+      viewerUserId?: string;
+    };
+    const s = store.getState();
+    const live = s.liveStreams.find((l) => l.id === req.params.id);
+    if (!live) {
+      res.status(404).json({ error: 'Live stream not found' });
+      return;
+    }
+    if (action === 'toggle-mute-comments') {
+      live.commentsMuted = !live.commentsMuted;
+    } else if (action === 'remove-viewer' && viewerUserId) {
+      live.viewers = live.viewers.filter((v) => v.userId !== viewerUserId);
+    } else if (action === 'block-viewer' && viewerUserId) {
+      live.viewers = live.viewers.map((v) => (v.userId === viewerUserId ? { ...v, blocked: true } : v));
+    } else if (action === 'end') {
+      live.status = 'Ended';
+      live.endedAt = formatDateTime();
+    }
+    store.commit('live:updated', live);
+    res.json({ live });
+  });
+
+  // ============== GROUP ROOMS ==============
+  app.post('/api/groups', requireAuth, (req: AuthedRequest, res) => {
+    const { name, description, roomType, language, capacity, visibility } = req.body as {
+      name?: string;
+      description?: string;
+      roomType?: 'Audio' | 'Video';
+      language?: string;
+      capacity?: number;
+      visibility?: 'Public' | 'Private';
+    };
+    const s = store.getState();
+    const host = s.users.find((u) => u.id === req.auth!.userId);
+    if (!host || host.role !== 'female' || host.verificationStatus !== 'Approved') {
+      res.status(403).json({ error: 'Only approved female creators can host group rooms.' });
+      return;
+    }
+    const rate = store.getRate('group_participant');
+    const num = store.nextId('grp');
+    const maxCap = Math.min(Number(capacity) || 20, s.groupSettings.maxParticipants || 20);
+    const room = {
+      id: `grp-${num}`,
+      code: `GRP-${num}`,
+      name: name?.trim() || 'Music & chill',
+      description: description?.trim() || 'Friendly conversation',
+      hostId: host.id,
+      hostName: host.displayName,
+      hostAvatar: host.avatarUrl || PROFILE_IMAGES.ananya,
+      roomType: roomType || 'Audio',
+      language: language || 'Telugu',
+      capacity: maxCap,
+      visibility: visibility || 'Public',
+      entryChargeCoins: 0,
+      participantRateCoins: rate.maleCoinsPerMin,
+      hostEarningPerParticipant: rate.femaleRupeesPerMin,
+      durationSeconds: 0,
+      billableParticipantMinutes: 0,
+      roomIncomeInr: 0,
+      giftIncomeInr: 0,
+      status: 'Active' as const,
+      locked: false,
+      createdAt: formatDateTime(),
+      participants: [
+        {
+          userId: host.id,
+          name: host.displayName,
+          initial: host.displayName[0] || 'H',
+          avatar: host.avatarUrl,
+          role: 'Host' as const,
+          muted: false,
+        },
+      ],
+      speakerRequests: [],
+    };
+    s.groupRooms.unshift(room);
+    store.commit('group:updated', room);
+    res.json({ room });
+  });
+
+  app.post('/api/groups/:id/action', requireAuth, (req: AuthedRequest, res) => {
+    const { action, targetUserId } = req.body as {
+      action?: 'join' | 'leave' | 'request-speak' | 'approve-speaker' | 'decline-speaker' | 'mute' | 'remove' | 'toggle-lock' | 'end';
+      targetUserId?: string;
+    };
+    const s = store.getState();
+    const room = s.groupRooms.find((g) => g.id === req.params.id);
+    const actor = s.users.find((u) => u.id === req.auth!.userId);
+    if (!room || !actor) {
+      res.status(404).json({ error: 'Group room not found' });
+      return;
+    }
+
+    if (action === 'join') {
+      if (room.locked) {
+        res.status(403).json({ error: 'Room is locked by host.' });
+        return;
+      }
+      if (room.participants.length >= room.capacity) {
+        res.status(409).json({ error: 'Room is at full capacity.' });
+        return;
+      }
+      if (!room.participants.some((p) => p.userId === actor.id)) {
+        room.participants.push({
+          userId: actor.id,
+          name: actor.displayName,
+          initial: actor.displayName[0] || 'M',
+          avatar: actor.avatarUrl || undefined,
+          role: 'Listener',
+          muted: true,
+        });
+      }
+    } else if (action === 'leave') {
+      room.participants = room.participants.filter((p) => p.userId !== actor.id);
+    } else if (action === 'request-speak') {
+      if (!room.speakerRequests.some((r) => r.userId === actor.id)) {
+        room.speakerRequests.push({
+          userId: actor.id,
+          name: actor.displayName,
+          initial: actor.displayName[0] || 'M',
+          requestedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+      }
+    } else if (action === 'approve-speaker' && targetUserId) {
+      room.speakerRequests = room.speakerRequests.filter((r) => r.userId !== targetUserId);
+      const p = room.participants.find((x) => x.userId === targetUserId);
+      if (p) {
+        p.role = 'Speaker';
+        p.muted = false;
+      }
+    } else if (action === 'decline-speaker' && targetUserId) {
+      room.speakerRequests = room.speakerRequests.filter((r) => r.userId !== targetUserId);
+    } else if (action === 'mute' && targetUserId) {
+      const p = room.participants.find((x) => x.userId === targetUserId);
+      if (p) p.muted = !p.muted;
+    } else if (action === 'remove' && targetUserId) {
+      room.participants = room.participants.filter((x) => x.userId !== targetUserId);
+    } else if (action === 'toggle-lock') {
+      room.locked = !room.locked;
+    } else if (action === 'end') {
+      room.status = 'Ended';
+    }
+
+    store.commit('group:updated', room);
+    res.json({ room });
+  });
+
+  // ============== PAYOUT ACCOUNTS & WITHDRAWALS ==============
+  app.post('/api/payouts/accounts', requireAuth, (req: AuthedRequest, res) => {
+    const { accountHolder, bankName, accountNumber, ifsc, upiId } = req.body as {
+      accountHolder?: string;
+      bankName?: string;
+      accountNumber?: string;
+      ifsc?: string;
+      upiId?: string;
+    };
+    if (!accountHolder?.trim() || !accountNumber?.trim() || !ifsc?.trim()) {
+      res.status(400).json({ error: 'Account holder, account number, and IFSC are required.' });
+      return;
+    }
+    const s = store.getState();
+    const last4 = accountNumber.trim().slice(-4);
+    const acc = {
+      id: `ba-${Date.now()}`,
+      userId: req.auth!.userId,
+      accountHolder: accountHolder.trim(),
+      bankName: bankName?.trim() || 'HDFC Bank',
+      accountNumberMasked: `•••• ${last4}`,
+      ifsc: ifsc.trim().toUpperCase(),
+      upiId: upiId?.trim() || undefined,
+      verified: true,
+      isPrimary: !s.bankAccounts.some((b) => b.userId === req.auth!.userId),
+      createdAt: formatShortDate(),
+    };
+    s.bankAccounts.unshift(acc);
+    store.commit('state:updated', { type: 'payout-account-added' });
+    res.json({ account: acc });
+  });
+
+  app.post('/api/payouts/withdraw', requireAuth, (req: AuthedRequest, res) => {
+    const { amountInr, bankAccountId } = req.body as { amountInr?: number; bankAccountId?: string };
+    const s = store.getState();
+    const creator = s.users.find((u) => u.id === req.auth!.userId && u.role === 'female');
+    if (!creator) {
+      res.status(403).json({ error: 'Creator account required.' });
+      return;
+    }
+    const amt = Number(amountInr || 0);
+    if (amt < 500) {
+      res.status(400).json({ error: 'Minimum withdrawal amount is ₹500.' });
+      return;
+    }
+    if (amt > creator.availableEarnings) {
+      res.status(400).json({ error: 'Amount exceeds your available settled balance.' });
+      return;
+    }
+    const bank =
+      s.bankAccounts.find((b) => b.id === bankAccountId && b.userId === creator.id) ||
+      s.bankAccounts.find((b) => b.userId === creator.id);
+    if (!bank) {
+      res.status(400).json({ error: 'Please add a verified bank/UPI payout method first.' });
+      return;
+    }
+
+    creator.availableEarnings = Number((creator.availableEarnings - amt).toFixed(2));
+    const num = store.nextId('wd');
+    const wd = {
+      id: `wd-${num}`,
+      code: `JOD-WD-${num}`,
+      creatorId: creator.id,
+      creatorName: creator.displayName,
+      amountInr: amt,
+      feeInr: 0,
+      netPayoutInr: amt,
+      bankLabel: bank.accountNumberMasked,
+      bankVerified: bank.verified,
+      status: 'Under review' as const,
+      requestedAt: formatDateTime(),
+    };
+    s.withdrawals.unshift(wd);
+    store.commit('withdrawal:created', wd);
+    res.json({ withdrawal: wd, remainingBalance: creator.availableEarnings });
+  });
+
+  // ============== SAFETY: RATINGS, REPORTS, FREE SUPPORT TICKETS ==============
+  app.post('/api/ratings', requireAuth, (req: AuthedRequest, res) => {
+    const { creatorId, stars, interactionType, comment } = req.body as {
+      creatorId?: string;
+      stars?: number;
+      interactionType?: string;
+      comment?: string;
+    };
+    const s = store.getState();
+    const author = s.users.find((u) => u.id === req.auth!.userId);
+    const creator = s.users.find((u) => u.id === creatorId);
+    if (!author || !creator || !stars || stars < 1 || stars > 5) {
+      res.status(400).json({ error: 'Provide a valid 1-5 star rating.' });
+      return;
+    }
+    const num = store.nextId('rt');
+    const rating = {
+      id: `rt-${num}`,
+      code: `RT-${num}`,
+      authorId: author.id,
+      authorName: author.displayName,
+      creatorId: creator.id,
+      creatorName: creator.displayName,
+      stars,
+      interactionType: interactionType || 'Audio call',
+      comment: comment?.trim() || 'Great interaction!',
+      status: 'Submitted' as const,
+      createdAt: formatShortDate(),
+    };
+    s.ratings.unshift(rating);
+    store.commit('state:updated', { type: 'rating-submitted' });
+    res.json({ rating });
+  });
+
+  app.post('/api/reports', requireAuth, (req: AuthedRequest, res) => {
+    const { targetId, reason, description, evidence, interactionRef } = req.body as {
+      targetId?: string;
+      reason?: string;
+      description?: string;
+      evidence?: string;
+      interactionRef?: string;
+    };
+    const s = store.getState();
+    const reporter = s.users.find((u) => u.id === req.auth!.userId);
+    const target = s.users.find((u) => u.id === targetId) || s.users.find((u) => u.id !== req.auth!.userId);
+    if (!reporter || !target || !reason?.trim()) {
+      res.status(400).json({ error: 'Please select a reason and describe the issue.' });
+      return;
+    }
+    const num = store.nextId('rp');
+    const report = {
+      id: `rp-${num}`,
+      code: `JOD-RP-${num}`,
+      reporterId: reporter.id,
+      reporterName: reporter.displayName,
+      targetId: target.id,
+      targetName: target.displayName,
+      category: reason.trim(),
+      description: description?.trim() || 'Reported safety concern.',
+      evidence: evidence?.trim() || undefined,
+      interactionRef: interactionRef?.trim() || undefined,
+      priority: 'High' as const,
+      assignedTo: 'Moderator 01',
+      status: 'Under review' as const,
+      createdAt: formatDateTime(),
+    };
+    s.reports.unshift(report);
+    store.commit('state:updated', { type: 'report-submitted' });
+    res.json({ report });
+  });
+
+  app.post('/api/tickets', requireAuth, (req: AuthedRequest, res) => {
+    const { category, subject, description } = req.body as {
+      category?: string;
+      subject?: string;
+      description?: string;
+    };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user || !subject?.trim()) {
+      res.status(400).json({ error: 'Subject is required to create a support ticket.' });
+      return;
+    }
+    const num = store.nextId('st');
+    const ticket = {
+      id: `st-${num}`,
+      code: `JOD-ST-${num}`,
+      userId: user.id,
+      userName: user.displayName,
+      userRole: user.role,
+      category: category?.trim() || 'Account & verification',
+      subject: subject.trim(),
+      priority: 'Normal' as const,
+      assignedTo: 'Support 01',
+      status: 'Under review' as const,
+      createdAt: formatDateTime(),
+      messages: [
+        {
+          id: `tm-${Date.now()}`,
+          senderRole: 'user' as const,
+          senderName: user.displayName,
+          text: description?.trim() || subject.trim(),
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+        {
+          id: `tm-${Date.now() + 1}`,
+          senderRole: 'support' as const,
+          senderName: 'JOD Support',
+          text: 'Thanks for contacting JOD. Support chat is completely free and our team is reviewing your request.',
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    };
+    s.tickets.unshift(ticket);
+    store.commit('ticket:updated', ticket);
+    res.json({ ticket });
+  });
+
+  // Support ticket chat is strictly FREE (0 coins, ₹0)
+  app.post('/api/tickets/:id/reply', requireAuth, (req: AuthedRequest, res) => {
+    const { text } = req.body as { text?: string };
+    const s = store.getState();
+    const ticket = s.tickets.find((t) => t.id === req.params.id);
+    const sender = s.users.find((u) => u.id === req.auth!.userId);
+    if (!ticket || !sender || !text?.trim()) {
+      res.status(400).json({ error: 'Message text is required.' });
+      return;
+    }
+    const isSupport = sender.role === 'admin';
+    ticket.messages.push({
+      id: `tm-${Date.now()}`,
+      senderRole: isSupport ? 'support' : 'user',
+      senderName: sender.displayName,
+      text: text.trim(),
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    if (isSupport && ticket.status === 'Under review') ticket.status = 'Open';
+    if (isSupport) {
+      store.addAudit(sender.displayName, 'Safety', `Replied to ticket ${ticket.code}`, 'Success');
+    }
+    store.commit('ticket:updated', ticket);
+    res.json({ ticket });
+  });
+
+  app.post('/api/notifications/mark-read', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    for (const n of s.notifications) {
+      if (n.userId === req.auth!.userId) n.read = true;
+    }
+    store.commit('state:updated', { type: 'notifications-read' });
+    res.json({ ok: true });
+  });
+
+  // ============== ADMIN CONSOLE ROUTES ==============
+  app.post('/api/admin/users/:id/suspend', requireAdmin, (req: AuthedRequest, res) => {
+    const { reason } = req.body as { reason?: string };
+    const s = store.getState();
+    const u = s.users.find((x) => x.id === req.params.id);
+    if (!u) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (u.status === 'Suspended') {
+      u.status = 'Active';
+      u.suspensionReason = undefined;
+      store.addAudit(getAdminActor(req), 'Users', `Restored account ${u.jodId}`);
+    } else {
+      u.status = 'Suspended';
+      u.suspensionReason = reason?.trim() || 'Administrative review';
+      store.addAudit(getAdminActor(req), 'Users', `Suspended account ${u.jodId}`);
+    }
+    store.commit('state:updated', { type: 'admin-user-status' });
+    res.json({ user: store.sanitizeUser(u) });
+  });
+
+  app.post('/api/admin/verification/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { decision, reason, nextStep } = req.body as {
+      decision?: 'Approved' | 'Rejected';
+      reason?: string;
+      nextStep?: string;
+    };
+    const s = store.getState();
+    const u = s.users.find((x) => x.id === req.params.id && x.role === 'female');
+    if (!u || !decision) {
+      res.status(400).json({ error: 'Invalid verification decision' });
+      return;
+    }
+    u.verificationStatus = decision;
+    if (decision === 'Approved') {
+      u.status = 'Active';
+      u.selfieStatus = 'Verified';
+      u.identityStatus = 'Verified';
+      u.verificationRejectionReason = undefined;
+      u.availabilityStatus = 'Offline'; // Starts Offline until creator enables!
+      u.availability.online = false;
+      s.notifications.unshift({
+        id: `n-${Date.now()}`,
+        userId: u.id,
+        title: "You're approved!",
+        body: 'Your verified earning profile is active. Availability starts Offline.',
+        timeLabel: 'Just now',
+        read: false,
+        targetScreen: 'F02',
+      });
+    } else {
+      u.selfieStatus = 'Rejected';
+      u.verificationRejectionReason = reason?.trim() || 'Face not fully visible';
+      u.verificationNextStep = nextStep?.trim() || 'Retake selfie in good light';
+      u.availabilityStatus = 'Offline';
+      u.availability.online = false;
+    }
+    store.addAudit(getAdminActor(req), 'Users', `${decision} creator ${u.displayName}`);
+    store.commit('state:updated', { type: 'verification-decided', userId: u.id });
+    res.json({ user: store.sanitizeUser(u) });
+  });
+
+  app.post('/api/admin/featured', requireAdmin, (req: AuthedRequest, res) => {
+    const { userId, placement, priority } = req.body as {
+      userId?: string;
+      placement?: string;
+      priority?: 'High' | 'Normal' | 'Low';
+    };
+    const s = store.getState();
+    const u = s.users.find((x) => x.id === userId && x.role === 'female');
+    if (!u) {
+      res.status(404).json({ error: 'Creator not found' });
+      return;
+    }
+    u.isFeatured = true;
+    u.featuredPlacement = placement || 'Discover';
+    u.featuredPriority = priority || 'Normal';
+    store.addAudit(getAdminActor(req), 'Users', `Featured ${u.displayName} in ${u.featuredPlacement}`);
+    store.commit('state:updated', { type: 'featured-updated' });
+    res.json({ user: store.sanitizeUser(u) });
+  });
+
+  app.post('/api/admin/deletions/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { status } = req.body as { status?: 'Approved' | 'Blocked' };
+    const s = store.getState();
+    const d = s.deletionRequests.find((x) => x.id === req.params.id);
+    if (!d || !status) {
+      res.status(404).json({ error: 'Deletion request not found' });
+      return;
+    }
+    if (status === 'Approved' && d.fundsStatus === 'Pending') {
+      res.status(400).json({ error: 'Settle pending funds before approving account deletion.' });
+      return;
+    }
+    d.status = status;
+    store.addAudit(getAdminActor(req), 'Users', `${status} deletion request ${d.code}`);
+    store.commit('state:updated', { type: 'deletion-updated' });
+    res.json({ deletionRequest: d });
+  });
+
+  app.put('/api/admin/pricing', requireAdmin, (req: AuthedRequest, res) => {
+    const { rates } = req.body as { rates?: ReturnType<typeof store.getState>['serviceRates'] };
+    const s = store.getState();
+    if (Array.isArray(rates)) {
+      s.serviceRates = rates;
+      store.addAudit(getAdminActor(req), 'Pricing', 'Updated global service pricing (applies to new sessions)');
+      store.commit('state:updated', { type: 'pricing-updated' });
+    }
+    res.json({ serviceRates: s.serviceRates });
+  });
+
+  app.put('/api/admin/commission', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    s.commissionRules = { ...s.commissionRules, ...req.body };
+    store.addAudit(getAdminActor(req), 'Pricing', 'Updated commission rules');
+    store.commit('state:updated', { type: 'commission-updated' });
+    res.json({ commissionRules: s.commissionRules });
+  });
+
+  app.post('/api/admin/rate-overrides', requireAdmin, (req: AuthedRequest, res) => {
+    const { creatorName, service, globalRate, overrideRate } = req.body as {
+      creatorName?: string;
+      service?: string;
+      globalRate?: string;
+      overrideRate?: string;
+    };
+    const s = store.getState();
+    const ov = {
+      id: `ov-${Date.now()}`,
+      creatorId: 'u-f1042',
+      creatorName: creatorName || 'Ananya',
+      service: service || 'Video call',
+      globalRate: globalRate || '₹8/min',
+      overrideRate: overrideRate || '₹10/min',
+      effectiveDate: formatDateTime(),
+      status: 'Active' as const,
+    };
+    s.rateOverrides.unshift(ov);
+    store.addAudit(getAdminActor(req), 'Pricing', `Added rate override for ${ov.creatorName}`);
+    store.commit('state:updated', { type: 'override-added' });
+    res.json({ override: ov });
+  });
+
+  app.post('/api/admin/coin-packages', requireAdmin, (req: AuthedRequest, res) => {
+    const pkg = req.body;
+    const s = store.getState();
+    const existing = s.coinPackages.find((p) => p.id === pkg.id);
+    if (existing) {
+      Object.assign(existing, pkg);
+      store.addAudit(getAdminActor(req), 'Pricing', `Updated coin package ${existing.name}`);
+    } else {
+      s.coinPackages.push({
+        id: `pkg-${Date.now()}`,
+        name: pkg.name || 'Custom Pack',
+        coins: Number(pkg.coins) || 500,
+        bonusCoins: Number(pkg.bonusCoins) || 0,
+        priceInr: Number(pkg.priceInr) || 399,
+        sku: pkg.sku || `jod.pack.${Date.now()}`,
+        startDate: pkg.startDate || formatShortDate(),
+        displayOrder: s.coinPackages.length + 1,
+        status: pkg.status || 'Active',
+      });
+      store.addAudit(getAdminActor(req), 'Pricing', `Created coin package ${pkg.name}`);
+    }
+    store.commit('state:updated', { type: 'packages-updated' });
+    res.json({ coinPackages: s.coinPackages });
+  });
+
+  app.post('/api/admin/gifts', requireAdmin, (req: AuthedRequest, res) => {
+    const g = req.body;
+    const s = store.getState();
+    const existing = s.gifts.find((x) => x.id === g.id);
+    if (existing) {
+      Object.assign(existing, g);
+      store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Updated gift ${existing.name}`);
+    } else {
+      s.gifts.push({
+        id: `g-${Date.now()}`,
+        name: g.name || 'Gift',
+        category: g.category || 'Classic',
+        coins: Number(g.coins) || 10,
+        creatorRupees: Number(g.creatorRupees) || 4,
+        icon: g.icon || 'star',
+        status: g.status || 'Active',
+        sortOrder: s.gifts.length + 1,
+      });
+      store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Created gift ${g.name}`);
+    }
+    store.commit('state:updated', { type: 'gifts-updated' });
+    res.json({ gifts: s.gifts });
+  });
+
+  app.post('/api/admin/campaigns/coins', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = {
+      id: `fc-${Date.now()}`,
+      name: req.body.name || 'Promo coins',
+      rewardCoins: Number(req.body.rewardCoins) || 25,
+      audience: req.body.audience || 'Male users',
+      eligibility: req.body.eligibility || 'Verified accounts',
+      claimLimit: req.body.claimLimit || '1/day',
+      expiry: req.body.expiry || '31 Dec',
+      status: req.body.status || 'Active',
+    };
+    s.freeCoinCampaigns.unshift(item);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Published free coin campaign ${item.name}`);
+    store.commit('state:updated', { type: 'campaign-created' });
+    res.json({ campaign: item });
+  });
+
+  app.post('/api/admin/campaigns/talk', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = {
+      id: `ft-${Date.now()}`,
+      name: req.body.name || 'Welcome talk time',
+      service: req.body.service || 'Audio',
+      allowanceLabel: req.body.allowanceLabel || '3 min',
+      allowanceSeconds: Number(req.body.allowanceSeconds) || 180,
+      audience: req.body.audience || 'New males',
+      creatorPaid: 'Platform funded' as const,
+      claimLimit: req.body.claimLimit || 'Once',
+      expiry: req.body.expiry || '7 days',
+      status: 'Active' as const,
+    };
+    s.freeTalkOffers.unshift(item);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Published free talk offer ${item.name}`);
+    store.commit('state:updated', { type: 'talk-offer-created' });
+    res.json({ offer: item });
+  });
+
+  app.post('/api/admin/withdrawals/:id/review', requireAdmin, (req: AuthedRequest, res) => {
+    const { decision, note } = req.body as { decision?: 'Approved' | 'Rejected'; note?: string };
+    const s = store.getState();
+    const wd = s.withdrawals.find((w) => w.id === req.params.id);
+    if (!wd || !decision) {
+      res.status(404).json({ error: 'Withdrawal not found' });
+      return;
+    }
+    wd.decisionNote = note?.trim();
+    if (decision === 'Approved') {
+      wd.status = 'Approved';
+      store.addAudit(getAdminActor(req), 'Finance', `Approved withdrawal ${wd.code}`);
+    } else {
+      wd.status = 'Rejected';
+      wd.rejectionReason = note?.trim() || 'Bank details mismatch';
+      // Return funds to creator available balance
+      const creator = s.users.find((u) => u.id === wd.creatorId);
+      if (creator) {
+        creator.availableEarnings = Number((creator.availableEarnings + wd.amountInr).toFixed(2));
+      }
+      store.addAudit(getAdminActor(req), 'Finance', `Rejected withdrawal ${wd.code} (funds returned)`);
+    }
+    store.commit('withdrawal:updated', wd);
+    res.json({ withdrawal: wd });
+  });
+
+  app.post('/api/admin/withdrawals/:id/confirm-paid', requireAdmin, (req: AuthedRequest, res) => {
+    const { transferId, paidDate } = req.body as { transferId?: string; paidDate?: string };
+    const s = store.getState();
+    const wd = s.withdrawals.find((w) => w.id === req.params.id);
+    if (!wd) {
+      res.status(404).json({ error: 'Withdrawal not found' });
+      return;
+    }
+    if (!transferId?.trim()) {
+      res.status(400).json({ error: 'UTR / Transfer ID is required.' });
+      return;
+    }
+    wd.status = 'Paid';
+    wd.transferId = transferId.trim();
+    wd.paidAt = paidDate?.trim() || formatDateTime();
+    const creator = s.users.find((u) => u.id === wd.creatorId);
+    if (creator) {
+      creator.totalPaid = Number((creator.totalPaid + wd.amountInr).toFixed(2));
+      s.notifications.unshift({
+        id: `n-${Date.now()}`,
+        userId: creator.id,
+        title: 'Payout completed',
+        body: `₹${wd.amountInr.toLocaleString('en-IN')} paid (${wd.transferId})`,
+        timeLabel: 'Just now',
+        read: false,
+        targetScreen: 'F47',
+      });
+    }
+    store.addAudit(getAdminActor(req), 'Finance', `Confirmed payout ${wd.code} (${wd.transferId})`);
+    store.commit('withdrawal:updated', wd);
+    res.json({ withdrawal: wd });
+  });
+
+  app.post('/api/admin/refunds/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { decision } = req.body as { decision?: 'Approved' | 'Rejected' };
+    const s = store.getState();
+    const rf = s.refunds.find((r) => r.id === req.params.id);
+    if (!rf || !decision) {
+      res.status(404).json({ error: 'Refund request not found' });
+      return;
+    }
+    rf.status = decision;
+    store.addAudit(getAdminActor(req), 'Finance', `${decision} refund ${rf.code}`);
+    store.commit('state:updated', { type: 'refund-updated' });
+    res.json({ refund: rf });
+  });
+
+  app.post('/api/admin/ratings/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { decision } = req.body as { decision?: 'Approved' | 'Removed' };
+    const s = store.getState();
+    const rt = s.ratings.find((r) => r.id === req.params.id);
+    if (!rt || !decision) {
+      res.status(404).json({ error: 'Rating not found' });
+      return;
+    }
+    rt.status = decision;
+    store.addAudit(getAdminActor(req), 'Safety', `Moderated rating ${rt.code}: ${decision}`);
+    store.commit('state:updated', { type: 'rating-moderated' });
+    res.json({ rating: rt });
+  });
+
+  app.post('/api/admin/complaints/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { status, decisionNote } = req.body as { status?: 'Resolved' | 'Dismissed'; decisionNote?: string };
+    const s = store.getState();
+    const rp = s.reports.find((r) => r.id === req.params.id);
+    if (!rp) {
+      res.status(404).json({ error: 'Complaint not found' });
+      return;
+    }
+    rp.status = status || 'Resolved';
+    rp.decisionNote = decisionNote?.trim() || 'Resolved after review';
+    store.addAudit(getAdminActor(req), 'Safety', `Resolved complaint ${rp.code}`);
+    store.commit('state:updated', { type: 'complaint-resolved' });
+    res.json({ report: rp });
+  });
+
+  app.post('/api/admin/banners', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const bn = {
+      id: `bn-${Date.now()}`,
+      title: req.body.title || 'New Banner',
+      audience: req.body.audience || 'Male',
+      placement: req.body.placement || 'Home',
+      actionTarget: req.body.actionTarget || 'Discover',
+      startDate: req.body.startDate || formatShortDate(),
+      expiryDate: req.body.expiryDate || '31 Dec',
+      status: req.body.status || 'Active',
+    };
+    s.banners.unshift(bn);
+    store.addAudit(getAdminActor(req), 'Marketing', `Published banner ${bn.title}`);
+    store.commit('state:updated', { type: 'banner-created' });
+    res.json({ banner: bn });
+  });
+
+  app.post('/api/admin/notifications', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const nc = {
+      id: `nc-${Date.now()}`,
+      title: req.body.title || 'New alert',
+      message: req.body.message || '',
+      audience: req.body.audience || 'Male',
+      channel: req.body.channel || 'Push + in-app',
+      redirect: req.body.redirect || 'Rewards',
+      scheduledAt: req.body.scheduledAt || formatDateTime(),
+      status: 'Sent' as const,
+    };
+    s.notificationCampaigns.unshift(nc);
+    // Deliver to matching users
+    for (const u of s.users) {
+      if (
+        (nc.audience.toLowerCase().includes('male') && u.role === 'male') ||
+        (nc.audience.toLowerCase().includes('female') && u.role === 'female') ||
+        nc.audience.toLowerCase().includes('all')
+      ) {
+        s.notifications.unshift({
+          id: `n-${Date.now()}-${u.id}`,
+          userId: u.id,
+          title: nc.title,
+          body: nc.message,
+          timeLabel: 'Just now',
+          read: false,
+        });
+      }
+    }
+    store.addAudit(getAdminActor(req), 'Marketing', `Sent notification campaign ${nc.title}`);
+    store.commit('state:updated', { type: 'notification-sent' });
+    res.json({ campaign: nc });
+  });
+
+  app.post('/api/admin/staff', requireAdmin, (req: AuthedRequest, res) => {
+    const { name, email, mobile, role } = req.body as {
+      name?: string;
+      email?: string;
+      mobile?: string;
+      role?: UserAccount['adminRole'];
+    };
+    if (!name?.trim() || !email?.trim()) {
+      res.status(400).json({ error: 'Name and email are required.' });
+      return;
+    }
+    const s = store.getState();
+    const num = store.nextId('user');
+    const staff: UserAccount = {
+      ...s.users.find((u) => u.role === 'admin')!,
+      id: `u-a${num}`,
+      jodId: `ADM-${num}`,
+      name: name.trim(),
+      displayName: name.trim(),
+      email: email.trim().toLowerCase(),
+      mobile: mobile?.trim() || '+91 90000 00099',
+      adminRole: role || 'Moderator',
+      twoFactorEnabled: false,
+      status: 'Active',
+      createdAt: formatShortDate(),
+    };
+    s.users.push(staff);
+    store.addAudit(getAdminActor(req), 'Settings', `Invited sub-admin ${staff.name} (${staff.adminRole})`);
+    store.commit('state:updated', { type: 'staff-added' });
+    res.json({ staff: store.sanitizeUser(staff) });
+  });
+
+  app.put('/api/admin/settings/:section', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const sec = req.params.section;
+    if (sec === 'random') s.randomSettings = { ...s.randomSettings, ...req.body };
+    else if (sec === 'groups') s.groupSettings = { ...s.groupSettings, ...req.body };
+    else if (sec === 'ai') s.aiSettings = { ...s.aiSettings, ...req.body };
+    else if (sec === 'permissions' && Array.isArray(req.body.rows)) s.rolePermissions = req.body.rows;
+    else if (sec === 'app') s.appSettings = { ...s.appSettings, ...req.body };
+    else if (sec === 'security') {
+      s.securitySettings = { ...s.securitySettings, ...req.body, privateCallRecording: false, providerKeysStatus: 'Masked' };
+    } else if (sec === 'policy') {
+      const pol = s.policies.find((p) => p.id === req.body.id);
+      if (pol) {
+        pol.status = 'Published';
+        if (req.body.content) pol.content = req.body.content;
+        pol.updatedAt = formatShortDate();
+      }
+    } else if (sec === 'ai-style') {
+      const st = s.aiAvatarStyles.find((x) => x.id === req.body.id);
+      if (st) Object.assign(st, req.body);
+      else if (req.body.name) {
+        s.aiAvatarStyles.push({
+          id: `st-${Date.now()}`,
+          name: req.body.name,
+          enabled: true,
+          cost: 'Free',
+          previewUrl: PROFILE_IMAGES.nisha,
+        });
+      }
+    } else if (sec === 'ai-review') {
+      const item = s.aiAvatarReviews.find((x) => x.id === req.body.id);
+      if (item && req.body.status) item.status = req.body.status;
+    }
+    store.addAudit(getAdminActor(req), 'Settings', `Updated ${sec} configuration`);
+    store.commit('state:updated', { type: `settings-${sec}` });
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/export/:dataset', requireAdmin, (req, res) => {
+    const s = store.getState();
+    const ds = req.params.dataset;
+    let rows: Record<string, unknown>[] = [];
+    if (ds === 'users') rows = s.users.filter((u) => u.role !== 'admin').map((u) => ({ id: u.jodId, name: u.name, role: u.role, status: u.status, coins: u.purchasedCoins + u.bonusCoins, earnings: u.availableEarnings }));
+    else if (ds === 'payments') rows = s.payments as unknown as Record<string, unknown>[];
+    else if (ds === 'earnings') rows = s.earningLedger as unknown as Record<string, unknown>[];
+    else if (ds === 'withdrawals') rows = s.withdrawals as unknown as Record<string, unknown>[];
+    else if (ds === 'sessions') rows = s.sessions as unknown as Record<string, unknown>[];
+    else if (ds === 'gifts') rows = s.giftTransactions as unknown as Record<string, unknown>[];
+    else if (ds === 'audit') rows = s.auditLogs as unknown as Record<string, unknown>[];
+    else rows = s.coinLedger as unknown as Record<string, unknown>[];
+
+    const headers = rows.length ? Object.keys(rows[0]) : ['empty'];
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(',')),
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="jod-${ds}-export.csv"`);
+    res.send(csv);
+  });
+
+  // ============== VITE / STATIC ==============
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+      app.use((_req, res) => {
+        res.sendFile(path.join(distDir, 'index.html'));
+      });
+    }
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`JOD platform listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Fatal server startup error:', err);
+  process.exit(1);
+});

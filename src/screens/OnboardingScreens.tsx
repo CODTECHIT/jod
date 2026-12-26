@@ -1,0 +1,1202 @@
+import React, { useEffect, useState } from 'react';
+import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, ShieldCheck, Upload } from 'lucide-react';
+import { useJod } from '../client/JodContext';
+import {
+  FormInput,
+  JodLogo,
+  MobileHeader,
+  MobileShell,
+  OutlineButton,
+  PrimaryButton,
+  SelectInput,
+  StatusCircle,
+} from '../components/ui';
+
+export const OnboardingScreens: React.FC = () => {
+  const {
+    db,
+    screenId,
+    params,
+    navigate,
+    switchPortal,
+    setPortalAuth,
+    switchDemoUser,
+    api,
+    notify,
+    onboardingUser,
+    setActivePolicy,
+    refreshState,
+  } = useJod();
+
+  // Shared onboarding form states
+  const [selectedRole, setSelectedRole] = useState<'male' | 'female'>('female');
+  const [identifier, setIdentifier] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [password, setPassword] = useState('Jod@2026');
+  const [regName, setRegName] = useState('');
+  const [regMobile, setRegMobile] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regDob, setRegDob] = useState('14 / 05 / 2000');
+  const [regCity, setRegCity] = useState('Hyderabad');
+  const [regLang, setRegLang] = useState('Telugu, English');
+  const [otpDigits, setOtpDigits] = useState<string[]>(['1', '2', '3', '4', '5', '6']);
+  const [resendSec, setResendSec] = useState(28);
+  const [resetOtp, setResetOtp] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [showResetPass, setShowResetPass] = useState(false);
+  const [userForgotStep, setUserForgotStep] = useState<'email' | 'code' | 'reset'>('email');
+  const [forgotReturnScreen, setForgotReturnScreen] = useState<'O03' | 'O04'>('O03');
+  const [consents, setConsents] = useState({ age18: true, tos: true, privacy: true, guidelines: true });
+  const [displayName, setDisplayName] = useState('');
+  const [bio, setBio] = useState('');
+  const [interests, setInterests] = useState('Music, Travel, Movies');
+  const [selfieCaptured, setSelfieCaptured] = useState(false);
+  const [idUploaded, setIdUploaded] = useState(false);
+  const [bankHolder, setBankHolder] = useState('');
+  const [bankAcc, setBankAcc] = useState('');
+  const [bankConfirm, setBankConfirm] = useState('');
+  const [bankIfsc, setBankIfsc] = useState('');
+  const [bankUpi, setBankUpi] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    setErrorMsg('');
+  }, [screenId]);
+
+  useEffect(() => {
+    if (screenId !== 'O07' && screenId !== 'O08') return;
+    setResendSec(28);
+    const t = setInterval(() => setResendSec((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [screenId]);
+
+  const openPolicyByKey = (keyword: string) => {
+    const pol = db?.policies.find((p) => p.title.toLowerCase().includes(keyword.toLowerCase()));
+    if (pol) setActivePolicy(pol);
+  };
+
+  const handleLogin = async (role: 'male' | 'female') => {
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      const idVal =
+        identifier.trim() ||
+        emailInput.trim() ||
+        (role === 'male' ? 'rahul@jod.example' : 'ananya@jod.example');
+      const res = await api<{ token: string; user: any }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: idVal, password, role }),
+      });
+      setPortalAuth(role, res.token, res.user.id);
+      setPortalAuth('onboarding', res.token, res.user.id);
+      notify(`Welcome back, ${res.user.displayName}!`, 'success');
+      if (role === 'female') {
+        if (res.user.verificationStatus === 'Pending') {
+          navigate('O15');
+          return;
+        }
+        if (res.user.verificationStatus === 'Rejected') {
+          navigate('O16');
+          return;
+        }
+        switchPortal('female', 'F01');
+      } else {
+        switchPortal('male', 'M01');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegister = async (role: 'male' | 'female') => {
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      const res = await api<{
+        token: string;
+        user: any;
+        previewMobileOtp: string;
+        previewEmailOtp: string;
+      }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          role,
+          name: regName || (role === 'male' ? 'Siddharth Rao' : 'Kavya Reddy'),
+          mobile: regMobile || (role === 'male' ? '+91 98480 44123' : '+91 98480 88234'),
+          email: regEmail || `${role}.${Date.now().toString().slice(-4)}@jod.example`,
+          dob: regDob,
+          city: regCity,
+          languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
+          password: password || 'Jod@2026',
+        }),
+      });
+      setPortalAuth('onboarding', res.token, res.user.id);
+      setPortalAuth(role, res.token, res.user.id);
+      setOtpDigits((res.previewMobileOtp || '123456').split(''));
+      notify('Account created! Verify your mobile OTP.', 'success');
+      navigate('O07', {
+        role,
+        previewMobileOtp: res.previewMobileOtp,
+        previewEmailOtp: res.previewEmailOtp,
+      });
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (channel: 'mobile' | 'email') => {
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      const code = otpDigits.join('');
+      await api('/api/auth/verify-otp', {
+        method: 'POST',
+        portalOverride: 'onboarding',
+        body: JSON.stringify({ code, channel }),
+      });
+      notify(channel === 'mobile' ? 'Mobile verified!' : 'Email verified!', 'success');
+      if (channel === 'mobile') {
+        if (params.previewEmailOtp) setOtpDigits(String(params.previewEmailOtp).split(''));
+        navigate('O08', params);
+      } else {
+        navigate('O10', params);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // O01 • Splash screen
+  if (screenId === 'O01') {
+    return (
+      <MobileShell dark>
+        <div className="relative flex-1 flex flex-col justify-between items-center px-6 py-12 text-center overflow-hidden bg-gradient-to-br from-[#FF0F80] via-[#C600A8] to-[#5B00C8]">
+          {/* Vibrant glow orbs + holographic sweep */}
+          <div className="jod-holo-sweep" />
+          <div className="absolute -top-16 -left-16 w-64 h-64 rounded-full bg-[#FF5FB8]/50 blur-3xl pointer-events-none" />
+          <div className="absolute top-1/3 -right-20 w-64 h-64 rounded-full bg-[#9B30FF]/45 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-20 left-1/4 w-72 h-72 rounded-full bg-[#FF2E93]/40 blur-3xl pointer-events-none" />
+
+          <div />
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="bg-white/95 rounded-3xl px-7 py-5 shadow-[0_18px_44px_rgba(60,0,90,0.35)] mb-7 jod-float-slow">
+              <JodLogo variant="stacked" className="h-32 w-auto" />
+            </div>
+            <h1 className="font-display font-extrabold text-2xl tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.2)]">
+              Meet. Connect. Belong.
+            </h1>
+            <p className="text-sm text-white/90 font-medium mt-2">Real people. Real conversations.</p>
+          </div>
+          <div className="relative z-10 w-full space-y-3">
+            <button
+              type="button"
+              onClick={() => navigate('O02')}
+              className="w-full bg-white text-[#F10082] font-extrabold text-sm rounded-2xl py-3.5 shadow-[0_10px_26px_rgba(60,0,90,0.3)] hover:bg-[#FFF5FC] active:scale-[0.98] transition cursor-pointer"
+            >
+              Get started
+            </button>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O02 • Choose account type
+  if (screenId === 'O02') {
+    return (
+      <MobileShell>
+        <MobileHeader brandMode="onboarding" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <div className="mb-5">
+              <h2 className="font-display font-extrabold text-2xl text-[#250842]">Welcome to JOD</h2>
+              <p className="text-xs text-[#6B5082] mt-1">Choose how you want to experience JOD</p>
+            </div>
+
+            <div className="space-y-4">
+              <div
+                onClick={() => setSelectedRole('male')}
+                className={`jod-gloss-card rounded-3xl p-4 border transition cursor-pointer ${
+                  selectedRole === 'male'
+                    ? 'border-[#F10082] ring-2 ring-[#FCE5F4] shadow-[0_12px_26px_rgba(241,0,130,0.14)]'
+                    : 'border-[#EED9F0] hover:border-[#D7B6EF]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 mb-3.5">
+                  <div className="w-15 h-15 rounded-full p-[2.5px] bg-gradient-to-br from-[#FF0F80] to-[#7200D7] shadow-sm shrink-0">
+                    <img
+                      src="/src/assets/images/profile_male_onboarding.jpg"
+                      alt="Male user"
+                      className="w-full h-full rounded-full object-cover border-2 border-white"
+                    />
+                  </div>
+                  <div>
+                    <div className="font-display font-extrabold text-lg text-[#250842]">Male</div>
+                    <div className="text-xs text-[#6B5082] font-medium">Discover, chat & go live</div>
+                  </div>
+                </div>
+                <PrimaryButton onClick={() => navigate('O03')}>Continue as Male</PrimaryButton>
+              </div>
+
+              <div
+                onClick={() => setSelectedRole('female')}
+                className={`jod-gloss-card rounded-3xl p-4 border transition cursor-pointer ${
+                  selectedRole === 'female'
+                    ? 'border-[#F10082] ring-2 ring-[#FCE5F4] shadow-[0_12px_26px_rgba(241,0,130,0.14)]'
+                    : 'border-[#EED9F0] hover:border-[#D7B6EF]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 mb-3.5">
+                  <div className="w-15 h-15 rounded-full p-[2.5px] bg-gradient-to-br from-[#FF0F80] to-[#7200D7] shadow-sm shrink-0">
+                    <img
+                      src="/src/assets/images/profile_ananya_1797869167398.jpg"
+                      alt="Female creator"
+                      className="w-full h-full rounded-full object-cover border-2 border-white"
+                    />
+                  </div>
+                  <div>
+                    <div className="font-display font-extrabold text-lg text-[#250842]">Female</div>
+                    <div className="text-xs text-[#6B5082] font-medium">Connect, host & earn</div>
+                  </div>
+                </div>
+                <PrimaryButton onClick={() => navigate('O04')}>Continue as Female</PrimaryButton>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-6 space-y-3">
+            <p className="text-xs text-[#765C89]">
+              18+ •{' '}
+              <button type="button" onClick={() => openPolicyByKey('terms')} className="underline cursor-pointer">
+                Terms
+              </button>{' '}
+              &{' '}
+              <button type="button" onClick={() => openPolicyByKey('privacy')} className="underline cursor-pointer">
+                privacy
+              </button>{' '}
+              apply
+            </p>
+            <PrimaryButton onClick={() => navigate(selectedRole === 'male' ? 'O03' : 'O04')}>
+              Continue
+            </PrimaryButton>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O03 • Male sign in & O04 • Female sign in
+  if (screenId === 'O03' || screenId === 'O04') {
+    const isFemale = screenId === 'O04';
+    return (
+      <MobileShell>
+        <MobileHeader title={isFemale ? 'Female sign in' : 'Male sign in'} onBack={() => navigate('O02')} />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-5">
+              {isFemale ? 'Welcome back, creator' : 'Welcome back'}
+            </h2>
+            <div className="space-y-4">
+              <FormInput
+                label="Mobile number"
+                placeholder="+91 Enter mobile number"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+              />
+              <FormInput
+                label="Email address"
+                type="email"
+                placeholder={isFemale ? 'ananya@jod.example' : 'rahul@jod.example'}
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+              />
+              <div>
+                <label className="block text-xs font-bold text-[#301050] mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showLoginPass ? 'text' : 'password'}
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-2xl px-4 py-3 pr-11 text-sm text-[#301050] transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPass((v) => !v)}
+                    aria-label={showLoginPass ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#7200D7] hover:bg-[#FCE5F4] transition cursor-pointer"
+                  >
+                    {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#765C89] mt-1">
+                  {isFemale
+                    ? 'Demo: ananya@jod.example (Approved) • meera@jod.example (Pending) • aisha@jod.example (Rejected)'
+                    : 'Demo: rahul@jod.example • Password: Jod@2026'}
+                </p>
+              </div>
+              {errorMsg && (
+                <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  {errorMsg}
+                </div>
+              )}
+              <div className="flex items-center justify-between text-xs font-semibold pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotReturnScreen(isFemale ? 'O04' : 'O03');
+                    if (emailInput) setIdentifier(emailInput);
+                    setResetOtp('');
+                    setNewPass('');
+                    setConfirmPass('');
+                    setUserForgotStep('email');
+                    setErrorMsg('');
+                    navigate('O09');
+                  }}
+                  className="text-[#7200D7] hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(isFemale ? 'O06' : 'O05')}
+                  className="text-[#F10082] hover:underline cursor-pointer"
+                >
+                  Create new account →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-6 space-y-2.5">
+            <PrimaryButton disabled={busy} onClick={() => handleLogin(isFemale ? 'female' : 'male')}>
+              {busy ? 'Signing in...' : 'Continue'}
+            </PrimaryButton>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O05 • Male registration & O06 • Female registration
+  if (screenId === 'O05' || screenId === 'O06') {
+    const isFemale = screenId === 'O06';
+    return (
+      <MobileShell>
+        <MobileHeader
+          title={isFemale ? 'Female registration' : 'Male registration'}
+          onBack={() => navigate(isFemale ? 'O04' : 'O03')}
+        />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
+              {isFemale ? 'Start your earning profile' : 'Create your account'}
+            </h2>
+            <div className="space-y-3.5">
+              <FormInput
+                label="Full name"
+                placeholder="Enter name"
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+              />
+              <FormInput
+                label="Mobile"
+                placeholder="+91 98480 00000"
+                value={regMobile}
+                onChange={(e) => setRegMobile(e.target.value)}
+              />
+              <FormInput
+                label="Email"
+                type="email"
+                placeholder="Enter email"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+              />
+              <FormInput
+                label="Date of birth"
+                placeholder="DD / MM / YYYY"
+                value={regDob}
+                onChange={(e) => setRegDob(e.target.value)}
+                helper="Must be 18 or older to join JOD."
+              />
+              {isFemale ? (
+                <>
+                  <SelectInput
+                    label="City"
+                    value={regCity}
+                    onChange={(e) => setRegCity(e.target.value)}
+                    options={['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'Pune', 'Delhi']}
+                  />
+                  <FormInput
+                    label="Languages"
+                    placeholder="Telugu, English"
+                    value={regLang}
+                    onChange={(e) => setRegLang(e.target.value)}
+                  />
+                </>
+              ) : (
+                <>
+                  <FormInput
+                    label="Language"
+                    placeholder="Telugu, English"
+                    value={regLang}
+                    onChange={(e) => setRegLang(e.target.value)}
+                  />
+                  <SelectInput
+                    label="City"
+                    value={regCity}
+                    onChange={(e) => setRegCity(e.target.value)}
+                    options={['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'Pune', 'Delhi']}
+                  />
+                </>
+              )}
+              {errorMsg && (
+                <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  {errorMsg}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="pt-5">
+            <PrimaryButton disabled={busy} onClick={() => handleRegister(isFemale ? 'female' : 'male')}>
+              {busy ? 'Creating...' : isFemale ? 'Continue' : 'Create account'}
+            </PrimaryButton>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O07 • Mobile OTP & O08 • Email verification
+  if (screenId === 'O07' || screenId === 'O08') {
+    const isEmail = screenId === 'O08';
+    const previewCode = isEmail ? params.previewEmailOtp : params.previewMobileOtp;
+    return (
+      <MobileShell>
+        <MobileHeader title={isEmail ? 'Email verification' : 'Mobile OTP'} />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050]">
+              {isEmail ? 'Verify your email' : 'Verify your mobile'}
+            </h2>
+            <p className="text-sm text-[#765C89] mt-1">
+              {isEmail
+                ? `Code sent to ${onboardingUser?.email || 'your registered email'}`
+                : `Code sent to ${onboardingUser?.mobile || '+91 •••• 4821'}`}
+            </p>
+
+            {previewCode && (
+              <div className="mt-3 px-3.5 py-2 rounded-xl bg-[#FCE5F4] text-[#7200D7] text-xs font-bold">
+                Verification code (preview): {previewCode}
+              </div>
+            )}
+
+            <div className="grid grid-cols-6 gap-2.5 my-7">
+              {otpDigits.map((d, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  maxLength={1}
+                  value={d}
+                  onChange={(e) => {
+                    const next = [...otpDigits];
+                    next[idx] = e.target.value.replace(/\D/g, '');
+                    setOtpDigits(next);
+                  }}
+                  className="h-14 bg-white border border-[#EED9F0] rounded-2xl text-center text-lg font-bold text-[#7200D7] focus:outline-none focus:border-[#F10082]"
+                />
+              ))}
+            </div>
+
+            <div className="text-xs text-[#765C89]">
+              {isEmail ? (
+                <button
+                  type="button"
+                  onClick={() => notify('Verification code resent to email', 'info')}
+                  className="text-[#7200D7] font-semibold hover:underline cursor-pointer"
+                >
+                  Resend verification code
+                </button>
+              ) : resendSec > 0 ? (
+                `Resend code in 00:${String(resendSec).padStart(2, '0')}`
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResendSec(28);
+                    notify('New OTP sent!', 'info');
+                  }}
+                  className="text-[#F10082] font-semibold hover:underline cursor-pointer"
+                >
+                  Resend code now
+                </button>
+              )}
+            </div>
+
+            {errorMsg && (
+              <div className="mt-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                {errorMsg}
+              </div>
+            )}
+          </div>
+
+          <PrimaryButton disabled={busy} onClick={() => handleVerifyOtp(isEmail ? 'email' : 'mobile')}>
+            {busy ? 'Verifying...' : isEmail ? 'Verify email' : 'Verify OTP'}
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O09 • Reset password
+  if (screenId === 'O09') {
+    const targetAccount = identifier || emailInput || (forgotReturnScreen === 'O04' ? 'ananya@jod.example' : 'rahul@jod.example');
+
+    return (
+      <MobileShell>
+        <MobileHeader
+          title="Forgot password"
+          onBack={() => {
+            if (userForgotStep === 'reset') setUserForgotStep('code');
+            else if (userForgotStep === 'code') setUserForgotStep('email');
+            else navigate(forgotReturnScreen);
+          }}
+        />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-1">
+              {userForgotStep === 'email'
+                ? 'Verify your account'
+                : userForgotStep === 'code'
+                  ? 'Authentication code'
+                  : 'Create new password'}
+            </h2>
+            <p className="text-xs text-[#6B5082] mb-5">
+              {userForgotStep === 'email'
+                ? 'Enter your registered email ID or mobile number to receive a verification code'
+                : userForgotStep === 'code'
+                  ? `Enter the 6-digit authentication code sent to ${targetAccount}`
+                  : 'Enter and confirm your new password'}
+            </p>
+
+            {userForgotStep === 'email' && (
+              <div className="space-y-4">
+                <FormInput
+                  label="Email ID or mobile"
+                  placeholder={forgotReturnScreen === 'O04' ? 'ananya@jod.example' : 'rahul@jod.example'}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+                {errorMsg && (
+                  <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {userForgotStep === 'code' && (
+              <div className="space-y-4">
+                <FormInput
+                  label="Authentication code"
+                  placeholder="Enter 6-digit code"
+                  value={resetOtp}
+                  onChange={(e) => setResetOtp(e.target.value)}
+                  helper="Code sent to email/mobile: 123456"
+                />
+                {errorMsg && (
+                  <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {userForgotStep === 'reset' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#301050] mb-1.5">New password</label>
+                  <div className="relative">
+                    <input
+                      type={showResetPass ? 'text' : 'password'}
+                      placeholder="Enter new password"
+                      value={newPass}
+                      onChange={(e) => setNewPass(e.target.value)}
+                      className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-2xl px-4 py-3 pr-11 text-sm text-[#301050] transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPass((v) => !v)}
+                      aria-label={showResetPass ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#7200D7] hover:bg-[#FCE5F4] transition cursor-pointer"
+                    >
+                      {showResetPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                <FormInput
+                  label="Confirm password"
+                  type={showResetPass ? 'text' : 'password'}
+                  placeholder="Re-enter new password"
+                  value={confirmPass}
+                  onChange={(e) => setConfirmPass(e.target.value)}
+                />
+                {errorMsg && (
+                  <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              setErrorMsg('');
+              if (userForgotStep === 'email') {
+                if (!identifier.trim()) {
+                  setErrorMsg('Please enter your registered email ID or mobile number.');
+                  return;
+                }
+                notify(`Verification code sent to ${identifier} (Code: 123456)`, 'info');
+                setUserForgotStep('code');
+                return;
+              }
+              if (userForgotStep === 'code') {
+                if (resetOtp.trim() !== '123456') {
+                  setErrorMsg('Invalid authentication code. Use 123456.');
+                  return;
+                }
+                notify('Code verified! Enter your new password.', 'success');
+                setUserForgotStep('reset');
+                return;
+              }
+              if (newPass.trim().length < 6) {
+                setErrorMsg('New password must be at least 6 characters.');
+                return;
+              }
+              if (newPass !== confirmPass) {
+                setErrorMsg('Passwords do not match.');
+                return;
+              }
+              setBusy(true);
+              try {
+                await api('/api/auth/reset-password', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    identifier: targetAccount,
+                    otp: resetOtp,
+                    newPassword: newPass,
+                  }),
+                });
+                setPassword(newPass);
+                setUserForgotStep('email');
+                notify('Password updated! You can now sign in.', 'success');
+                navigate(forgotReturnScreen);
+              } catch (err: any) {
+                setErrorMsg(err.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy
+              ? 'Resetting...'
+              : userForgotStep === 'email'
+                ? 'Send Authentication Code'
+                : userForgotStep === 'code'
+                  ? 'Verify Code'
+                  : 'Reset Password'}
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O10 • Age & consent
+  if (screenId === 'O10') {
+    const allChecked = consents.age18 && consents.tos && consents.privacy && consents.guidelines;
+    const rows = [
+      { key: 'age18' as const, title: 'I confirm I am 18 or older', sub: 'Required', policy: '' },
+      { key: 'tos' as const, title: 'Terms of service', sub: 'Read terms', policy: 'terms' },
+      { key: 'privacy' as const, title: 'Privacy policy', sub: 'Read policy', policy: 'privacy' },
+      { key: 'guidelines' as const, title: 'Community guidelines', sub: 'Read guidelines', policy: 'community' },
+    ];
+    return (
+      <MobileShell>
+        <MobileHeader title="Age & consent" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-5">Before you continue</h2>
+            <div className="space-y-3">
+              {rows.map((r) => (
+                <div
+                  key={r.key}
+                  className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setConsents((c) => ({ ...c, [r.key]: !c[r.key] }))}
+                    className="flex items-center gap-3 text-left flex-1 cursor-pointer"
+                  >
+                    <span
+                      className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
+                        consents[r.key]
+                          ? 'jod-gradient text-white shadow-xs'
+                          : 'bg-[#F5EBF8] text-[#765C89]'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                    </span>
+                    <div>
+                      <div className="font-display font-bold text-sm text-[#250842]">{r.title}</div>
+                      <div className="text-xs text-[#6B5082]">{r.sub}</div>
+                    </div>
+                  </button>
+                  {r.policy && (
+                    <button
+                      type="button"
+                      onClick={() => openPolicyByKey(r.policy)}
+                      className="p-1.5 text-[#765C89] hover:text-[#F10082] cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <PrimaryButton
+            disabled={!allChecked || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api('/api/auth/consent', { method: 'POST', portalOverride: 'onboarding' });
+                const role = params.role || onboardingUser?.role || 'female';
+                navigate(role === 'male' ? 'O11' : 'O12', { role });
+              } catch (err: any) {
+                notify(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Agree and continue
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O11 • Male profile setup & O12 • Female profile details
+  if (screenId === 'O11' || screenId === 'O12') {
+    const isFemale = screenId === 'O12';
+    return (
+      <MobileShell>
+        <MobileHeader title={isFemale ? 'Female profile details' : 'Male profile setup'} />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
+              {isFemale ? 'Build your creator profile' : 'Complete your profile'}
+            </h2>
+            <div className="space-y-3.5">
+              <div>
+                <span className="block text-xs font-bold text-[#301050] mb-1.5">
+                  {isFemale ? 'Profile photos' : 'Profile photo'}
+                </span>
+                <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between">
+                  <span className="text-sm text-[#6B5082]">
+                    {isFemale ? 'Portrait photo attached' : 'Upload photo (optional)'}
+                  </span>
+                  <Upload className="w-4 h-4 text-[#F10082]" />
+                </div>
+              </div>
+              <FormInput
+                label="Display name"
+                placeholder="Your name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+              {isFemale ? (
+                <>
+                  <FormInput
+                    label="Languages"
+                    placeholder="Telugu, English"
+                    value={regLang}
+                    onChange={(e) => setRegLang(e.target.value)}
+                  />
+                  <FormInput
+                    label="About me"
+                    placeholder="Write a short bio"
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                  />
+                </>
+              ) : (
+                <>
+                  <FormInput
+                    label="City"
+                    placeholder="Hyderabad"
+                    value={regCity}
+                    onChange={(e) => setRegCity(e.target.value)}
+                  />
+                  <FormInput
+                    label="Language"
+                    placeholder="Telugu, English"
+                    value={regLang}
+                    onChange={(e) => setRegLang(e.target.value)}
+                  />
+                </>
+              )}
+              <FormInput
+                label="Interests"
+                placeholder="Choose interests"
+                value={interests}
+                onChange={(e) => setInterests(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api('/api/users/profile', {
+                  method: 'PATCH',
+                  portalOverride: 'onboarding',
+                  body: JSON.stringify({
+                    displayName: displayName || onboardingUser?.displayName || (isFemale ? 'Kavya' : 'Rahul'),
+                    city: regCity,
+                    languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
+                    bio: bio || 'Friendly conversations and music.',
+                    interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
+                  }),
+                });
+                notify('Profile saved!', 'success');
+                if (isFemale) navigate('O13');
+                else switchPortal('male', 'M01');
+              } catch (err: any) {
+                notify(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {isFemale ? 'Continue' : 'Save profile'}
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O13 • Selfie & identity check
+  if (screenId === 'O13') {
+    return (
+      <MobileShell>
+        <MobileHeader title="Selfie & identity check" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">Verify your identity</h2>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelfieCaptured(true);
+                notify('Clear live selfie captured!', 'success');
+              }}
+              className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-8 px-4 flex flex-col items-center justify-center mb-4 hover:border-[#F10082] transition cursor-pointer"
+            >
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-3">
+                {selfieCaptured ? <CheckCircle2 className="w-10 h-10 text-[#117349]" /> : <Camera className="w-9 h-9" />}
+              </div>
+              <span className="font-bold text-sm text-[#F10082]">
+                {selfieCaptured ? 'Selfie captured ✓' : 'Capture selfie'}
+              </span>
+            </button>
+
+            <div className="space-y-3">
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3">
+                <div className="text-xs font-bold text-[#250842]">Selfie</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {selfieCaptured ? 'Liveness check ready for admin review' : 'Capture clear selfie'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIdUploaded(true);
+                  notify('Government ID uploaded securely', 'success');
+                }}
+                className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition"
+              >
+                <div>
+                  <div className="text-xs font-bold text-[#250842]">Identity document</div>
+                  <div className="text-xs text-[#6B5082] mt-0.5">
+                    {idUploaded ? 'Aadhaar / PAN attached ✓' : 'Upload accepted ID'}
+                  </div>
+                </div>
+                <Upload className="w-4 h-4 text-[#7200D7]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openPolicyByKey('privacy')}
+                className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition"
+              >
+                <div>
+                  <div className="text-xs font-bold text-[#250842]">Privacy notice</div>
+                  <div className="text-xs text-[#6B5082] mt-0.5">Review data usage</div>
+                </div>
+                <ShieldCheck className="w-4 h-4 text-[#117349]" />
+              </button>
+            </div>
+          </div>
+
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api('/api/auth/identity', { method: 'POST', portalOverride: 'onboarding' });
+                notify('Identity documents submitted for admin verification.', 'success');
+                navigate('O14');
+              } catch (err: any) {
+                notify(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Submit verification
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O14 • Female payout setup
+  if (screenId === 'O14') {
+    return (
+      <MobileShell>
+        <MobileHeader title="Female payout setup" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">Add payout details</h2>
+            <div className="space-y-3.5">
+              <FormInput
+                label="Account holder"
+                placeholder="Legal name"
+                value={bankHolder}
+                onChange={(e) => setBankHolder(e.target.value)}
+              />
+              <FormInput
+                label="Bank account"
+                placeholder="Enter number"
+                value={bankAcc}
+                onChange={(e) => setBankAcc(e.target.value)}
+              />
+              <FormInput
+                label="Confirm account"
+                placeholder="Re-enter number"
+                value={bankConfirm}
+                onChange={(e) => setBankConfirm(e.target.value)}
+              />
+              <FormInput
+                label="IFSC"
+                placeholder="HDFC0001234"
+                value={bankIfsc}
+                onChange={(e) => setBankIfsc(e.target.value)}
+              />
+              <FormInput
+                label="UPI ID"
+                placeholder="Optional (e.g. name@upi)"
+                value={bankUpi}
+                onChange={(e) => setBankUpi(e.target.value)}
+              />
+              {errorMsg && (
+                <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  {errorMsg}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              if (bankAcc && bankConfirm && bankAcc !== bankConfirm) {
+                setErrorMsg('Bank account numbers do not match.');
+                return;
+              }
+              setBusy(true);
+              setErrorMsg('');
+              try {
+                await api('/api/payouts/accounts', {
+                  method: 'POST',
+                  portalOverride: 'onboarding',
+                  body: JSON.stringify({
+                    accountHolder: bankHolder || onboardingUser?.name || 'Meera Nair',
+                    bankName: 'HDFC Bank',
+                    accountNumber: bankAcc || '501002348219',
+                    ifsc: bankIfsc || 'HDFC0001234',
+                    upiId: bankUpi || undefined,
+                  }),
+                });
+                notify('Profile saved! Redirecting to Female Creator dashboard.', 'success');
+                switchPortal('female', 'F01');
+              } catch (err: any) {
+                setErrorMsg(err.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Save and submit
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O15 • Female approval pending
+  if (screenId === 'O15') {
+    const applicant = onboardingUser || db?.users.find((u) => u.id === 'u-f1102');
+    return (
+      <MobileShell>
+        <MobileHeader title="Female approval pending" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050]">Under review</h2>
+            <StatusCircle variant="success" />
+            <div className="space-y-3 mt-2">
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
+                Your earning profile is being reviewed.
+              </div>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+                <div className="font-bold text-sm text-[#250842]">Mobile & email</div>
+                <div className="text-xs text-[#117349] font-semibold mt-0.5">Verified</div>
+              </div>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+                <div className="font-bold text-sm text-[#250842]">Identity</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">{applicant?.identityStatus || 'Pending'}</div>
+              </div>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+                <div className="font-bold text-sm text-[#250842]">Profile</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">{applicant?.verificationStatus || 'Pending'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-4">
+            <PrimaryButton
+              onClick={async () => {
+                await refreshState();
+                const latest = db?.users.find((u) => u.id === applicant?.id);
+                if (latest?.verificationStatus === 'Approved') {
+                  notify('Congratulations! Your creator profile was approved.', 'success');
+                  navigate('O17');
+                } else if (latest?.verificationStatus === 'Rejected') {
+                  notify('Admin requested document updates.', 'info');
+                  navigate('O16');
+                } else {
+                  notify('Still under review. Approve in Admin Console (A08/A09) to test live!', 'info');
+                }
+              }}
+            >
+              Check status
+            </PrimaryButton>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O16 • Female approval rejected
+  if (screenId === 'O16') {
+    const rejectedUser =
+      (onboardingUser?.verificationStatus === 'Rejected' ? onboardingUser : null) ||
+      db?.users.find((u) => u.verificationStatus === 'Rejected');
+    return (
+      <MobileShell>
+        <MobileHeader title="Female approval rejected" />
+        <div className="flex-1 flex flex-col justify-between p-5">
+          <div>
+            <h2 className="font-display font-bold text-2xl text-[#301050]">Action required</h2>
+            <StatusCircle variant="danger" />
+            <div className="space-y-3 mt-2">
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
+                Your selfie needs to be clearer.
+              </div>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+                <div className="font-bold text-sm text-[#250842]">Reason</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {rejectedUser?.verificationRejectionReason || 'Face not fully visible'}
+                </div>
+              </div>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+                <div className="font-bold text-sm text-[#250842]">Next step</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {rejectedUser?.verificationNextStep || 'Retake selfie in good light'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <PrimaryButton onClick={() => navigate('O13')}>Resubmit documents</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // O17 • Female approval success
+  return (
+    <MobileShell>
+      <MobileHeader title="Female approval success" />
+      <div className="flex-1 flex flex-col justify-between p-5">
+        <div>
+          <h2 className="font-display font-bold text-2xl text-[#301050]">You&apos;re approved!</h2>
+          <StatusCircle variant="success" />
+          <div className="space-y-3 mt-2">
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
+              Your verified earning profile is active.
+            </div>
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+              <div className="font-bold text-sm text-[#250842]">Profile</div>
+              <div className="text-xs text-[#117349] font-semibold mt-0.5">Verified</div>
+            </div>
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+              <div className="font-bold text-sm text-[#250842]">Payout</div>
+              <div className="text-xs text-[#117349] font-semibold mt-0.5">Ready</div>
+            </div>
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
+              <div className="font-bold text-sm text-[#250842]">Availability</div>
+              <div className="text-xs text-[#6B5082] mt-0.5">Offline until enabled</div>
+            </div>
+          </div>
+        </div>
+
+        <PrimaryButton
+          onClick={async () => {
+            if (onboardingUser && onboardingUser.role === 'female' && onboardingUser.verificationStatus === 'Approved') {
+              await switchDemoUser('female', onboardingUser.id);
+            }
+            switchPortal('female', 'F01');
+          }}
+        >
+          Open earning dashboard
+        </PrimaryButton>
+      </div>
+    </MobileShell>
+  );
+};

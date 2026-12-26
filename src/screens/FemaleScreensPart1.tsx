@@ -1,0 +1,2245 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowRight,
+  BarChart3,
+  Calendar,
+  Check,
+  ChevronRight,
+  Clock,
+  Coins,
+  Crown,
+  Eye,
+  Gift,
+  Heart,
+  History,
+  Infinity as InfinityIcon,
+  Landmark,
+  MapPin,
+  MessageCircle,
+  Mic,
+  MicOff,
+  Phone,
+  Play,
+  Radio,
+  Send,
+  Smartphone,
+  Star,
+  TrendingUp,
+  Users,
+  Video,
+  VideoOff,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { formatDuration, formatInr, useJod } from '../client/JodContext';
+import {
+  CardRow,
+  FemaleBottomNav,
+  FormInput,
+  KeyValueRow,
+  MobileHeader,
+  MobileShell,
+  OutlineButton,
+  PrimaryButton,
+  SelectInput,
+  StatusCircle,
+  ToggleSwitch,
+  WeeklyBarChart,
+} from '../components/ui';
+
+export const FemaleScreensPart1: React.FC = () => {
+  const { db, screenId, params, navigate, api, notify, femaleUser } = useJod();
+
+  const [chatText, setChatText] = useState('');
+  const [micMuted, setMicMuted] = useState(false);
+  const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat'>('all');
+  const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
+  const [withdrawAmount, setWithdrawAmount] = useState<string>('');
+  const [camOff, setCamOff] = useState(false);
+  const [liveTitle, setLiveTitle] = useState('Music & good vibes');
+  const [liveDesc, setLiveDesc] = useState('Friendly evening music & chat!');
+  const [liveLang, setLiveLang] = useState('Telugu');
+  const [liveAudience, setLiveAudience] = useState<'Public' | 'Followers'>('Public');
+
+  const [groupName, setGroupName] = useState('Music & chill');
+  const [groupDesc, setGroupDesc] = useState('Friendly conversation');
+  const [groupType, setGroupType] = useState<'Audio' | 'Video'>('Audio');
+  const [groupLang, setGroupLang] = useState('Telugu');
+  const [groupCap, setGroupCap] = useState('20');
+  const [groupVis, setGroupVis] = useState<'Public' | 'Private'>('Public');
+  const [txFilter, setTxFilter] = useState<'All' | 'Settled' | 'Pending'>('All');
+
+  const creator = femaleUser;
+  const unreadNotifs = useMemo(
+    () => (db?.notifications || []).filter((n) => n.userId === creator?.id && !n.read).length,
+    [db, creator]
+  );
+
+  const creatorEarnings = useMemo(() => {
+    const entries = (db?.earningLedger || []).filter((e) => e.creatorId === creator?.id);
+    const byService = (svc: string) =>
+      entries.filter((e) => e.service === svc).reduce((s, e) => s + e.amountInr, 0);
+    return {
+      entries,
+      chat: byService('Chat'),
+      audio: byService('Audio'),
+      video: byService('Video'),
+      live: byService('Live'),
+      groups: byService('Group'),
+      gifts: byService('Gift'),
+    };
+  }, [db, creator]);
+
+  const pendingRequests = useMemo(
+    () => (db?.requests || []).filter((r) => r.femaleId === creator?.id && r.status === 'Pending'),
+    [db, creator]
+  );
+
+  const activeSession = useMemo(() => {
+    if (!db) return undefined;
+    if (params.sessionId) return db.sessions.find((s) => s.id === params.sessionId);
+    return db.sessions.find((s) => s.femaleId === creator?.id && s.status === 'Active');
+  }, [db, params.sessionId, creator]);
+
+  const myLive = useMemo(() => {
+    if (!db) return undefined;
+    if (params.liveId) return db.liveStreams.find((l) => l.id === params.liveId);
+    return db.liveStreams.find((l) => l.hostId === creator?.id && l.status === 'Live') || db.liveStreams[0];
+  }, [db, params.liveId, creator]);
+
+  const myGroup = useMemo(() => {
+    if (!db) return undefined;
+    if (params.groupId) return db.groupRooms.find((g) => g.id === params.groupId);
+    return db.groupRooms.find((g) => g.hostId === creator?.id) || db.groupRooms[0];
+  }, [db, params.groupId, creator]);
+
+  const respondRequest = async (reqId: string, action: 'accept' | 'decline') => {
+    try {
+      const res = await api<{ request: any; session?: any; conversation?: any }>(`/api/requests/${reqId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      if (action === 'decline') {
+        notify('Request declined safely (₹0 earned).', 'info');
+        navigate('F08', { request: res.request });
+        return;
+      }
+      notify('Session connected! Earnings counter started.', 'success');
+      const svc = res.request.serviceType as string;
+      if (svc.includes('video')) navigate('F13', { sessionId: res.session?.id });
+      else if (svc.includes('audio')) navigate('F11', { sessionId: res.session?.id });
+      else navigate('F09', { conversationId: res.conversation?.id, sessionId: res.session?.id });
+    } catch (err: any) {
+      notify(err.message, 'error');
+    }
+  };
+
+  // ============== F01 • Earning home dashboard ==============
+  if (screenId === 'F01') {
+    const breakdown = [
+      {
+        label: 'Chat',
+        amount: creatorEarnings.chat || 16,
+        icon: MessageCircle,
+        bg: 'from-[#FF2E93] to-[#E6007A]',
+      },
+      {
+        label: 'Audio Call',
+        amount: creatorEarnings.audio || 24,
+        icon: Phone,
+        bg: 'from-[#FF4D8D] to-[#E6007A]',
+      },
+      {
+        label: 'Video Call',
+        amount: creatorEarnings.video || 80,
+        icon: Video,
+        bg: 'from-[#9B00D7] to-[#7200D7]',
+      },
+      {
+        label: 'Live',
+        amount: creatorEarnings.live || 100,
+        icon: Radio,
+        bg: 'from-[#A855F7] to-[#7200D7]',
+      },
+      {
+        label: 'Groups',
+        amount: creatorEarnings.groups || 560,
+        icon: Users,
+        bg: 'from-[#FF7A45] to-[#F97316]',
+      },
+      {
+        label: 'Gifts',
+        amount: creatorEarnings.gifts || 40,
+        icon: Gift,
+        bg: 'from-[#FBBF24] to-[#F59E0B]',
+      },
+    ];
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="home" />}>
+        <MobileHeader
+          brandMode="female"
+          onlineStatus={creator?.availabilityStatus || 'Online'}
+          unreadCount={unreadNotifs}
+          onStatusClick={() => navigate('F02')}
+          onBellClick={() => navigate('F53')}
+        />
+        <div className="px-3.5 pt-1 pb-6 space-y-3.5">
+          {/* Greeting + Creator Portrait */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[15px] font-semibold text-[#301050] leading-snug">
+                Good Morning,
+              </div>
+              <h2 className="font-display font-extrabold text-[28px] text-[#301050] leading-tight flex items-center gap-1.5">
+                <span>{creator?.displayName || 'Ananya'}</span>
+                <span className="text-2xl">🌸</span>
+              </h2>
+              <p className="text-[11.5px] text-[#5E4E70] font-medium mt-0.5">
+                Keep connecting, chatting &amp; earning!
+              </p>
+            </div>
+            <div className="relative shrink-0">
+              <div className="w-[86px] h-[86px] rounded-full p-[3px] bg-gradient-to-tr from-[#FF0F80] to-[#7200D7] shadow-[0_8px_24px_rgba(241,0,130,0.28)]">
+                <img
+                  src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
+                  alt={creator?.displayName || 'Ananya'}
+                  className="w-full h-full rounded-full object-cover border-2 border-white"
+                />
+              </div>
+              <span className="absolute -top-1 -left-2 drop-shadow-[0_4px_10px_rgba(241,0,130,0.45)]">
+                <Heart className="w-6 h-6 fill-[#FF4DA6] text-[#FF4DA6] -rotate-12" />
+              </span>
+              <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-br from-[#FF1B8D] to-[#C60098] border-2 border-white shadow-md flex items-center justify-center">
+                <Crown className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+              </span>
+            </div>
+          </div>
+
+          {/* Futuristic Holographic Available Earnings Card */}
+          <div
+            onClick={() => navigate('F39')}
+            className="relative rounded-[26px] bg-gradient-to-br from-[#FF0F80] via-[#B800A8] to-[#4A0096] p-4 text-white shadow-[0_16px_36px_rgba(216,0,166,0.34),inset_0_1px_1px_rgba(255,255,255,0.45)] border border-white/30 overflow-hidden cursor-pointer group"
+          >
+            {/* Futuristic Plasma Glow & Holographic Sweep */}
+            <div className="jod-holo-sweep" />
+            <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[#FF66D9]/25 blur-2xl pointer-events-none" />
+            <div className="absolute -left-8 -bottom-8 w-32 h-32 rounded-full bg-[#7C3AED]/30 blur-2xl pointer-events-none" />
+
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-white/95">
+                  <Wallet className="w-4 h-4" />
+                  <span>Available Earnings</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[9.5px] font-extrabold tracking-wider text-emerald-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
+                    LIVE
+                  </span>
+                </div>
+                <div className="font-display font-extrabold text-[36px] tabular-nums leading-tight mt-1 drop-shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
+                  {formatInr(creator?.availableEarnings || 12450)}
+                </div>
+              </div>
+              <div className="w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-[0_10px_24px_rgba(0,0,0,0.28)] border border-white/35 jod-float-slow">
+                <img
+                  src="/assets/female-wallet-coins.jpg"
+                  alt="Earnings wallet"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+
+            <div className="relative z-10 grid grid-cols-2 gap-2.5 mt-3.5">
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 px-3 py-2 flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <Calendar className="w-3.5 h-3.5 text-white" />
+                </div>
+                <div>
+                  <div className="text-[10px] text-white/80 font-medium">Today</div>
+                  <div className="font-display font-bold text-[13.5px] tabular-nums">
+                    {formatInr(creator?.todayEarnings || 1280)}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 px-3 py-2 flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <InfinityIcon className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <div className="text-[10px] text-white/80 font-medium">Lifetime</div>
+                  <div className="font-display font-bold text-[13.5px] tabular-nums">
+                    {formatInr(creator?.lifetimeEarnings || 38650)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Earnings Breakdown */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="font-display font-extrabold text-[14.5px] text-[#301050] flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-[#7200D7]" />
+                <span>Earnings Breakdown</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F33')}
+                className="px-2.5 py-1 rounded-full bg-white/95 border border-[#EAD6EE] shadow-[0_2px_8px_rgba(48,16,80,0.05)] text-[11px] font-bold text-[#301050] flex items-center gap-1 cursor-pointer hover:border-[#F10082] transition"
+              >
+                <span>This Week : {formatInr(Math.round((creator?.todayEarnings || 1280) * 6.2))}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-[#7200D7]" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {breakdown.map((b) => {
+                const Icon = b.icon;
+                return (
+                  <div
+                    key={b.label}
+                    onClick={() => navigate('F34')}
+                    className="bg-white/95 border border-[#F3CBE7] rounded-2xl p-3 text-center shadow-[0_6px_18px_rgba(48,16,80,0.06)] cursor-pointer hover:border-[#F10082] transition"
+                  >
+                    <div
+                      className={`w-10 h-10 rounded-xl bg-gradient-to-br ${b.bg} text-white flex items-center justify-center mx-auto shadow-sm`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#5E4E70] mt-2">{b.label}</div>
+                    <div className="font-display font-extrabold text-[15px] text-[#5B0F8C] tabular-nums mt-0.5">
+                      {formatInr(b.amount)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Weekly Earnings Chart */}
+          <div
+            onClick={() => navigate('F33')}
+            className="bg-white/95 border border-[#F0DDF4] rounded-3xl p-4 shadow-[0_8px_24px_rgba(48,16,80,0.06)] cursor-pointer"
+          >
+            <div className="font-display font-extrabold text-[14.5px] text-[#250842] flex items-center gap-1.5 mb-1">
+              <TrendingUp className="w-4 h-4 text-[#F10082]" />
+              <span>Weekly Earnings</span>
+            </div>
+            <WeeklyBarChart labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} />
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F02 • Availability controls ==============
+  if (screenId === 'F02') {
+    const avail = creator?.availability || {
+      online: true,
+      acceptChat: true,
+      audioCalls: true,
+      videoCalls: true,
+      randomMatching: false,
+      groupRequests: true,
+    };
+    const updateAvail = async (patch: Partial<typeof avail>) => {
+      try {
+        await api('/api/users/availability', { method: 'PATCH', body: JSON.stringify(patch) });
+      } catch (err: any) {
+        notify(err.message, 'error');
+      }
+    };
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="home" />}>
+        <MobileHeader
+          brandMode="female"
+          onlineStatus={creator?.availabilityStatus || 'Online'}
+          onBellClick={() => navigate('F53')}
+        />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Manage availability</h2>
+            {creator?.verificationStatus !== 'Approved' && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs font-semibold text-amber-800">
+                Your profile is {creator?.verificationStatus}. Only approved creators can go Online.
+              </div>
+            )}
+            {(
+              [
+                ['online', 'Online status'],
+                ['acceptChat', 'Accept chat'],
+                ['audioCalls', 'Audio calls'],
+                ['videoCalls', 'Video calls'],
+                ['randomMatching', 'Random matching'],
+                ['groupRequests', 'Group requests'],
+              ] as const
+            ).map(([k, label]) => (
+              <div
+                key={k}
+                className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3.5 flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-display font-bold text-sm text-[#250842]">{label}</div>
+                  <div className="text-xs text-[#6B5082]">{avail[k] ? 'On' : 'Off'}</div>
+                </div>
+                <ToggleSwitch checked={avail[k]} onChange={(v) => updateAvail({ [k]: v })} />
+              </div>
+            ))}
+          </div>
+          <PrimaryButton
+            onClick={() => {
+              notify('Availability preferences saved', 'success');
+              navigate('F01');
+            }}
+          >
+            Save availability
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F03–F08 • Incoming Requests & Rejection ==============
+  if (screenId === 'F03') {
+    const targetScreenFor = (svc: string, isRandom: boolean) => {
+      if (isRandom) return 'F07';
+      if (svc.includes('video')) return 'F06';
+      if (svc.includes('audio')) return 'F05';
+      return 'F04';
+    };
+    const videoCount = pendingRequests.filter((r) => r.serviceType.includes('video')).length;
+    const audioCount = pendingRequests.filter((r) => r.serviceType.includes('audio')).length;
+    const chatCount = pendingRequests.filter((r) => r.serviceType.includes('chat')).length;
+    const visibleRequests = pendingRequests.filter((r) => {
+      if (reqFilter === 'video') return r.serviceType.includes('video');
+      if (reqFilter === 'audio') return r.serviceType.includes('audio');
+      if (reqFilter === 'chat') return r.serviceType.includes('chat');
+      return true;
+    });
+    const tiers = [
+      { label: 'VIP', bg: 'from-[#FFE066] to-[#F59E0B] text-[#301050]' },
+      { label: 'Gold', bg: 'from-amber-200 to-amber-400 text-[#301050]' },
+      { label: 'Premium', bg: 'from-[#9B00D7] to-[#7200D7] text-white' },
+    ];
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader
+          brandMode="female"
+          onlineStatus={creator?.availabilityStatus || 'Online'}
+          unreadCount={unreadNotifs}
+          onStatusClick={() => navigate('F02')}
+          onBellClick={() => navigate('F53')}
+        />
+        <div className="pb-6 space-y-3">
+          {/* Curvy Full-Bleed Call Requests Hero */}
+          <div className="relative overflow-hidden pt-2 pb-5 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_14px_32px_rgba(198,0,168,0.32)]" style={{ borderRadius: '0 0 34px 34px / 0 0 22px 22px' }}>
+            {/* Holographic Sweep & Plasma Orbs */}
+            <div className="jod-holo-sweep" />
+            <div className="absolute -top-6 left-1/4 w-48 h-16 rounded-full bg-white/15 blur-xl pointer-events-none" />
+            <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-[#38BDF8]/20 blur-2xl pointer-events-none" />
+            <Heart className="absolute right-14 top-2 w-4 h-4 text-[#FF85DF] fill-[#FF85DF]/70 drop-shadow-[0_0_8px_rgba(255,100,210,0.9)] jod-float-slow pointer-events-none" />
+            <Heart className="absolute right-6 bottom-3 w-3 h-3 text-[#FF85DF] fill-[#FF85DF]/60 pointer-events-none" />
+
+            <div className="relative flex items-center justify-between gap-2.5">
+              <div className="relative shrink-0">
+                <div className="w-[74px] h-[74px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 to-[#FF8CE0] shadow-lg">
+                  <img
+                    src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
+                    alt={creator?.displayName || 'Ananya'}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                </div>
+                <span className="absolute -bottom-1 -left-0.5 w-7 h-7 rounded-full bg-gradient-to-br from-[#FF1B8D] to-[#9B00D7] border-2 border-white flex items-center justify-center shadow-md">
+                  <Crown className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1 pl-1">
+                <h2 className="font-display font-extrabold text-[20px] leading-tight text-white drop-shadow-xs">
+                  Call Requests
+                </h2>
+                <p className="text-[11.5px] text-white/90 leading-snug mt-0.5 font-medium">
+                  Men who want to connect with you
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#A855F7] to-[#7200D7] border border-white/40 shadow-[0_0_18px_rgba(168,85,247,0.75)] flex items-center justify-center mt-4">
+                  <Phone className="w-4.5 h-4.5 fill-white text-white" />
+                </span>
+                <span className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF3D9A] to-[#E6007A] border border-white/45 shadow-[0_0_20px_rgba(255,61,154,0.85)] flex items-center justify-center -mt-2">
+                  <Video className="w-5 h-5 fill-white text-white" />
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-3.5 space-y-3">
+          {/* 4 Filter Chips */}
+          <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'all' as const, label: `All (${pendingRequests.length})`, icon: null },
+              { id: 'video' as const, label: `Video (${videoCount})`, icon: Video },
+              { id: 'audio' as const, label: `Audio (${audioCount})`, icon: Phone },
+              { id: 'chat' as const, label: `Chat (${chatCount})`, icon: MessageCircle },
+            ].map((chip) => {
+              const Icon = chip.icon;
+              const active = reqFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setReqFilter(chip.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition ${
+                    active
+                      ? 'bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white'
+                      : 'bg-white border border-[#E5C9E8] text-[#250842]'
+                  }`}
+                >
+                  {Icon && <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#250842]'}`} />}
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Request Cards */}
+          <div className="space-y-2.5">
+            {visibleRequests.map((r, idx) => {
+              const caller = db?.users.find((u) => u.id === r.maleId);
+              const isVideo = r.serviceType.includes('video');
+              const isAudio = r.serviceType.includes('audio');
+              const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
+              const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
+              const tier = tiers[idx % tiers.length];
+              return (
+                <div
+                  key={r.id}
+                  onClick={() => navigate(targetScreenFor(r.serviceType, r.isRandom), { requestId: r.id })}
+                  className="bg-white/95 border border-[#F3CBE7] rounded-3xl p-3 shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2 cursor-pointer hover:border-[#F10082] transition"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
+                        alt={r.maleName}
+                        className="w-13 h-13 rounded-full object-cover border-2 border-[#FCE5F4]"
+                      />
+                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#15994E] border-2 border-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-[13.5px] text-[#301050] flex items-center gap-1 truncate">
+                        <span>{r.maleName}, {caller?.age || 28}</span>
+                        <span className="w-4 h-4 rounded-full bg-[#F10082] text-white flex items-center justify-center shrink-0">
+                          <Crown className="w-2.5 h-2.5 fill-white" />
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#5E4E70] flex items-center gap-0.5 truncate mt-0.5">
+                        <MapPin className="w-3 h-3 text-[#F10082] shrink-0" />
+                        <span>{caller?.city || 'Hyderabad'}</span>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-0.5 mt-1 px-2 py-0.5 rounded-full bg-gradient-to-r ${tier.bg} text-[9.5px] font-extrabold shadow-2xs`}
+                      >
+                        <Star className="w-2.5 h-2.5 fill-current" /> {tier.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-center shrink-0 px-1">
+                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#F10082] text-[10px] font-bold">
+                      <SvcIcon className="w-3 h-3 fill-[#F10082]" />
+                      <span>{svcLabel}</span>
+                    </div>
+                    <div className="font-display font-extrabold text-[13px] text-[#301050] tabular-nums mt-0.5">
+                      ₹{r.femaleRupeesPerMin}/min
+                    </div>
+                    <div className="text-[9.5px] text-[#765C89] flex items-center justify-center gap-0.5 mt-0.5">
+                      <Clock className="w-2.5 h-2.5" /> {r.createdAt}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void acceptRequest(r.id);
+                      }}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#22C55E] to-[#15994E] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(21,153,78,0.38)]">
+                        <SvcIcon className="w-4 h-4 fill-white" />
+                      </span>
+                      <span className="text-[10px] font-bold text-[#301050]">Accept</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        await api(`/api/requests/${r.id}/reject`, { method: 'POST' });
+                        notify('Request rejected', 'info');
+                      }}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF3B5C] to-[#E11D48] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(225,29,72,0.35)]">
+                        <X className="w-4 h-4 stroke-[2.8]" />
+                      </span>
+                      <span className="text-[10px] font-bold text-[#301050]">Reject</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {visibleRequests.length === 0 && (
+              <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
+                No pending requests in this category right now.
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Promotional Banner */}
+          <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] p-3.5 text-white flex items-center justify-between gap-2.5 shadow-[0_14px_30px_rgba(198,0,168,0.3)] border border-white/25">
+            <div className="jod-holo-sweep" />
+            <div className="relative z-10 flex items-center gap-3 min-w-0">
+              <Crown className="w-9 h-9 fill-[#FFD646] text-[#F59E0B] shrink-0 drop-shadow-[0_4px_10px_rgba(255,214,70,0.5)] jod-float-slow" />
+              <div className="min-w-0">
+                <div className="font-display font-extrabold text-[15px] leading-tight">You&apos;re Earning!</div>
+                <div className="text-[11px] text-white/90 leading-snug mt-0.5">
+                  Accept more calls &amp; increase your earnings.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('F33')}
+              className="shrink-0 bg-white text-[#250842] font-extrabold text-[11.5px] px-3.5 py-2 rounded-full flex items-center gap-1 shadow-[0_6px_14px_rgba(0,0,0,0.16)] cursor-pointer hover:bg-[#FFF5FC] transition"
+            >
+              <span>View Earnings</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#250842]" />
+            </button>
+          </div>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F04' || screenId === 'F05' || screenId === 'F06' || screenId === 'F07') {
+    const req =
+      db?.requests.find((r) => r.id === params.requestId) ||
+      pendingRequests.find((r) =>
+        screenId === 'F07'
+          ? r.isRandom
+          : screenId === 'F06'
+          ? r.serviceType.includes('video')
+          : screenId === 'F05'
+          ? r.serviceType.includes('audio')
+          : r.serviceType.includes('chat')
+      ) ||
+      pendingRequests[0];
+
+    const headerMap = {
+      F04: { title: 'Incoming chat request', heading: `${req?.maleName || 'Rahul'} wants to chat`, accept: 'Accept chat', type: 'Private chat', rate: '₹2/min' },
+      F05: { title: 'Incoming audio request', heading: `${req?.maleName || 'Arjun'} is calling`, accept: 'Accept call', type: 'Audio call', rate: '₹4/min' },
+      F06: { title: 'Incoming video request', heading: `${req?.maleName || 'Rahul'} wants video`, accept: 'Accept video call', type: 'Video call', rate: '₹8/min' },
+      F07: { title: 'Random request', heading: 'New random connection', accept: 'Accept request', type: 'Random audio', rate: '₹4/min' },
+    }[screenId];
+
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader title={headerMap.title} />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">{headerMap.heading}</h2>
+            <div className="w-24 h-24 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center mx-auto my-2">
+              {(req?.maleName || 'R')[0]}
+            </div>
+            <div className="text-center font-bold text-sm text-[#301050]">Request details</div>
+            {screenId === 'F07' && <KeyValueRow label="Caller" value={req?.maleName || 'Karan'} />}
+            <KeyValueRow label="Type" value={req ? req.serviceType.replace('_', ' ') : headerMap.type} />
+            <KeyValueRow
+              label="Earning"
+              value={req ? `₹${req.femaleRupeesPerMin}/min` : headerMap.rate}
+            />
+            {screenId === 'F04' && <KeyValueRow label="Billing" value="Connected eligible time" />}
+            {screenId !== 'F07' && <KeyValueRow label="Caller" value="Verified adult" />}
+            {screenId === 'F06' && <KeyValueRow label="Camera" value="Off until accepted" highlight />}
+            {(screenId === 'F05' || screenId === 'F07') && (
+              <KeyValueRow label="Status" value={req?.status || 'Waiting for response'} />
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <OutlineButton
+              onClick={() => (req ? respondRequest(req.id, 'decline') : navigate('F08'))}
+            >
+              Decline / Cancel
+            </OutlineButton>
+            <PrimaryButton
+              onClick={() =>
+                req
+                  ? respondRequest(req.id, 'accept')
+                  : navigate(screenId === 'F06' ? 'F13' : screenId === 'F04' ? 'F09' : 'F11')
+              }
+            >
+              {headerMap.accept}
+            </PrimaryButton>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F08') {
+    const req = params.request;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader title="Request rejected" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div>
+            <h2 className="font-display font-bold text-xl text-[#301050]">Request declined</h2>
+            <StatusCircle variant="danger" />
+            <div className="space-y-3">
+              <CardRow title="Caller" subtitle={req?.maleName || 'Rahul'} showChevron={false} />
+              <CardRow
+                title="Type"
+                subtitle={req?.serviceType?.replace('_', ' ') || 'Video'}
+                showChevron={false}
+              />
+              <CardRow title="Earning" subtitle="₹0" showChevron={false} />
+              <CardRow title="Status" subtitle="Declined safely" showChevron={false} />
+            </div>
+          </div>
+          <PrimaryButton onClick={() => navigate('F03')}>Back to requests</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F09–F15 • Female Chat, Audio, Video & Summaries ==============
+  if (screenId === 'F09') {
+    const conv =
+      db?.conversations.find((c) => c.id === params.conversationId) ||
+      db?.conversations.find((c) => c.femaleId === creator?.id);
+    const partner = db?.users.find((u) => u.id === conv?.maleId);
+    const msgs = (db?.messages || []).filter((m) => m.conversationId === conv?.id);
+    const chatEarn = db?.serviceRates.find((r) => r.id === 'private_chat')?.femaleRupeesPerMin ?? 2;
+
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader
+          title="Female private chat"
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => navigate('F10', { sessionId: conv?.activeSessionId })}
+              className="text-xs font-bold text-[#F10082] cursor-pointer"
+            >
+              End chat
+            </button>
+          }
+        />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-lg text-[#301050] mb-2">
+              {partner?.displayName || 'Rahul'} • Active chat
+            </h2>
+            <div className="bg-white border border-[#EED9F0] rounded-2xl p-3 flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-[#FCE5F4] text-[#7200D7] font-bold text-sm flex items-center justify-center">
+                  {(partner?.displayName || 'R')[0]}
+                </div>
+                <div>
+                  <div className="font-bold text-xs text-[#301050]">Active conversation</div>
+                  <div className="text-[11px] text-[#765C89]">Admin-set rate applies</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('F11')}
+                  className="p-2 rounded-full bg-[#FCE5F4] text-[#F10082] cursor-pointer"
+                >
+                  <Phone className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('F13')}
+                  className="p-2 rounded-full bg-[#FCE5F4] text-[#7200D7] cursor-pointer"
+                >
+                  <Video className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+              {msgs.map((m) => {
+                const isMine = m.senderId === creator?.id;
+                return (
+                  <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${
+                        isMine
+                          ? 'bg-[#FCE5F4] text-[#301050] rounded-br-sm'
+                          : 'bg-white border border-[#EED9F0] text-[#301050] rounded-bl-sm'
+                      }`}
+                    >
+                      <div>{m.text}</div>
+                      <div className="text-[10px] text-[#765C89] mt-1 text-right">{m.createdAt}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-bold">
+              Rate: ₹{chatEarn}/min
+            </span>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!chatText.trim() || !conv) return;
+                await api(`/api/chats/${conv.id}/messages`, {
+                  method: 'POST',
+                  body: JSON.stringify({ text: chatText }),
+                });
+                setChatText('');
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={chatText}
+                onChange={(e) => setChatText(e.target.value)}
+                placeholder="Type a message..."
+                className="flex-1 bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#F10082]"
+              />
+              <button
+                type="submit"
+                className="w-12 h-12 rounded-2xl jod-gradient text-white flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <Send className="w-5 h-5" />
+              </button>
+            </form>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F10' || screenId === 'F12' || screenId === 'F14') {
+    const ses =
+      db?.sessions.find((s) => s.id === params.sessionId) ||
+      db?.sessions.find((s) => s.femaleId === creator?.id);
+    const meta = {
+      F10: { header: 'Chat session summary', heading: 'Chat completed', rate: '₹2/min' },
+      F12: { header: 'Audio earnings summary', heading: 'Audio call completed', rate: '₹4/min' },
+      F14: { header: 'Video earnings summary', heading: 'Video call completed', rate: '₹8/min' },
+    }[screenId];
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader title={meta.header} />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">{meta.heading}</h2>
+            <KeyValueRow label="User" value={ses?.maleName || 'Rahul'} />
+            <KeyValueRow
+              label={screenId === 'F10' ? 'Billable duration' : 'Duration'}
+              value={formatDuration(ses?.durationSeconds || 480)}
+            />
+            <KeyValueRow
+              label="Rate"
+              value={ses ? `₹${ses.femaleRupeesPerMin}/min` : meta.rate}
+            />
+            <KeyValueRow
+              label={screenId === 'F10' ? 'Gross earnings' : 'Earning'}
+              value={`₹${(ses?.femaleEarningsInr || 80).toFixed(2)}`}
+            />
+            <KeyValueRow label="Status" value={ses?.status === 'Settled' ? 'Settled' : 'Pending settlement'} highlight />
+          </div>
+          <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F11' || screenId === 'F13') {
+    const isVideo = screenId === 'F13';
+    const ses = activeSession;
+    const rate = ses?.femaleRupeesPerMin ?? (isVideo ? 8 : 4);
+    return (
+      <MobileShell dark>
+        <div className="flex-1 flex flex-col justify-between items-center p-5 text-center">
+          <h2 className="font-display font-bold text-2xl text-white pt-4">
+            {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
+          </h2>
+
+          {isVideo ? (
+            <div className="relative w-full flex-1 my-4 rounded-3xl bg-[#230D41]/80 border border-white/15 flex flex-col items-center justify-center p-6">
+              {creator?.avatarUrl && (
+                <img
+                  src={creator.avatarUrl}
+                  alt={creator.displayName}
+                  className="absolute top-3 right-3 w-12 h-12 rounded-full object-cover border-2 border-white/40"
+                />
+              )}
+              <div className="w-24 h-24 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
+                {(ses?.maleName || 'R')[0]}
+              </div>
+              <div className="text-sm font-semibold text-white mt-4">
+                {ses?.maleName || 'Rahul'} • {camOff ? 'Camera off' : 'Video active'}
+              </div>
+              <div className="mt-8 text-sm font-bold tabular-nums">
+                {formatDuration(ses?.durationSeconds || 0)} • ₹{rate}/min
+              </div>
+              <div className="text-xs text-[#FCE5F4] tabular-nums mt-1">
+                Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)} • Private recording off
+              </div>
+            </div>
+          ) : (
+            <div className="my-8">
+              <div className="w-28 h-28 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-3xl flex items-center justify-center mx-auto shadow-xl">
+                {(ses?.maleName || 'A')[0]}
+              </div>
+              <div className="font-display font-bold text-2xl tabular-nums mt-6">
+                {formatDuration(ses?.durationSeconds || 0)}
+              </div>
+              <div className="text-sm text-white/90 mt-1 tabular-nums">
+                ₹{rate}/min • Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)}
+              </div>
+              <div className="text-xs text-white/75 mt-1">
+                {micMuted ? 'Mic muted' : 'Mic on'} • Private recording disabled
+              </div>
+            </div>
+          )}
+
+          <div className="w-full space-y-3 pb-4">
+            <div className="flex justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => setMicMuted(!micMuted)}
+                className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+              >
+                {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCamOff(!camOff)}
+                className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+              >
+                {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('F37')}
+                className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+              >
+                <Gift className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (ses) {
+                    await api(`/api/sessions/${ses.id}/end`, { method: 'POST' });
+                    navigate(isVideo ? 'F14' : 'F12', { sessionId: ses.id });
+                  } else {
+                    navigate(isVideo ? 'F14' : 'F12');
+                  }
+                }}
+                className="w-12 h-12 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer shadow-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-sm font-bold text-white">End call</div>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F15') {
+    const calls = (db?.sessions || []).filter((s) => s.femaleId === creator?.id);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
+        <MobileHeader title="Female call history" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Communication history</h2>
+            {calls.map((c) => (
+              <CardRow
+                key={c.id}
+                title={c.maleName}
+                subtitle={
+                  c.status === 'Declined'
+                    ? 'Declined • ₹0'
+                    : `${c.serviceType.includes('video') ? 'Video' : c.serviceType.includes('audio') ? 'Audio' : 'Chat'} • ${Math.max(
+                        1,
+                        Math.round(c.durationSeconds / 60)
+                      )} min • ₹${Math.round(c.femaleEarningsInr)}`
+                }
+                icon={c.maleName[0]}
+                onClick={() => navigate(c.serviceType.includes('video') ? 'F14' : 'F12', { sessionId: c.id })}
+              />
+            ))}
+          </div>
+          <PrimaryButton onClick={() => navigate('F34')}>Filter history</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F16–F23 • Live Host Hub & Broadcast ==============
+  if (screenId === 'F16') {
+    const liveRooms = (db?.liveStreams || []).slice(0, 6);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader
+          brandMode="female"
+          onlineStatus={creator?.availabilityStatus || 'Online'}
+          unreadCount={unreadNotifs}
+          onStatusClick={() => navigate('F02')}
+          onBellClick={() => navigate('F53')}
+        />
+        <div className="pb-6 space-y-3.5">
+          {/* Curvy Full-Bleed Live Host Hero */}
+          <div
+            className="relative overflow-hidden pt-3 pb-5 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_14px_32px_rgba(198,0,168,0.32)] flex items-center justify-between gap-2"
+            style={{ borderRadius: '0 0 34px 34px / 0 0 22px 22px' }}
+          >
+            <div className="jod-holo-sweep" />
+            <div className="absolute -top-6 left-1/3 w-48 h-16 rounded-full bg-white/15 blur-xl pointer-events-none" />
+            <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-[#38BDF8]/20 blur-2xl pointer-events-none" />
+            <div className="relative shrink-0 -ml-1">
+              <div className="w-[84px] h-[84px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 to-[#FF8CE0] shadow-lg">
+                <img
+                  src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
+                  alt={creator?.displayName || 'Ananya'}
+                  className="w-full h-full rounded-full object-cover"
+                />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 text-center relative z-10">
+              <div className="flex items-center justify-center gap-1">
+                <Crown className="w-5 h-5 fill-[#FFD646] text-[#F59E0B] -rotate-12 -mt-2" />
+                <h2 className="font-display font-extrabold text-[22px] leading-tight text-white drop-shadow-xs">
+                  Live Host
+                </h2>
+              </div>
+              <p className="text-[11px] text-white/95 font-medium mt-0.5">Go Live • Connect • Interact</p>
+              <button
+                type="button"
+                onClick={() => navigate('F17')}
+                className="mt-2 inline-flex items-center gap-1.5 px-6 py-1.5 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#E6007A] border border-white/45 text-white font-extrabold text-[12.5px] shadow-[0_6px_18px_rgba(241,0,130,0.48)] cursor-pointer hover:brightness-105 active:scale-[0.98] transition"
+              >
+                <Radio className="w-4 h-4" />
+                <span>Go Live</span>
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-1.5 shrink-0 relative z-10">
+              <Heart className="w-6 h-6 fill-[#FF4DA6] text-[#FF4DA6] drop-shadow-[0_0_10px_rgba(255,77,166,0.95)] jod-float-slow" />
+              <button
+                type="button"
+                onClick={() => navigate('F17')}
+                className="relative w-11 h-11 rounded-full bg-white/15 border-2 border-white/80 flex items-center justify-center shadow-[0_0_20px_rgba(255,100,220,0.85)] cursor-pointer"
+                aria-label="Start live"
+              >
+                <span className="absolute -inset-1.5 rounded-full border border-white/40 animate-ping" />
+                <Play className="w-4.5 h-4.5 fill-white text-white ml-0.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="px-3.5 space-y-3.5">
+          {/* 3 Quick Action Cards */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('F24')}
+              className="jod-gloss-card border border-[#F3CBE7] rounded-[20px] p-3 text-center shadow-[0_6px_18px_rgba(48,16,80,0.06)] cursor-pointer hover:border-[#F10082] transition"
+            >
+              <div className="w-11 h-11 rounded-[14px] bg-gradient-to-br from-[#9B00D7] to-[#7200D7] text-white flex items-center justify-center mx-auto shadow-sm">
+                <Video className="w-5 h-5 fill-white" />
+              </div>
+              <div className="font-display font-bold text-[12px] text-[#250842] mt-2">Live Room</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('F19')}
+              className="jod-gloss-card border border-[#F3CBE7] rounded-[20px] p-3 text-center shadow-[0_6px_18px_rgba(48,16,80,0.06)] cursor-pointer hover:border-[#F10082] transition"
+            >
+              <div className="w-11 h-11 rounded-[14px] bg-gradient-to-br from-[#FF8C32] to-[#F59E0B] text-white flex items-center justify-center mx-auto shadow-sm">
+                <Users className="w-5 h-5" />
+              </div>
+              <div className="font-display font-bold text-[12px] text-[#250842] mt-2">My Fans</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('F23')}
+              className="jod-gloss-card border border-[#F3CBE7] rounded-[20px] p-3 text-center shadow-[0_6px_18px_rgba(48,16,80,0.06)] cursor-pointer hover:border-[#F10082] transition flex flex-col items-center justify-center"
+            >
+              <Crown className="w-10 h-10 fill-[#FFD646] text-[#F59E0B] drop-shadow-[0_4px_8px_rgba(245,158,11,0.3)]" />
+              <div className="font-display font-bold text-[12px] text-[#250842] mt-2">Leader Board</div>
+            </button>
+          </div>
+
+          {/* Live Rooms 3x2 Grid */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-display font-extrabold text-[15.5px] text-[#250842] flex items-center gap-1.5">
+                <Radio className="w-4.5 h-4.5 text-[#F10082]" />
+                <span>Live Rooms</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F24')}
+                className="text-xs font-bold text-[#5B0F8C] flex items-center gap-0.5 cursor-pointer"
+              >
+                <span>See All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {liveRooms.map((live) => (
+                <div
+                  key={live.id}
+                  onClick={() => navigate('F18', { liveId: live.id })}
+                  className="rounded-[18px] p-[2.5px] bg-white border border-[#F3D8EC] shadow-[0_6px_16px_rgba(48,16,80,0.1)] cursor-pointer group"
+                >
+                  <div className="relative rounded-[15px] overflow-hidden aspect-[3/3.65] bg-[#301050]">
+                    <img
+                      src={live.hostAvatar}
+                      alt={live.hostName}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[9px] font-extrabold flex items-center gap-1 shadow-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" /> LIVE
+                    </span>
+                    <div className="absolute bottom-2 left-2 right-2 text-white">
+                      <div className="font-bold text-xs flex items-center gap-1 truncate">
+                        <span>{live.hostName}</span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                      </div>
+                      <div className="text-[10px] text-white/95 font-semibold flex items-center gap-1 mt-0.5">
+                        <Eye className="w-3 h-3" />
+                        {live.viewerCount >= 1000
+                          ? `${(live.viewerCount / 1000).toFixed(1)}K`
+                          : live.viewerCount}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F17') {
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Create live stream" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Set up your stream</h2>
+            <FormInput label="Live title" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
+            <FormInput label="Description" value={liveDesc} onChange={(e) => setLiveDesc(e.target.value)} />
+            <SelectInput
+              label="Language"
+              value={liveLang}
+              onChange={(e) => setLiveLang(e.target.value)}
+              options={['Telugu', 'English', 'Hindi', 'Tamil']}
+            />
+            <SelectInput
+              label="Audience"
+              value={liveAudience}
+              onChange={(e) => setLiveAudience(e.target.value as 'Public' | 'Followers')}
+              options={['Public', 'Followers']}
+            />
+            <KeyValueRow label="Mic & camera" value="Permissions ready ✓" highlight />
+          </div>
+          <PrimaryButton
+            onClick={async () => {
+              try {
+                const res = await api<{ live: any }>('/api/live', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    title: liveTitle,
+                    description: liveDesc,
+                    language: liveLang,
+                    audience: liveAudience,
+                  }),
+                });
+                notify('You are now LIVE!', 'success');
+                navigate('F18', { liveId: res.live.id });
+              } catch (err: any) {
+                notify(err.message, 'error');
+              }
+            }}
+          >
+            Start live
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F18') {
+    const live = myLive;
+    return (
+      <MobileShell dark>
+        <div className="flex-1 flex flex-col justify-between p-4">
+          <h2 className="font-display font-bold text-2xl text-white text-center pt-2">You&apos;re LIVE</h2>
+          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden">
+            <img
+              src={live?.hostAvatar || creator?.avatarUrl}
+              alt="Live broadcast"
+              className="w-full h-full object-cover min-h-[380px]"
+            />
+            <div className="absolute bottom-3 inset-x-3 bg-[#230D41]/85 backdrop-blur rounded-2xl px-4 py-3 text-white text-center">
+              <div className="font-bold text-sm tabular-nums">
+                {live?.viewerCount.toLocaleString('en-IN') || 1} viewers • {formatDuration(live?.durationSeconds || 0)}
+              </div>
+              <div className="text-xs text-[#FCE5F4] tabular-nums mt-0.5">
+                Gifts: {live?.giftsCoins || 0} coins • Est. ₹{live?.giftEarningsInr || 0}
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2.5 pb-2 text-center">
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('F19', { liveId: live?.id })}
+                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
+                title="Live audience"
+              >
+                <Users className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('F20', { liveId: live?.id })}
+                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
+                title="Live moderation"
+              >
+                <Radio className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('F21', { liveId: live?.id })}
+                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
+                title="Gifts received"
+              >
+                <Gift className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (live) {
+                    await api(`/api/live/${live.id}/moderate`, {
+                      method: 'POST',
+                      body: JSON.stringify({ action: 'end' }),
+                    });
+                  }
+                  navigate('F22', { liveId: live?.id });
+                }}
+                className="w-12 h-12 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer"
+                title="End stream"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-sm font-bold text-white">End stream</div>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F19') {
+    const live = myLive;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Live audience" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Manage viewers</h2>
+            {(live?.viewers || []).map((v) => (
+              <CardRow
+                key={v.userId}
+                title={v.name}
+                subtitle={`${v.activity} • ${v.minutes} min`}
+                icon={v.name[0]}
+                onClick={() => navigate('F20', { liveId: live?.id, viewerUserId: v.userId })}
+              />
+            ))}
+          </div>
+          <PrimaryButton onClick={() => navigate('F20', { liveId: live?.id })}>Manage audience</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F20') {
+    const live = myLive;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Live moderation" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Host safety controls</h2>
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3.5 flex items-center justify-between">
+              <div>
+                <div className="font-display font-bold text-sm text-[#250842]">Mute comments</div>
+                <div className="text-xs text-[#6B5082]">{live?.commentsMuted ? 'On' : 'Off'}</div>
+              </div>
+              <ToggleSwitch
+                checked={Boolean(live?.commentsMuted)}
+                onChange={async () => {
+                  if (live) {
+                    await api(`/api/live/${live.id}/moderate`, {
+                      method: 'POST',
+                      body: JSON.stringify({ action: 'toggle-mute-comments' }),
+                    });
+                  }
+                }}
+              />
+            </div>
+            <CardRow
+              title="Remove viewer"
+              subtitle="Select"
+              icon={<Check className="w-4 h-4" />}
+              onClick={async () => {
+                if (live && live.viewers[0]) {
+                  await api(`/api/live/${live.id}/moderate`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'remove-viewer', viewerUserId: live.viewers[0].userId }),
+                  });
+                  notify('Viewer removed from live stream', 'info');
+                }
+              }}
+            />
+            <CardRow
+              title="Block viewer"
+              subtitle="Select"
+              icon={<Check className="w-4 h-4" />}
+              onClick={() => navigate('F59')}
+            />
+            <CardRow
+              title="Report comment"
+              subtitle="Review"
+              icon={<Check className="w-4 h-4" />}
+              onClick={() => navigate('F61')}
+            />
+            <CardRow
+              title="End stream"
+              subtitle="Available"
+              icon={<Check className="w-4 h-4" />}
+              onClick={async () => {
+                if (live) {
+                  await api(`/api/live/${live.id}/moderate`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'end' }),
+                  });
+                }
+                navigate('F22', { liveId: live?.id });
+              }}
+            />
+          </div>
+          <PrimaryButton onClick={() => navigate('F18', { liveId: live?.id })}>Done</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F21') {
+    const latestGift = (db?.giftTransactions || []).find((g) => g.receiverId === creator?.id);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Live gift received" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div>
+            <h2 className="font-display font-bold text-xl text-[#301050]">New gift received!</h2>
+            <StatusCircle variant="success" />
+            <div className="space-y-3">
+              <CardRow title="From" subtitle={latestGift?.senderName || 'Rahul'} showChevron={false} />
+              <CardRow title="Gift" subtitle={latestGift?.giftName || 'Diamond'} showChevron={false} />
+              <CardRow title="Gift value" subtitle={`${latestGift?.coins || 100} coins`} showChevron={false} />
+              <CardRow title="Estimated earnings" subtitle={`₹${latestGift?.creatorRupees || 40}`} showChevron={false} />
+            </div>
+          </div>
+          <PrimaryButton onClick={() => navigate('F18', params)}>Continue live</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F22') {
+    const live = myLive;
+    const total = (live?.viewingEarningsInr || 120) + (live?.giftEarningsInr || 200);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Live stream summary" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Live session completed</h2>
+            <KeyValueRow label="Duration" value={`${Math.max(1, Math.round((live?.durationSeconds || 1920) / 60))} minutes`} />
+            <KeyValueRow label="Unique viewers" value={live?.uniqueViewers || 154} />
+            <KeyValueRow label="Gifts" value={`${live?.giftsCoins || 500} coins`} />
+            <KeyValueRow label="Viewing earnings" value={`₹${live?.viewingEarningsInr || 120}`} />
+            <KeyValueRow label="Gift earnings" value={`₹${live?.giftEarningsInr || 200}`} />
+            <KeyValueRow label="Total" value={`₹${total}`} highlight />
+          </div>
+          <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F23') {
+    const lives = (db?.liveStreams || []).filter((l) => l.hostId === creator?.id);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Live history" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Past broadcasts</h2>
+            {lives.map((l) => (
+              <CardRow
+                key={l.id}
+                title={l.title}
+                subtitle={`${Math.max(1, Math.round(l.durationSeconds / 60))} min • ₹${l.viewingEarningsInr + l.giftEarningsInr}`}
+                icon={<Radio className="w-4 h-4" />}
+                onClick={() => navigate('F22', { liveId: l.id })}
+              />
+            ))}
+          </div>
+          <PrimaryButton onClick={() => navigate('F33')}>View analytics</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F24–F32 • Group Host Rooms ==============
+  if (screenId === 'F24') {
+    const rooms = db?.groupRooms || [];
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Group host dashboard" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Your group rooms</h2>
+            {rooms.map((r) => (
+              <CardRow
+                key={r.id}
+                title={r.name}
+                subtitle={`${r.roomType} • ${r.status}`}
+                icon={
+                  <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
+                    <Users className="w-5 h-5" />
+                  </div>
+                }
+                badge="Join"
+                showChevron={false}
+                onClick={() => navigate(r.roomType === 'Video' ? 'F28' : 'F27', { groupId: r.id })}
+              />
+            ))}
+          </div>
+          <PrimaryButton onClick={() => navigate('F25')}>Create room</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F25') {
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Create group room" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Create your room</h2>
+            <FormInput label="Room name" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+            <FormInput label="Description" value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} />
+            <SelectInput
+              label="Room type"
+              value={groupType}
+              onChange={(e) => setGroupType(e.target.value as 'Audio' | 'Video')}
+              options={['Audio', 'Video']}
+            />
+            <SelectInput
+              label="Language"
+              value={groupLang}
+              onChange={(e) => setGroupLang(e.target.value)}
+              options={['Telugu', 'English', 'Hindi']}
+            />
+            <FormInput label="Participants" value={groupCap} onChange={(e) => setGroupCap(e.target.value)} />
+            <SelectInput
+              label="Visibility"
+              value={groupVis}
+              onChange={(e) => setGroupVis(e.target.value as 'Public' | 'Private')}
+              options={['Public', 'Private']}
+            />
+          </div>
+          <PrimaryButton onClick={() => navigate('F26')}>Create room</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F26') {
+    const rate = db?.serviceRates.find((r) => r.id === 'group_participant');
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Room pricing preview" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Review your room</h2>
+            <KeyValueRow label="Entry charge" value="0 coins" />
+            <KeyValueRow label="Participant rate" value={`${rate?.maleCoinsPerMin || 5} coins/min`} />
+            <KeyValueRow label="Your earning" value={`₹${rate?.femaleRupeesPerMin || 2}/min/participant`} />
+            <KeyValueRow label="Capacity" value={groupCap} />
+            <KeyValueRow label="Rate set by" value="JOD admin" highlight />
+          </div>
+          <PrimaryButton
+            onClick={async () => {
+              try {
+                const res = await api<{ room: any }>('/api/groups', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    name: groupName,
+                    description: groupDesc,
+                    roomType: groupType,
+                    language: groupLang,
+                    capacity: Number(groupCap) || 20,
+                    visibility: groupVis,
+                  }),
+                });
+                notify('Group room is now active!', 'success');
+                navigate(groupType === 'Video' ? 'F28' : 'F27', { groupId: res.room.id });
+              } catch (err: any) {
+                notify(err.message, 'error');
+              }
+            }}
+          >
+            Start room
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F27' || screenId === 'F28') {
+    const isVideo = screenId === 'F28';
+    const room = myGroup;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader
+          title={isVideo ? 'Active video group host' : 'Active audio group host'}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => navigate('F30', { groupId: room?.id })}
+              className="text-xs font-bold text-[#7200D7] cursor-pointer"
+            >
+              Controls
+            </button>
+          }
+        />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-4">
+            <h2 className="font-display font-bold text-xl text-[#301050]">{room?.name} • Host</h2>
+            <div className="bg-white border border-[#EED9F0] rounded-2xl p-4">
+              <div className="font-bold text-sm text-[#301050] tabular-nums">
+                {room?.participants.length || 1} participants • {formatDuration(room?.durationSeconds || 0)}
+              </div>
+              <div className="text-xs text-[#765C89] mt-0.5">
+                Estimated room earnings {formatInr(room?.roomIncomeInr || 240)}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4 py-2">
+              {(room?.participants || []).map((p) => (
+                <div key={p.userId} className="flex flex-col items-center gap-1.5">
+                  <div className="w-16 h-16 rounded-full bg-[#FCE5F4] text-[#7200D7] font-bold flex items-center justify-center overflow-hidden border-2 border-[#EED9F0]">
+                    {p.avatar ? (
+                      <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
+                    ) : (
+                      p.initial
+                    )}
+                  </div>
+                  <div className="text-xs font-semibold text-[#301050] truncate max-w-[80px]">{p.name}</div>
+                  <div className="text-[10px] text-[#765C89]">{p.role}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('F29', { groupId: room?.id })}
+                className="px-3.5 py-1.5 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+              >
+                Speaker requests: {room?.speakerRequests.length || 0}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('F31', { groupId: room?.id })}
+                className="px-3.5 py-1.5 rounded-full bg-white border border-[#EED9F0] text-[#F10082] text-xs font-bold cursor-pointer"
+              >
+                Invite participants
+              </button>
+            </div>
+          </div>
+
+          <PrimaryButton
+            onClick={async () => {
+              if (room) {
+                await api(`/api/groups/${room.id}/action`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'end' }),
+                });
+              }
+              navigate('F32', { groupId: room?.id });
+            }}
+          >
+            End group
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F29') {
+    const room = myGroup;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Speaker requests" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Speaker requests</h2>
+            {(room?.speakerRequests || []).map((sr) => (
+              <div
+                key={sr.userId}
+                className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5 flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF1B8D] to-[#7200D7] text-white font-bold flex items-center justify-center shadow-xs">
+                    {sr.initial}
+                  </div>
+                  <div>
+                    <div className="font-display font-bold text-sm text-[#250842]">{sr.name}</div>
+                    <div className="text-xs text-[#6B5082]">Wants to speak</div>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!room) return;
+                      await api(`/api/groups/${room.id}/action`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'approve-speaker', targetUserId: sr.userId }),
+                      });
+                      notify(`${sr.name} approved as speaker`, 'success');
+                    }}
+                    className="px-3 py-1.5 rounded-full jod-gradient text-white text-xs font-bold cursor-pointer"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!room) return;
+                      await api(`/api/groups/${room.id}/action`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'decline-speaker', targetUserId: sr.userId }),
+                      });
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-bold cursor-pointer"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <PrimaryButton onClick={() => navigate('F27', { groupId: room?.id })}>Manage requests</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F30') {
+    const room = myGroup;
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Group participant controls" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Manage participants</h2>
+            <CardRow
+              title="Mute participant"
+              subtitle="Select"
+              icon={<Check className="w-4 h-4" />}
+              onClick={async () => {
+                const target = room?.participants.find((p) => p.role !== 'Host');
+                if (room && target) {
+                  await api(`/api/groups/${room.id}/action`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'mute', targetUserId: target.userId }),
+                  });
+                  notify(`Toggled mute for ${target.name}`, 'info');
+                }
+              }}
+            />
+            <CardRow
+              title="Remove participant"
+              subtitle="Select"
+              icon={<Check className="w-4 h-4" />}
+              onClick={async () => {
+                const target = room?.participants.find((p) => p.role !== 'Host');
+                if (room && target) {
+                  await api(`/api/groups/${room.id}/action`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'remove', targetUserId: target.userId }),
+                  });
+                  notify(`Removed ${target.name}`, 'info');
+                }
+              }}
+            />
+            <CardRow
+              title="Block participant"
+              subtitle="Select"
+              icon={<Check className="w-4 h-4" />}
+              onClick={() => navigate('F59')}
+            />
+            <CardRow
+              title="Approve speaker"
+              subtitle="Review"
+              icon={<Check className="w-4 h-4" />}
+              onClick={() => navigate('F29', { groupId: room?.id })}
+            />
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3.5 flex items-center justify-between">
+              <div>
+                <div className="font-display font-bold text-sm text-[#250842]">Lock room</div>
+                <div className="text-xs text-[#6B5082]">{room?.locked ? 'On' : 'Off'}</div>
+              </div>
+              <ToggleSwitch
+                checked={Boolean(room?.locked)}
+                onChange={async () => {
+                  if (room) {
+                    await api(`/api/groups/${room.id}/action`, {
+                      method: 'POST',
+                      body: JSON.stringify({ action: 'toggle-lock' }),
+                    });
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <PrimaryButton onClick={() => navigate('F27', { groupId: room?.id })}>Done</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F31') {
+    const males = (db?.users || []).filter((u) => u.role === 'male');
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Invite participants" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Invite to your room</h2>
+            {males.slice(0, 5).map((u) => (
+              <CardRow
+                key={u.id}
+                title={u.displayName}
+                subtitle={`${u.status === 'Active' ? 'Online' : 'Offline'} • Invite`}
+                icon={u.displayName[0]}
+                onClick={() => notify(`Invitation sent to ${u.displayName}!`, 'success')}
+              />
+            ))}
+          </div>
+          <PrimaryButton
+            onClick={() => {
+              notify('Room invitation link copied!', 'success');
+              navigate('F27', params);
+            }}
+          >
+            Share invitation
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F32') {
+    const room = myGroup;
+    const total = (room?.roomIncomeInr || 480) + (room?.giftIncomeInr || 80);
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+        <MobileHeader title="Group earnings summary" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Room completed</h2>
+            <KeyValueRow label="Room duration" value={`${Math.max(1, Math.round((room?.durationSeconds || 1800) / 60))} min`} />
+            <KeyValueRow label="Participants" value={room?.participants.length || 12} />
+            <KeyValueRow label="Billable participant minutes" value={room?.billableParticipantMinutes || 240} />
+            <KeyValueRow label="Room income" value={`₹${room?.roomIncomeInr || 480}`} />
+            <KeyValueRow label="Gift income" value={`₹${room?.giftIncomeInr || 80}`} />
+            <KeyValueRow label="Total earnings" value={`₹${total}`} highlight />
+          </div>
+          <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // ============== F33–F35 • Earnings Analytics, Transactions & Detail ==============
+  if (screenId === 'F33') {
+    const walletBalance = creator?.availableEarnings ?? 12450;
+    const totalEarnings = creator?.lifetimeEarnings ?? 38650;
+    const liveEarningsVal = (creatorEarnings.live || 100) + 8260;
+    const giftsEarningsVal = (creatorEarnings.gifts || 150) + 3300;
+    const bonusEarningsVal = 640;
+    const thisWeekVal = 7936;
+    const avatarSrc = creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg';
+
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="earnings" />}>
+        <MobileHeader
+          brandMode="female"
+          onlineStatus={creator?.availabilityStatus || 'Online'}
+          unreadCount={unreadNotifs}
+          onStatusClick={() => navigate('F02')}
+          onBellClick={() => navigate('F53')}
+        />
+        <div className="pb-6 space-y-3.5">
+          {/* Curvy Full-Bleed My Earnings Hero */}
+          <div
+            className="relative overflow-hidden pt-2.5 pb-5 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_14px_32px_rgba(198,0,168,0.32)] flex items-center gap-3"
+            style={{ borderRadius: '0 0 34px 34px / 0 0 22px 22px' }}
+          >
+            <div className="jod-holo-sweep" />
+            <div className="absolute -top-6 left-1/3 w-44 h-16 rounded-full bg-white/15 blur-xl pointer-events-none" />
+            <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-[#38BDF8]/20 blur-2xl pointer-events-none" />
+            <div className="relative shrink-0">
+              <div className="w-[72px] h-[72px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 via-[#FF99D6] to-[#FF0F80] shadow-lg">
+                <img
+                  src={avatarSrc}
+                  alt={creator?.name || 'Ananya'}
+                  className="w-full h-full rounded-full object-cover"
+                />
+              </div>
+              <Crown
+                size={18}
+                className="absolute -top-1 -right-1 text-[#F59E0B] fill-[#FFD646] rotate-12 drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)]"
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="font-display font-extrabold text-[22px] leading-tight tracking-tight text-white drop-shadow-xs">
+                My Earnings
+              </h1>
+              <p className="text-[11px] leading-snug text-white/95 mt-0.5 font-medium">
+                Track your earnings, wallet balance and withdraw anytime.
+              </p>
+            </div>
+            <div className="shrink-0 w-[68px] h-[68px] rounded-2xl overflow-hidden shadow-[0_10px_22px_rgba(0,0,0,0.26)] jod-float-slow">
+              <img
+                src="/assets/female-wallet-coins.jpg"
+                alt="Wallet"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="px-3.5 space-y-3.5">
+
+          {/* Futuristic Holographic Wallet Balance Card */}
+          <div className="relative rounded-[26px] bg-gradient-to-br from-[#FF0F7B] via-[#C600A8] to-[#5200B8] p-4 text-white shadow-[0_16px_36px_rgba(216,0,166,0.34),inset_0_1px_1px_rgba(255,255,255,0.45)] overflow-hidden border border-white/30">
+            <div className="jod-holo-sweep" />
+            <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[#FF66D9]/25 blur-2xl pointer-events-none" />
+            <div className="absolute -left-8 -bottom-8 w-32 h-32 rounded-full bg-[#38BDF8]/20 blur-2xl pointer-events-none" />
+
+            <div className="relative z-10 flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 text-white/95 text-[12px] font-semibold">
+                  <Wallet size={14} className="text-white" />
+                  <span>Wallet Balance</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[9.5px] font-extrabold tracking-wider text-emerald-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
+                    LIVE
+                  </span>
+                </div>
+                <div className="font-display font-extrabold text-[35px] leading-none tracking-tight tabular-nums mt-1.5 drop-shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
+                  {formatInr(walletBalance)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F39')}
+                className="shrink-0 inline-flex items-center gap-1.5 bg-white text-[#2E0A4F] hover:bg-white/95 active:scale-[0.97] transition px-3.5 py-2 rounded-full text-[12px] font-extrabold shadow-[0_8px_18px_rgba(0,0,0,0.18)] cursor-pointer mt-2"
+              >
+                <Wallet size={14} className="text-[#7200D7]" />
+                <span>Withdraw</span>
+              </button>
+            </div>
+
+            <div className="relative z-10 mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 p-2 flex items-center gap-1.5">
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <Play size={12} className="text-white fill-white ml-0.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9.5px] text-white/80 truncate">Live Earnings</div>
+                  <div className="font-display font-bold text-[12.5px] tabular-nums">
+                    {formatInr(liveEarningsVal)}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 p-2 flex items-center gap-1.5">
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <Gift size={13} className="text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9.5px] text-white/80 truncate">Gifts Earnings</div>
+                  <div className="font-display font-bold text-[12.5px] tabular-nums">
+                    {formatInr(giftsEarningsVal)}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 p-2 flex items-center gap-1.5">
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <Star size={13} className="text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9.5px] text-white/80 truncate">Bonus</div>
+                  <div className="font-display font-bold text-[12.5px] tabular-nums">
+                    {formatInr(bonusEarningsVal)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Total Earnings & This Week Summary Row */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-[18px] bg-gradient-to-br from-[#FFF0F7] to-[#FCE4F2] border border-[#F5CEE6] p-3 shadow-[0_6px_16px_rgba(198,0,168,0.08)] flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#FFD85C] to-[#F59E0B] flex items-center justify-center shadow-sm shrink-0">
+                <Coins size={20} className="text-white" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[#5E3A73]">Total Earnings</div>
+                <div className="font-display font-extrabold text-[18px] leading-tight text-[#250842] tabular-nums">
+                  {formatInr(totalEarnings)}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('F34')}
+              className="rounded-[18px] bg-gradient-to-br from-[#F7F1FF] to-[#EFE5FF] border border-[#DFC9FA] p-3 shadow-[0_6px_16px_rgba(114,0,215,0.08)] flex items-center justify-between gap-2 text-left active:scale-[0.98] transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#7200D7] flex items-center justify-center shadow-sm shrink-0">
+                  <TrendingUp size={19} className="text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[#5E3A73]">This Week</div>
+                  <div className="font-display font-extrabold text-[18px] leading-tight text-[#250842] tabular-nums">
+                    {formatInr(thisWeekVal)}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-[#5E3A73] shrink-0" />
+            </button>
+          </div>
+
+          {/* Withdraw Earnings Section */}
+          <div className="space-y-2.5 pt-0.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <Wallet size={17} className="text-[#D6009A]" />
+                <h2 className="font-display font-extrabold text-[16px] text-[#250842]">
+                  Withdraw Earnings
+                </h2>
+              </div>
+              <p className="text-[11px] text-[#6E5385] mt-0.5">
+                Choose a withdrawal method and transfer your earnings.
+              </p>
+            </div>
+
+            {/* 3 Withdrawal Method Cards */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                {
+                  id: 'upi' as const,
+                  title: 'UPI',
+                  sub: '(Instant)',
+                  icon: <Smartphone size={18} className="text-[#F97316]" />,
+                  iconBg: 'bg-gradient-to-br from-[#FFF4E5] to-[#FFE1C2]',
+                },
+                {
+                  id: 'bank' as const,
+                  title: 'Bank Transfer',
+                  sub: '(1-3 Days)',
+                  icon: <Landmark size={18} className="text-[#2563EB]" />,
+                  iconBg: 'bg-gradient-to-br from-[#EBF4FF] to-[#DBEAFE]',
+                },
+                {
+                  id: 'wallet' as const,
+                  title: 'Wallet to Wallet',
+                  sub: '(Instant)',
+                  icon: <Wallet size={18} className="text-[#7200D7]" />,
+                  iconBg: 'bg-gradient-to-br from-[#F3E8FF] to-[#E9D5FF]',
+                },
+              ].map((m) => {
+                const selected = withdrawMethod === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setWithdrawMethod(m.id)}
+                    className={`relative rounded-[16px] p-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center min-h-[82px] ${
+                      selected
+                        ? 'bg-gradient-to-b from-[#FFF3FA] to-[#FCE6F5] border-[1.5px] border-[#B400B9] shadow-[0_6px_16px_rgba(180,0,185,0.16)]'
+                        : 'bg-white/95 border border-[#EADAF3] shadow-[0_4px_12px_rgba(48,16,80,0.05)] hover:border-[#D5B5EB]'
+                    }`}
+                  >
+                    {selected && (
+                      <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#7200D7] text-white flex items-center justify-center shadow">
+                        <Check size={11} strokeWidth={3} />
+                      </span>
+                    )}
+                    <div className={`w-8 h-8 rounded-xl ${m.iconBg} flex items-center justify-center mb-1`}>
+                      {m.icon}
+                    </div>
+                    <div className="font-display font-bold text-[11px] leading-tight text-[#250842]">
+                      {m.title}
+                    </div>
+                    <div className="text-[10px] text-[#6E5385] font-medium mt-0.5">{m.sub}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Amount Input */}
+            <div className="flex items-center bg-white/95 border border-[#E7D4F2] rounded-[14px] px-3.5 py-2.5 shadow-[0_4px_12px_rgba(48,16,80,0.04)]">
+              <span className="font-display font-extrabold text-[16px] text-[#250842] pr-2.5 border-r border-[#EADAF3] mr-2.5">
+                ₹
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                placeholder="Enter withdrawal amount"
+                className="w-full bg-transparent text-[13px] font-medium text-[#250842] placeholder:text-[#8B72A2] focus:outline-none"
+              />
+            </div>
+
+            {/* Quick Amount Pills */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {[500, 1000, 2500, 5000, 10000].map((amt) => {
+                const active = Number(withdrawAmount) === amt;
+                return (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(amt))}
+                    className={`py-1.5 rounded-full text-[11px] font-bold tabular-nums transition cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-[#FF0F80] to-[#9B00D6] text-white shadow-sm'
+                        : 'bg-[#FBEAF7] text-[#301050] border border-[#F1CDE8] hover:bg-[#F7DCF1]'
+                    }`}
+                  >
+                    ₹{amt.toLocaleString('en-IN')}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Glossy Withdraw Now CTA */}
+            <button
+              type="button"
+              onClick={() => {
+                const amt = Number(withdrawAmount);
+                if (!amt || amt <= 0) {
+                  notify('Enter or select a withdrawal amount');
+                  return;
+                }
+                if (amt > walletBalance) {
+                  notify('Amount exceeds available wallet balance');
+                  return;
+                }
+                notify(`Withdrawal of ${formatInr(amt)} via ${withdrawMethod.toUpperCase()} initiated`);
+                navigate('F42');
+              }}
+              className="w-full py-3 rounded-full bg-gradient-to-r from-[#FF0F80] via-[#D800A8] to-[#8400D6] text-white font-display font-bold text-[15px] shadow-[0_10px_22px_rgba(216,0,168,0.34)] hover:brightness-105 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Send size={15} className="fill-white/20" />
+              <span>Withdraw Now</span>
+            </button>
+          </div>
+
+          {/* Transaction History */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <History size={17} className="text-[#D6009A]" />
+                <h2 className="font-display font-extrabold text-[16px] text-[#250842]">
+                  Transaction History
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F34')}
+                className="inline-flex items-center gap-1 text-[12px] font-bold text-[#7200D7] hover:text-[#F10082] cursor-pointer"
+              >
+                <span>See All</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="bg-white/95 border border-[#EADAF3] rounded-[20px] shadow-[0_8px_20px_rgba(48,16,80,0.06)] divide-y divide-[#F2E6F7] overflow-hidden">
+              <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#E7FAEE] flex items-center justify-center shrink-0">
+                    <ArrowDownToLine size={16} className="text-[#16A34A]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-[13px] text-[#250842] truncate">
+                      Withdrawal to UPI
+                    </div>
+                    <div className="text-[10.5px] text-[#7A6190] truncate">
+                      UPI • 20 Dec 2026, 10:24 AM
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-display font-extrabold text-[13.5px] text-[#250842] tabular-nums">
+                    - ₹5,000
+                  </div>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[9.5px] font-bold">
+                    Success
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFEAF5] flex items-center justify-center shrink-0">
+                    <Gift size={16} className="text-[#F10082]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-[13px] text-[#250842] truncate">
+                      Gifts Earned
+                    </div>
+                    <div className="text-[10.5px] text-[#7A6190] truncate">
+                      Live Room • 19 Dec 2026, 11:40 PM
+                    </div>
+                  </div>
+                </div>
+                <div className="font-display font-extrabold text-[13.5px] text-[#16A34A] tabular-nums shrink-0">
+                  + ₹1,280
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] flex items-center justify-center shrink-0">
+                    <Video size={16} className="text-[#7200D7]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-[13px] text-[#250842] truncate">
+                      Live Earnings
+                    </div>
+                    <div className="text-[10.5px] text-[#7A6190] truncate">
+                      Live Session • 19 Dec 2026, 08:15 PM
+                    </div>
+                  </div>
+                </div>
+                <div className="font-display font-extrabold text-[13.5px] text-[#16A34A] tabular-nums shrink-0">
+                  + ₹3,200
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F34') {
+    const list = creatorEarnings.entries.filter(
+      (e) => txFilter === 'All' || e.settlementStatus === txFilter
+    );
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="earnings" />}>
+        <MobileHeader title="Earning transactions" />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">All earning activity</h2>
+            <div className="flex gap-1.5">
+              {(['All', 'Settled', 'Pending'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setTxFilter(f)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                    txFilter === f ? 'jod-gradient text-white' : 'bg-[#FCE5F4] text-[#7200D7]'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            {list.map((e) => (
+              <CardRow
+                key={e.id}
+                title={`${e.service} with ${e.counterpartyName}`}
+                subtitle={`+₹${e.amountInr} • ${e.settlementStatus}`}
+                icon={e.service[0]}
+                onClick={() => navigate('F35', { earningId: e.id })}
+              />
+            ))}
+          </div>
+          <PrimaryButton onClick={() => setTxFilter('All')}>Filter by date</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  if (screenId === 'F35') {
+    const entry =
+      db?.earningLedger.find((e) => e.id === params.earningId) || creatorEarnings.entries[0];
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="earnings" />}>
+        <MobileHeader title="Earning detail" />
+        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">
+              Transaction {entry?.code || 'JOD-E1042'}
+            </h2>
+            <KeyValueRow label="Service" value={entry?.service || 'Video call'} />
+            <KeyValueRow label="User" value={entry?.counterpartyName || 'Rahul'} />
+            <KeyValueRow label="Billable time" value={`${entry?.billableMinutes || 10} min`} />
+            <KeyValueRow label="Admin rate" value={entry?.rateLabel || '₹8/min'} />
+            <KeyValueRow label="Earning" value={`₹${entry?.amountInr || 80}`} />
+            <KeyValueRow label="Settlement" value={entry?.settlementStatus || 'Complete'} highlight />
+          </div>
+          <PrimaryButton onClick={() => navigate('F34')}>Back to history</PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  return null;
+};
