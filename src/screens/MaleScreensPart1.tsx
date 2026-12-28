@@ -52,7 +52,8 @@ import {
 import type { ServiceType, UserAccount } from '../shared/types';
 
 export const MaleScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, maleUser, uploadMedia, getPortalToken } = useJod();
+  const { db, screenId, params, navigate, api, notify, maleUser, uploadMedia, getPortalToken, refreshState } = useJod();
+  const [waitSeconds, setWaitSeconds] = useState(30);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState({
@@ -130,6 +131,31 @@ export const MaleScreensPart1: React.FC = () => {
     () => db?.requests.find((r) => r.id === params.requestId),
     [db, params.requestId]
   );
+
+  // 30-second timeout countdown + fast 1.5s sync poll while waiting on M12 / M21
+  useEffect(() => {
+    if (screenId !== 'M12' && screenId !== 'M21') return;
+    setWaitSeconds(30);
+    const secTimer = window.setInterval(() => {
+      setWaitSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    const pollTimer = window.setInterval(() => {
+      void refreshState();
+    }, 1500);
+    return () => {
+      window.clearInterval(secTimer);
+      window.clearInterval(pollTimer);
+    };
+  }, [screenId, params.requestId, refreshState]);
+
+  useEffect(() => {
+    if ((screenId === 'M12' || screenId === 'M21') && waitSeconds === 0 && currentReq?.status === 'Pending') {
+      void api(`/api/requests/${currentReq.id}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'cancel' }),
+      }).catch(() => {});
+    }
+  }, [screenId, waitSeconds, currentReq, api]);
 
   useEffect(() => {
     if ((screenId === 'M12' || screenId === 'M21') && currentReq) {
@@ -1099,6 +1125,8 @@ export const MaleScreensPart1: React.FC = () => {
     const creator = selectedCreator || approvedCreators[0];
     const svc = (params.serviceType || 'video_call') as ServiceType;
     const rate = getRate(svc);
+    const isTimedOut =
+      waitSeconds === 0 || currentReq?.status === 'Timed out' || currentReq?.status === 'Cancelled';
     return (
       <MobileShell bottomNav={<MaleBottomNav active="home" />}>
         <MobileHeader
@@ -1109,36 +1137,55 @@ export const MaleScreensPart1: React.FC = () => {
         />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
           <div>
-            <h2 className="font-display font-bold text-xl text-[#301050]">Waiting for acceptance</h2>
-            <StatusCircle variant="success" />
+            <h2 className="font-display font-bold text-xl text-[#301050]">
+              {isTimedOut ? 'No answer right now' : 'Waiting for acceptance'}
+            </h2>
+            <StatusCircle variant={isTimedOut ? 'danger' : 'success'} />
             <div className="space-y-3">
-              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 font-display font-bold text-sm text-[#250842]">
-                {creator?.displayName} • {rate?.label || 'Video call'} request
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 font-display font-bold text-sm text-[#250842] flex items-center justify-between">
+                <span>
+                  {creator?.displayName} • {rate?.label || 'Video call'} request
+                </span>
+                {!isTimedOut && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-extrabold tabular-nums">
+                    {waitSeconds}s
+                  </span>
+                )}
               </div>
               <CardRow
                 title="Rate"
                 subtitle={`${rate?.maleCoinsPerMin || 20} coins/min`}
                 showChevron={false}
               />
-              <CardRow title="Coins charged" subtitle="0 until connected" showChevron={false} />
+              <CardRow
+                title="Status"
+                subtitle={isTimedOut ? 'Request expired after 30s — 0 coins charged' : '0 coins charged until connected'}
+                showChevron={false}
+              />
             </div>
-            <p className="text-xs text-[#765C89] mt-3 text-center">
-              Switch to Female Creator → Requests (F03) to accept or decline in real time!
-            </p>
           </div>
-          <PrimaryButton
-            onClick={async () => {
-              if (params.requestId) {
-                await api(`/api/requests/${params.requestId}/respond`, {
-                  method: 'POST',
-                  body: JSON.stringify({ action: 'cancel' }),
-                });
-              }
-              navigate('M02');
-            }}
-          >
-            Cancel request
-          </PrimaryButton>
+          {isTimedOut ? (
+            <div className="grid grid-cols-2 gap-3">
+              <OutlineButton onClick={() => navigate('M05', { creatorId: creator?.id })}>Back</OutlineButton>
+              <PrimaryButton onClick={() => creator && sendConnectionRequest(creator.id, svc)}>
+                Request again
+              </PrimaryButton>
+            </div>
+          ) : (
+            <PrimaryButton
+              onClick={async () => {
+                if (params.requestId) {
+                  await api(`/api/requests/${params.requestId}/respond`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'cancel' }),
+                  });
+                }
+                navigate('M02');
+              }}
+            >
+              Cancel request
+            </PrimaryButton>
+          )}
         </div>
       </MobileShell>
     );
@@ -1689,18 +1736,20 @@ export const MaleScreensPart1: React.FC = () => {
   // M21 • Outgoing audio call
   if (screenId === 'M21') {
     const creator = selectedCreator || approvedCreators[0];
+    const isTimedOut =
+      waitSeconds === 0 || currentReq?.status === 'Timed out' || currentReq?.status === 'Cancelled';
     return (
       <MobileShell dark>
         <div className="flex-1 flex flex-col justify-between items-center p-6 text-center">
           <div className="pt-8">
             <h2 className="font-display font-bold text-2xl text-white">
-              Calling {creator?.displayName || 'Ananya'}...
+              {isTimedOut ? 'No answer' : `Calling ${creator?.displayName || 'Ananya'}...`}
             </h2>
           </div>
           <div>
             {creator && (
               <div className="relative inline-block">
-                <span className="absolute -inset-3 rounded-full bg-white/15 animate-ping" />
+                {!isTimedOut && <span className="absolute -inset-3 rounded-full bg-white/15 animate-ping" />}
                 <img
                   src={creator.avatarUrl}
                   alt={creator.displayName}
@@ -1708,12 +1757,22 @@ export const MaleScreensPart1: React.FC = () => {
                 />
               </div>
             )}
-            <div className="text-sm font-bold text-white mt-6">Awaiting acceptance</div>
+            <div className="text-sm font-bold text-white mt-6">
+              {isTimedOut ? 'Request timed out after 30s' : `Awaiting acceptance • ${waitSeconds}s`}
+            </div>
             <div className="inline-block px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs text-white/90 mt-2">
-              No coins charged yet
+              No coins charged
             </div>
           </div>
-          <div className="w-full space-y-4 pb-6">
+          {isTimedOut ? (
+            <div className="w-full grid grid-cols-2 gap-3 pb-6">
+              <OutlineButton onClick={() => navigate('M05', { creatorId: creator?.id })}>Back</OutlineButton>
+              <PrimaryButton onClick={() => creator && sendConnectionRequest(creator.id, 'audio_call')}>
+                Request again
+              </PrimaryButton>
+            </div>
+          ) : (
+            <div className="w-full space-y-4 pb-6">
             <div className="flex justify-center gap-4">
               <button
                 type="button"
@@ -1754,6 +1813,7 @@ export const MaleScreensPart1: React.FC = () => {
             </div>
             <div className="text-sm font-bold text-white">Cancel call</div>
           </div>
+          )}
         </div>
       </MobileShell>
     );
@@ -1871,7 +1931,17 @@ export const MaleScreensPart1: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="text-sm font-bold text-white">End call</div>
+            <div className="flex items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigate('M01')}
+                className="text-xs font-semibold text-white/80 underline cursor-pointer"
+              >
+                Minimize call
+              </button>
+              <span className="text-white/40">•</span>
+              <span className="text-sm font-bold text-white">End call</span>
+            </div>
           </div>
         </div>
       </MobileShell>

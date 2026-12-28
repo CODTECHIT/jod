@@ -1040,7 +1040,17 @@ export const FemaleScreensPart1: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="text-sm font-bold text-white">End call</div>
+            <div className="flex items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigate('F01')}
+                className="text-xs font-semibold text-white/80 underline cursor-pointer"
+              >
+                Minimize call
+              </button>
+              <span className="text-white/40">•</span>
+              <span className="text-sm font-bold text-white">End call</span>
+            </div>
           </div>
         </div>
       </MobileShell>

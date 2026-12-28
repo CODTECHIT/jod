@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { MessageCircle, Phone, Video, X } from 'lucide-react';
-import { useJod } from '../client/JodContext';
+import { formatDuration, useJod } from '../client/JodContext';
 
 export const IncomingCallOverlay: React.FC = () => {
-  const { db, portal, screenId, femaleUser, api, navigate, notify } = useJod();
+  const { db, portal, screenId, maleUser, femaleUser, api, navigate, notify } = useJod();
   const [busy, setBusy] = useState(false);
 
   const pendingReq =
@@ -14,6 +14,23 @@ export const IncomingCallOverlay: React.FC = () => {
     screenId !== 'F13'
       ? (db?.requests || []).find((r) => r.femaleId === femaleUser.id && r.status === 'Pending')
       : undefined;
+
+  const ongoingSession =
+    (portal === 'male' &&
+      maleUser &&
+      screenId !== 'M22' &&
+      screenId !== 'M23' &&
+      (db?.sessions || []).find(
+        (s) => s.maleId === maleUser.id && s.status === 'Active' && (s.serviceType.includes('video') || s.serviceType.includes('audio'))
+      )) ||
+    (portal === 'female' &&
+      femaleUser &&
+      screenId !== 'F11' &&
+      screenId !== 'F13' &&
+      (db?.sessions || []).find(
+        (s) => s.femaleId === femaleUser.id && s.status === 'Active' && (s.serviceType.includes('video') || s.serviceType.includes('audio'))
+      )) ||
+    undefined;
 
   useEffect(() => {
     if (!pendingReq) return;
@@ -47,6 +64,65 @@ export const IncomingCallOverlay: React.FC = () => {
       }
     };
   }, [pendingReq?.id]);
+
+  // 1. WhatsApp-style Floating Ongoing Call Bar (Rejoin or End from anywhere)
+  if (ongoingSession) {
+    const isVideo = ongoingSession.serviceType.includes('video');
+    const peerName = portal === 'male' ? ongoingSession.femaleName : ongoingSession.maleName;
+    const rejoinScreen = portal === 'male' ? (isVideo ? 'M23' : 'M22') : isVideo ? 'F13' : 'F11';
+    const endSummaryScreen = portal === 'male' ? 'M25' : isVideo ? 'F14' : 'F12';
+
+    return (
+      <div className="fixed top-3 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+        <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#117349]/95 backdrop-blur-xl border border-emerald-300/30 text-white shadow-2xl px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0 animate-pulse">
+              {isVideo ? <Video className="w-4 h-4 text-white" /> : <Phone className="w-4 h-4 text-white" />}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold truncate">
+                Ongoing {isVideo ? 'Video' : 'Audio'} Call • {peerName}
+              </div>
+              <div className="text-[11px] text-emerald-100 tabular-nums">
+                {formatDuration(ongoingSession.durationSeconds)} • Tap to return
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                navigate(rejoinScreen, {
+                  sessionId: ongoingSession.id,
+                  creatorId: ongoingSession.femaleId,
+                })
+              }
+              className="px-3.5 py-1.5 rounded-full bg-white text-[#117349] text-xs font-extrabold shadow cursor-pointer hover:bg-emerald-50"
+            >
+              Rejoin
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await api(`/api/sessions/${ongoingSession.id}/end`, { method: 'POST' });
+                  navigate(endSummaryScreen, { sessionId: ongoingSession.id });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="w-8 h-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center cursor-pointer"
+              title="End call"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!pendingReq) return null;
 

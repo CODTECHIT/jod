@@ -212,8 +212,23 @@ async function startServer() {
     });
   });
 
-  // Authoritative server-side per-second billing ticker for Active sessions
+  // Authoritative server-side per-second billing ticker for Active sessions & 30s request expiry
   setInterval(() => {
+    const nowMs = Date.now();
+    const pendingReqs = store.getState().requests.filter((r) => r.status === 'Pending');
+    let reqTimedOut = false;
+    for (const r of pendingReqs) {
+      const exp = (r as any).expiresAtMs as number | undefined;
+      if (exp && nowMs > exp) {
+        r.status = 'Timed out';
+        r.endedAt = formatDateTime();
+        reqTimedOut = true;
+      }
+    }
+    if (reqTimedOut) {
+      store.commit('request:timeout', { ts: nowMs });
+    }
+
     const activeSessions = store.getState().sessions.filter((s) => s.status === 'Active');
     for (const ses of activeSessions) {
       store.billSessionTick(ses.id, 1);
@@ -838,6 +853,7 @@ async function startServer() {
       femaleRupeesPerMin: rate.femaleRupeesPerMin,
       status: 'Pending' as const,
       createdAt: formatDateTime(),
+      expiresAtMs: Date.now() + 30000,
     };
     s.requests.unshift(connReq);
     s.notifications.unshift({
