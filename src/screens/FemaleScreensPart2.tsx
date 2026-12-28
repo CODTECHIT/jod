@@ -51,6 +51,7 @@ export const FemaleScreensPart2: React.FC = () => {
     params,
     femaleUser,
     navigate,
+    switchPortal,
     goBack,
     api,
     notify,
@@ -158,7 +159,28 @@ export const FemaleScreensPart2: React.FC = () => {
     [db, femaleUser]
   );
 
-  if (!db || !femaleUser) return null;
+  if (!db) return null;
+  if (!femaleUser) {
+    return (
+      <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
+        <MobileHeader title="Creator Sign In" />
+        <div className="p-6 flex-1 flex flex-col items-center justify-center text-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-[#FCE5F4] text-[#F10082] flex items-center justify-center">
+            <User size={28} />
+          </div>
+          <div>
+            <h2 className="font-display font-extrabold text-xl text-[#250842]">Sign in required</h2>
+            <p className="text-xs text-[#6B5082] mt-1">
+              Please sign in with your Female Creator account to view your profile, earnings, and requests.
+            </p>
+          </div>
+          <PrimaryButton onClick={() => switchPortal('onboarding', 'O04')}>
+            Sign in as Female Creator
+          </PrimaryButton>
+        </div>
+      </MobileShell>
+    );
+  }
 
   // F36 • Earning rates
   if (screenId === 'F36') {

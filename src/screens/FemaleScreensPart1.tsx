@@ -51,7 +51,7 @@ import {
 } from '../components/ui';
 
 export const FemaleScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, femaleUser, getPortalToken } = useJod();
+  const { db, screenId, params, navigate, switchPortal, api, notify, femaleUser, getPortalToken } = useJod();
 
   const [chatText, setChatText] = useState('');
   const [micMuted, setMicMuted] = useState(false);
@@ -535,6 +535,15 @@ export const FemaleScreensPart1: React.FC = () => {
 
           {/* Request Cards */}
           <div className="space-y-2.5">
+            {!creator && (
+              <div className="jod-gloss-card border border-[#F5C2E0] rounded-2xl p-4 text-center space-y-2.5">
+                <div className="font-display font-bold text-sm text-[#250842]">Sign in to receive live call requests</div>
+                <p className="text-xs text-[#6B5082]">Sign in as your Female Creator account in this tab first.</p>
+                <PrimaryButton onClick={() => switchPortal('onboarding', 'O04')}>
+                  Sign in as Female Creator
+                </PrimaryButton>
+              </div>
+            )}
             {visibleRequests.map((r, idx) => {
               const caller = db?.users.find((u) => u.id === r.maleId);
               const isVideo = r.serviceType.includes('video');

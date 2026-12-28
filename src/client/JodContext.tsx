@@ -144,12 +144,25 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [activePolicy, setActivePolicy] = useState<PolicyDocument | null>(null);
 
-  // Tokens live strictly in React memory (never persisted to localStorage)
-  const [sessions, setSessions] = useState<Record<PortalType, PortalSession>>({
-    onboarding: { token: null, userId: null },
-    male: { token: null, userId: null },
-    female: { token: null, userId: null },
-    admin: { token: null, userId: null },
+  const [sessions, setSessions] = useState<Record<PortalType, PortalSession>>(() => {
+    const empty: Record<PortalType, PortalSession> = {
+      onboarding: { token: null, userId: null },
+      male: { token: null, userId: null },
+      female: { token: null, userId: null },
+      admin: { token: null, userId: null },
+    };
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const raw = window.sessionStorage.getItem('jod_portal_sessions');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...empty, ...parsed };
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return empty;
   });
 
   const sessionsRef = useRef(sessions);
@@ -232,10 +245,17 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [refreshState]);
 
   const setPortalAuth = useCallback((p: PortalType, token: string | null, userId: string | null) => {
-    setSessions((prev) => ({
-      ...prev,
-      [p]: { token, userId },
-    }));
+    setSessions((prev) => {
+      const next = { ...prev, [p]: { token, userId } };
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          window.sessionStorage.setItem('jod_portal_sessions', JSON.stringify(next));
+        }
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const getPortalToken = useCallback(
@@ -244,10 +264,17 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const promoteOnboardingAuth = useCallback((targetPortal: PortalType) => {
-    setSessions((prev) => ({
-      ...prev,
-      [targetPortal]: { ...prev.onboarding },
-    }));
+    setSessions((prev) => {
+      const next = { ...prev, [targetPortal]: { ...prev.onboarding } };
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          window.sessionStorage.setItem('jod_portal_sessions', JSON.stringify(next));
+        }
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const navigate = useCallback(
