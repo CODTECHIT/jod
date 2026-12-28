@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   ArrowRight,
   BadgeCheck,
   Bell,
@@ -10,9 +11,11 @@ import {
   Gift,
   Heart,
   MapPin,
+  Maximize2,
   MessageCircle,
   Mic,
   MicOff,
+  Minimize2,
   Phone,
   Play,
   Plus,
@@ -73,6 +76,8 @@ export const MaleScreensPart1: React.FC = () => {
   const [selectedGiftId, setSelectedGiftId] = useState('g-rose');
   const [callMuted, setCallMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [swapVideoView, setSwapVideoView] = useState(false);
+  const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
   const [liveFilter, setLiveFilter] = useState<'Popular' | 'Nearby' | 'Following' | 'New'>('Popular');
   const [chatTab, setChatTab] = useState<'All' | 'Unread' | 'Online'>('All');
@@ -1836,36 +1841,93 @@ export const MaleScreensPart1: React.FC = () => {
 
           <audio ref={maleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
-            <div className="relative w-full flex-1 my-4 rounded-3xl overflow-hidden shadow-2xl bg-[#230D41]">
+            <div
+              className={
+                isCallFullscreen
+                  ? 'fixed inset-0 z-50 bg-[#1A0630] overflow-hidden'
+                  : 'relative w-full flex-1 my-4 rounded-3xl overflow-hidden shadow-2xl bg-[#230D41] min-h-[380px]'
+              }
+            >
+              {/* Remote video (full when !swapVideoView, PiP when swapVideoView) */}
               <video
                 ref={maleRtc.remoteVideoRef}
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover min-h-[380px] ${maleRtc.hasRemoteVideo ? 'block' : 'hidden'}`}
+                onClick={() => swapVideoView && setSwapVideoView(false)}
+                className={
+                  swapVideoView
+                    ? `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${maleRtc.hasRemoteVideo ? 'block' : 'hidden'}`
+                    : `absolute inset-0 w-full h-full object-cover z-0 ${maleRtc.hasRemoteVideo ? 'block' : 'hidden'}`
+                }
               />
               {!maleRtc.hasRemoteVideo && (
-                <img
-                  src={creator?.avatarUrl}
-                  alt={creator?.displayName}
-                  className="w-full h-full object-cover min-h-[380px]"
-                />
+                <div
+                  onClick={() => swapVideoView && setSwapVideoView(false)}
+                  className={
+                    swapVideoView
+                      ? 'absolute top-3 right-3 w-22 h-32 rounded-2xl overflow-hidden border-2 border-white/40 shadow-xl z-20 cursor-pointer bg-[#230D41]'
+                      : 'absolute inset-0 w-full h-full z-0'
+                  }
+                >
+                  <img
+                    src={creator?.avatarUrl}
+                    alt={creator?.displayName}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
               )}
-              <div className="absolute top-3 right-3 w-20 h-28 rounded-2xl overflow-hidden bg-[#230D41]/85 backdrop-blur-md border border-white/30 shadow-lg flex items-center justify-center">
-                <video
-                  ref={maleRtc.localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`w-full h-full object-cover ${camOff ? 'hidden' : 'block'}`}
-                />
-                {camOff && (
-                  <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-bold text-xs flex items-center justify-center shadow">
+
+              {/* Local video (PiP when !swapVideoView, full when swapVideoView) */}
+              <video
+                ref={maleRtc.localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                onClick={() => !swapVideoView && setSwapVideoView(true)}
+                className={
+                  swapVideoView
+                    ? `absolute inset-0 w-full h-full object-cover z-0 ${camOff ? 'hidden' : 'block'}`
+                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`
+                }
+              />
+              {camOff && (
+                <div
+                  onClick={() => !swapVideoView && setSwapVideoView(true)}
+                  className={
+                    swapVideoView
+                      ? 'absolute inset-0 z-0 bg-[#230D41] flex items-center justify-center'
+                      : 'absolute top-3 right-3 w-22 h-32 rounded-2xl bg-[#230D41]/90 border-2 border-white/30 shadow-xl z-20 flex items-center justify-center cursor-pointer'
+                  }
+                >
+                  <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-bold text-sm flex items-center justify-center shadow">
                     {(maleUser?.displayName || 'R')[0]}
                   </span>
-                )}
+                </div>
+              )}
+
+              {/* Top-left Swap & Fullscreen controls */}
+              <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSwapVideoView((v) => !v)}
+                  className="px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer hover:bg-black/70"
+                  title="Swap camera view"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span>{swapVideoView ? 'Opponent Full' : 'My Cam Full'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCallFullscreen((v) => !v)}
+                  className="w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/25 text-white flex items-center justify-center cursor-pointer hover:bg-black/70"
+                  title={isCallFullscreen ? 'Exit full screen' : 'Full screen'}
+                >
+                  {isCallFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
               </div>
-              <div className="absolute bottom-3 inset-x-3 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
+
+              <div className="absolute bottom-3 inset-x-3 z-30 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
                 <div className="font-bold text-sm tabular-nums">
                   {formatDuration(ses?.durationSeconds || 0)} • {rateNum} coins/min
                 </div>

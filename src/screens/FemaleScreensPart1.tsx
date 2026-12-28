@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDownToLine,
+  ArrowLeftRight,
   ArrowRight,
   BarChart3,
   Calendar,
@@ -16,9 +17,11 @@ import {
   Infinity as InfinityIcon,
   Landmark,
   MapPin,
+  Maximize2,
   MessageCircle,
   Mic,
   MicOff,
+  Minimize2,
   Phone,
   Play,
   Radio,
@@ -59,6 +62,8 @@ export const FemaleScreensPart1: React.FC = () => {
   const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
   const [camOff, setCamOff] = useState(false);
+  const [swapVideoView, setSwapVideoView] = useState(false);
+  const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [liveTitle, setLiveTitle] = useState('Music & good vibes');
   const [liveDesc, setLiveDesc] = useState('Friendly evening music & chat!');
   const [liveLang, setLiveLang] = useState('Telugu');
@@ -942,41 +947,100 @@ export const FemaleScreensPart1: React.FC = () => {
 
           <audio ref={femaleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
-            <div className="relative w-full flex-1 my-4 rounded-3xl overflow-hidden bg-[#230D41]/80 border border-white/15 flex flex-col items-center justify-center">
+            <div
+              className={
+                isCallFullscreen
+                  ? 'fixed inset-0 z-50 bg-[#1A0630] overflow-hidden'
+                  : 'relative w-full flex-1 my-4 rounded-3xl overflow-hidden bg-[#230D41]/80 border border-white/15 min-h-[380px]'
+              }
+            >
+              {/* Remote video (full when !swapVideoView, PiP when swapVideoView) */}
               <video
                 ref={femaleRtc.remoteVideoRef}
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover min-h-[380px] ${femaleRtc.hasRemoteVideo ? 'block' : 'hidden'}`}
+                onClick={() => swapVideoView && setSwapVideoView(false)}
+                className={
+                  swapVideoView
+                    ? `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${femaleRtc.hasRemoteVideo ? 'block' : 'hidden'}`
+                    : `absolute inset-0 w-full h-full object-cover z-0 ${femaleRtc.hasRemoteVideo ? 'block' : 'hidden'}`
+                }
               />
               {!femaleRtc.hasRemoteVideo && (
-                <div className="p-6 flex flex-col items-center justify-center">
-                  <div className="w-24 h-24 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
+                <div
+                  onClick={() => swapVideoView && setSwapVideoView(false)}
+                  className={
+                    swapVideoView
+                      ? 'absolute top-3 right-3 w-22 h-32 rounded-2xl bg-[#230D41] border-2 border-white/40 shadow-xl z-20 flex flex-col items-center justify-center p-2 cursor-pointer'
+                      : 'absolute inset-0 p-6 flex flex-col items-center justify-center z-0'
+                  }
+                >
+                  <div className={`${swapVideoView ? 'w-12 h-12 text-base' : 'w-24 h-24 text-2xl'} rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold flex items-center justify-center`}>
                     {(ses?.maleName || 'R')[0]}
                   </div>
-                  <div className="text-sm font-semibold text-white mt-4">
-                    {ses?.maleName || 'Caller'} • {camOff ? 'Camera off' : femaleRtc.connState === 'connected' ? 'Live HD' : 'Connecting video...'}
-                  </div>
+                  {!swapVideoView && (
+                    <div className="text-sm font-semibold text-white mt-4">
+                      {ses?.maleName || 'Caller'} • {camOff ? 'Camera off' : femaleRtc.connState === 'connected' ? 'Live HD' : 'Connecting video...'}
+                    </div>
+                  )}
                 </div>
               )}
-              <div className="absolute top-3 right-3 w-20 h-28 rounded-2xl overflow-hidden border-2 border-white/40 bg-[#230D41] flex items-center justify-center shadow-lg">
-                <video
-                  ref={femaleRtc.localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`w-full h-full object-cover ${camOff ? 'hidden' : 'block'}`}
-                />
-                {camOff && creator?.avatarUrl && (
-                  <img
-                    src={creator.avatarUrl}
-                    alt={creator.displayName}
-                    className="w-full h-full object-cover"
-                  />
-                )}
+
+              {/* Local video (PiP when !swapVideoView, full when swapVideoView) */}
+              <video
+                ref={femaleRtc.localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                onClick={() => !swapVideoView && setSwapVideoView(true)}
+                className={
+                  swapVideoView
+                    ? `absolute inset-0 w-full h-full object-cover z-0 ${camOff ? 'hidden' : 'block'}`
+                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`
+                }
+              />
+              {camOff && (
+                <div
+                  onClick={() => !swapVideoView && setSwapVideoView(true)}
+                  className={
+                    swapVideoView
+                      ? 'absolute inset-0 z-0 bg-[#230D41] flex items-center justify-center'
+                      : 'absolute top-3 right-3 w-22 h-32 rounded-2xl overflow-hidden border-2 border-white/40 bg-[#230D41] flex items-center justify-center shadow-xl z-20 cursor-pointer'
+                  }
+                >
+                  {creator?.avatarUrl ? (
+                    <img src={creator.avatarUrl} alt={creator.displayName} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="w-10 h-10 rounded-full bg-[#FCE5F4] text-[#7200D7] font-bold flex items-center justify-center">
+                      {(creator?.displayName || 'C')[0]}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Top-left Swap & Fullscreen controls */}
+              <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSwapVideoView((v) => !v)}
+                  className="px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer hover:bg-black/70"
+                  title="Swap camera view"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span>{swapVideoView ? 'Opponent Full' : 'My Cam Full'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCallFullscreen((v) => !v)}
+                  className="w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/25 text-white flex items-center justify-center cursor-pointer hover:bg-black/70"
+                  title={isCallFullscreen ? 'Exit full screen' : 'Full screen'}
+                >
+                  {isCallFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
               </div>
-              <div className="absolute bottom-3 inset-x-3 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
+
+              <div className="absolute bottom-3 inset-x-3 z-30 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
                 <div className="text-sm font-bold tabular-nums">
                   {formatDuration(ses?.durationSeconds || 0)} • ₹{rate}/min
                 </div>
