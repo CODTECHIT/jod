@@ -1781,6 +1781,7 @@ export const MaleScreensPart1: React.FC = () => {
                 ref={maleRtc.remoteVideoRef}
                 autoPlay
                 playsInline
+                muted
                 className={`w-full h-full object-cover min-h-[380px] ${maleRtc.hasRemoteVideo ? 'block' : 'hidden'}`}
               />
               {!maleRtc.hasRemoteVideo && (

@@ -120,6 +120,8 @@ export function useWebRtcMedia({
                 echoCancellation: true,
                 noiseSuppression: true,
                 autoGainControl: true,
+                sampleRate: 48000,
+                channelCount: 1,
               },
               video: isVideo
                 ? {
@@ -149,6 +151,11 @@ export function useWebRtcMedia({
         if (localStream) {
           localStream.getAudioTracks().forEach((t) => {
             t.enabled = !muted;
+            try {
+              t.contentHint = 'speech';
+            } catch {
+              // ignore unsupported contentHint
+            }
           });
           localStream.getVideoTracks().forEach((t) => {
             t.enabled = !camOff;
@@ -171,22 +178,38 @@ export function useWebRtcMedia({
         remoteStreamRef.current = remoteStream;
 
         if (localStream) {
-          localStream.getTracks().forEach((track) => pc.addTrack(track, localStream!));
+          localStream.getTracks().forEach((track) => {
+            const sender = pc.addTrack(track, localStream!);
+            if (track.kind === 'audio') {
+              try {
+                const params = sender.getParameters();
+                if (!params.encodings || params.encodings.length === 0) {
+                  params.encodings = [{}];
+                }
+                params.encodings[0].maxBitrate = 48000;
+                void sender.setParameters(params).catch(() => {});
+              } catch {
+                // ignore
+              }
+            }
+          });
         }
 
         pc.ontrack = (ev) => {
-          ev.streams[0]?.getTracks().forEach((track) => {
-            remoteStream.addTrack(track);
+          const addUnique = (track: MediaStreamTrack) => {
+            if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
+              remoteStream.addTrack(track);
+            }
             if (track.kind === 'video') setHasRemoteVideo(true);
-          });
+          };
+          ev.streams[0]?.getTracks().forEach(addUnique);
           if (!ev.streams.length && ev.track) {
-            remoteStream.addTrack(ev.track);
-            if (ev.track.kind === 'video') setHasRemoteVideo(true);
+            addUnique(ev.track);
           }
-          if (remoteVideoRef.current) {
+          if (remoteVideoRef.current && remoteVideoRef.current.srcObject !== remoteStream) {
             remoteVideoRef.current.srcObject = remoteStream;
           }
-          if (remoteAudioRef.current) {
+          if (remoteAudioRef.current && remoteAudioRef.current.srcObject !== remoteStream) {
             remoteAudioRef.current.srcObject = remoteStream;
           }
         };
