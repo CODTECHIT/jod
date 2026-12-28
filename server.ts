@@ -693,6 +693,53 @@ async function startServer() {
     res.json({ user: store.sanitizeUser(user) });
   });
 
+  app.post('/api/users/notify-available', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const creator = s.users.find((u) => u.id === req.auth!.userId);
+    if (!creator) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const { targetUserId, requestId } = req.body as { targetUserId?: string; requestId?: string };
+    if (!targetUserId) {
+      res.status(400).json({ error: 'targetUserId is required' });
+      return;
+    }
+    const targetUser = s.users.find((u) => u.id === targetUserId);
+    if (!targetUser) {
+      res.status(404).json({ error: 'Target user not found' });
+      return;
+    }
+    if (requestId) {
+      const reqItem = s.requests.find((r) => r.id === requestId);
+      if (reqItem && (reqItem.status === 'Timed out' || reqItem.status === 'Cancelled')) {
+        (reqItem as unknown as { notifiedAvailableAt?: string }).notifiedAvailableAt = formatDateTime();
+      }
+    }
+    if (creator.role === 'female' && creator.verificationStatus === 'Approved') {
+      creator.availability = { ...creator.availability, online: true };
+      creator.availabilityStatus = 'Online';
+    }
+    const notification = {
+      id: `n-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      userId: targetUser.id,
+      title: 'Creator available now',
+      body: `${creator.displayName} is available now to connect!`,
+      timeLabel: 'Just now',
+      read: false,
+      targetScreen: 'M05',
+      creatorId: creator.id,
+    };
+    s.notifications.unshift(notification as (typeof s.notifications)[number]);
+    store.commit('creator:available', {
+      creatorId: creator.id,
+      creatorName: creator.displayName,
+      targetUserId: targetUser.id,
+      notification,
+    });
+    res.json({ ok: true, notification });
+  });
+
   app.patch('/api/users/privacy', requireAuth, (req: AuthedRequest, res) => {
     const s = store.getState();
     const user = s.users.find((u) => u.id === req.auth!.userId);
@@ -925,6 +972,10 @@ async function startServer() {
     }
     connReq.status = 'Accepted';
     connReq.acceptedAt = formatDateTime();
+    const female = s.users.find((u) => u.id === connReq.femaleId);
+    if (female) {
+      female.availabilityStatus = 'Busy';
+    }
     const prefix = connReq.serviceType.includes('video')
       ? 'VID'
       : connReq.serviceType.includes('audio')
