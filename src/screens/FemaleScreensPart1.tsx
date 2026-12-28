@@ -980,9 +980,14 @@ export const FemaleScreensPart1: React.FC = () => {
     return (
       <MobileShell dark>
         <div className="relative flex-1 flex flex-col justify-between items-center p-5 text-center">
-          <h2 className="font-display font-bold text-2xl text-white pt-4">
-            {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
-          </h2>
+          <div className="pt-2 flex flex-col items-center gap-1">
+            <h2 className="font-display font-bold text-xl text-white">
+              {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
+            </h2>
+            <div className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-bold text-white tabular-nums">
+              {formatDuration(ses?.durationSeconds || 0)} • ₹{(ses?.femaleEarningsInr || 0).toFixed(2)}
+            </div>
+          </div>
 
           {isVideo ? (
             <div
@@ -1077,28 +1082,13 @@ export const FemaleScreensPart1: React.FC = () => {
                   {isCallFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
               </div>
-
-              <div className="absolute bottom-3 inset-x-3 z-30 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
-                <div className="text-sm font-bold tabular-nums">
-                  {formatDuration(ses?.durationSeconds || 0)} • ₹{rate}/min
-                </div>
-                <div className="text-xs text-[#FCE5F4] tabular-nums mt-0.5">
-                  Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)} • {femaleRtc.connState === 'connected' ? 'Live HD' : 'Connecting...'}
-                </div>
-              </div>
             </div>
           ) : (
             <div className="my-8">
               <div className="w-28 h-28 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-3xl flex items-center justify-center mx-auto shadow-xl">
                 {(ses?.maleName || 'A')[0]}
               </div>
-              <div className="font-display font-bold text-2xl tabular-nums mt-6">
-                {formatDuration(ses?.durationSeconds || 0)}
-              </div>
-              <div className="text-sm text-white/90 mt-1 tabular-nums">
-                ₹{rate}/min • Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)}
-              </div>
-              <div className="text-xs text-white/75 mt-1">
+              <div className="text-xs text-white/75 mt-5">
                 {micMuted ? 'Mic muted' : 'Mic on'} • Private recording disabled
               </div>
             </div>

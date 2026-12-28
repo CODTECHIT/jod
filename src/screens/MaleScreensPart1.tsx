@@ -1829,9 +1829,14 @@ export const MaleScreensPart1: React.FC = () => {
     return (
       <MobileShell dark>
         <div className="relative flex-1 flex flex-col justify-between items-center p-5 text-center">
-          <h2 className="font-display font-bold text-2xl text-white pt-3">
-            {creator?.displayName || 'Ananya'}
-          </h2>
+          <div className="pt-2 flex flex-col items-center gap-1">
+            <h2 className="font-display font-bold text-xl text-white">
+              {creator?.displayName || 'Ananya'}
+            </h2>
+            <div className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-bold text-white tabular-nums">
+              {formatDuration(ses?.durationSeconds || 0)} • {Math.round(ses?.coinsDeducted || 0)} coins
+            </div>
+          </div>
 
           {isVideo ? (
             <div
@@ -1919,15 +1924,6 @@ export const MaleScreensPart1: React.FC = () => {
                   {isCallFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
               </div>
-
-              <div className="absolute bottom-3 inset-x-3 z-30 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
-                <div className="font-bold text-sm tabular-nums">
-                  {formatDuration(ses?.durationSeconds || 0)} • {rateNum} coins/min
-                </div>
-                <div className="text-xs text-white/85 tabular-nums mt-0.5">
-                  Balance: {coinBalance.toLocaleString('en-IN')} coins • {maleRtc.connState === 'connected' ? 'Live HD' : 'Connecting...'}
-                </div>
-              </div>
             </div>
           ) : (
             <div className="my-8">
@@ -1936,14 +1932,8 @@ export const MaleScreensPart1: React.FC = () => {
                 alt={creator?.displayName}
                 className="w-32 h-32 rounded-full object-cover mx-auto border-4 border-white/30 shadow-xl"
               />
-              <div className="font-display font-bold text-2xl tabular-nums mt-6">
-                {formatDuration(ses?.durationSeconds || 0)}
-              </div>
-              <div className="text-sm text-white/90 mt-1 tabular-nums">
-                {rateNum} coins/min • {Math.round(ses?.coinsDeducted || 0)} coins used
-              </div>
-              <div className="text-xs text-white/75 mt-1">
-                Free time: {ses && ses.freeSecondsUsed > 0 ? `${ses.freeSecondsUsed}s used` : 'applied first'} • Recording off
+              <div className="text-xs text-white/75 mt-5">
+                {callMuted ? 'Mic muted' : 'Mic on'} • Recording off
               </div>
             </div>
           )}
