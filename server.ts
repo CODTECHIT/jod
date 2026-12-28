@@ -985,7 +985,19 @@ async function startServer() {
     const num = store.nextId('ses');
     const sesId = `ses-${num}`;
     if (!connReq.serviceType.includes('chat')) {
-      const locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
+      let locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
+      if (!locked) {
+        const hasLiveAudioVideo = s.sessions.some(
+          (ses) =>
+            ses.femaleId === connReq.femaleId &&
+            ses.status === 'Active' &&
+            !ses.serviceType.includes('chat')
+        );
+        if (!hasLiveAudioVideo) {
+          await releaseCallLock(connReq.femaleId);
+          locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
+        }
+      }
       if (!locked) {
         res.status(409).json({ error: 'Creator is currently in another active session.' });
         return;
