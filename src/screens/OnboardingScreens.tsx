@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, ShieldCheck, Upload } from 'lucide-react';
 import { useJod } from '../client/JodContext';
+import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import {
   FormInput,
   JodLogo,
@@ -39,6 +40,9 @@ export const OnboardingScreens: React.FC = () => {
   const [regEmail, setRegEmail] = useState('');
   const [regDob, setRegDob] = useState('14 / 05 / 2000');
   const [regCity, setRegCity] = useState('Hyderabad');
+  const [regLat, setRegLat] = useState<number | undefined>(17.385);
+  const [regLng, setRegLng] = useState<number | undefined>(78.4867);
+  const [regLocationLabel, setRegLocationLabel] = useState<string | undefined>('Hyderabad, Telangana, India');
   const [regLang, setRegLang] = useState('Telugu, English');
   const [otpDigits, setOtpDigits] = useState<string[]>(['1', '2', '3', '4', '5', '6']);
   const [resendSec, setResendSec] = useState(28);
@@ -135,6 +139,9 @@ export const OnboardingScreens: React.FC = () => {
           email: regEmail || `${role}.${Date.now().toString().slice(-4)}@jod.example`,
           dob: regDob,
           city: regCity,
+          latitude: regLat,
+          longitude: regLng,
+          locationLabel: regLocationLabel,
           languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
           password: password || 'Jod@2026',
         }),
@@ -429,11 +436,16 @@ export const OnboardingScreens: React.FC = () => {
               />
               {isFemale ? (
                 <>
-                  <SelectInput
+                  <CityAutocompleteInput
                     label="City"
                     value={regCity}
-                    onChange={(e) => setRegCity(e.target.value)}
-                    options={['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'Pune', 'Delhi']}
+                    onChangeText={setRegCity}
+                    onSelectLocation={(loc) => {
+                      setRegCity(loc.city);
+                      setRegLat(loc.latitude);
+                      setRegLng(loc.longitude);
+                      setRegLocationLabel(loc.label);
+                    }}
                   />
                   <FormInput
                     label="Languages"
@@ -450,11 +462,16 @@ export const OnboardingScreens: React.FC = () => {
                     value={regLang}
                     onChange={(e) => setRegLang(e.target.value)}
                   />
-                  <SelectInput
+                  <CityAutocompleteInput
                     label="City"
                     value={regCity}
-                    onChange={(e) => setRegCity(e.target.value)}
-                    options={['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'Pune', 'Delhi']}
+                    onChangeText={setRegCity}
+                    onSelectLocation={(loc) => {
+                      setRegCity(loc.city);
+                      setRegLat(loc.latitude);
+                      setRegLng(loc.longitude);
+                      setRegLocationLabel(loc.label);
+                    }}
                   />
                 </>
               )}
@@ -880,11 +897,16 @@ export const OnboardingScreens: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <FormInput
+                  <CityAutocompleteInput
                     label="City"
-                    placeholder="Hyderabad"
                     value={regCity}
-                    onChange={(e) => setRegCity(e.target.value)}
+                    onChangeText={setRegCity}
+                    onSelectLocation={(loc) => {
+                      setRegCity(loc.city);
+                      setRegLat(loc.latitude);
+                      setRegLng(loc.longitude);
+                      setRegLocationLabel(loc.label);
+                    }}
                   />
                   <FormInput
                     label="Language"
@@ -914,6 +936,9 @@ export const OnboardingScreens: React.FC = () => {
                   body: JSON.stringify({
                     displayName: displayName || onboardingUser?.displayName || (isFemale ? 'Kavya' : 'Rahul'),
                     city: regCity,
+                    latitude: regLat,
+                    longitude: regLng,
+                    locationLabel: regLocationLabel,
                     languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
                     bio: bio || 'Friendly conversations and music.',
                     interests: interests.split(',').map((x) => x.trim()).filter(Boolean),

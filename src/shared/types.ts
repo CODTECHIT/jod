@@ -71,6 +71,9 @@ export interface UserAccount {
   dob: string;
   age: number;
   city: string;
+  latitude?: number;
+  longitude?: number;
+  locationLabel?: string;
   languages: string[];
   interests: string[];
   bio: string;

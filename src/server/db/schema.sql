@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS users (
   dob TEXT NOT NULL DEFAULT '',
   age INTEGER NOT NULL DEFAULT 18,
   city TEXT NOT NULL DEFAULT '',
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  location_label TEXT,
   languages JSONB NOT NULL DEFAULT '[]'::jsonb,
   interests JSONB NOT NULL DEFAULT '[]'::jsonb,
   bio TEXT NOT NULL DEFAULT '',
@@ -76,6 +79,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS id_document_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_designation TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS assigned_shift TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_pages JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS location_label TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, status);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(LOWER(email));

@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
 import { useWebRtcMedia } from '../client/useWebRtcMedia';
+import { calcDistanceKm } from '../components/CityAutocompleteInput';
 import {
   CardRow,
   FormInput,
@@ -499,18 +500,26 @@ export const MaleScreensPart1: React.FC = () => {
   if (screenId === 'M02' || screenId === 'M03' || screenId === 'M06') {
     const isFav = screenId === 'M06';
     const isSearch = screenId === 'M03';
-    const list = approvedCreators.filter((c) => {
-      if (isFav && !(maleUser?.favourites || []).includes(c.id)) return false;
-      if (filters.availability === 'Online now' && c.availabilityStatus !== 'Online') return false;
-      if (filters.language !== 'All' && !c.languages.some((l) => l.toLowerCase().includes(filters.language.toLowerCase()))) return false;
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        c.displayName.toLowerCase().includes(q) ||
-        c.jodId.toLowerCase().includes(q) ||
-        c.languages.join(' ').toLowerCase().includes(q)
-      );
-    });
+    const list = approvedCreators
+      .filter((c) => {
+        if (isFav && !(maleUser?.favourites || []).includes(c.id)) return false;
+        if (filters.availability === 'Online now' && c.availabilityStatus !== 'Online') return false;
+        if (filters.language !== 'All' && !c.languages.some((l) => l.toLowerCase().includes(filters.language.toLowerCase()))) return false;
+        if (filters.location && filters.location !== 'All India' && !c.city.toLowerCase().includes(filters.location.toLowerCase())) return false;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        return (
+          c.displayName.toLowerCase().includes(q) ||
+          c.jodId.toLowerCase().includes(q) ||
+          c.city.toLowerCase().includes(q) ||
+          c.languages.join(' ').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const dA = calcDistanceKm(maleUser?.latitude, maleUser?.longitude, a.latitude, a.longitude) ?? 99999;
+        const dB = calcDistanceKm(maleUser?.latitude, maleUser?.longitude, b.latitude, b.longitude) ?? 99999;
+        return dA - dB;
+      });
 
     return (
       <MobileShell bottomNav={<MaleBottomNav active="discover" />}>
@@ -608,7 +617,14 @@ export const MaleScreensPart1: React.FC = () => {
                           <BadgeCheck className="w-3.5 h-3.5 fill-[#1DA1F2] text-white shrink-0" />
                         </div>
                         <div className="flex items-center gap-1 text-[10.5px] text-white/95 mt-0.5 truncate">
-                          <MapPin className="w-2.5 h-2.5 shrink-0" /> {c.city}
+                          <MapPin className="w-2.5 h-2.5 shrink-0" />
+                          <span>
+                            {c.city}
+                            {(() => {
+                              const km = calcDistanceKm(maleUser?.latitude, maleUser?.longitude, c.latitude, c.longitude);
+                              return km !== null ? ` • ${km} km` : '';
+                            })()}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1 text-[11px] font-bold mt-0.5">
                           <Star className="w-3 h-3 fill-[#FACC15] text-[#FACC15]" />

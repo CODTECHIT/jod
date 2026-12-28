@@ -27,6 +27,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatInr, useJod } from '../client/JodContext';
+import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import {
   CardRow,
   FemaleBottomNav,
@@ -78,6 +79,9 @@ export const FemaleScreensPart2: React.FC = () => {
   const [editLanguages, setEditLanguages] = useState((femaleUser?.languages || []).join(', '));
   const [editInterests, setEditInterests] = useState((femaleUser?.interests || []).join(', '));
   const [editCity, setEditCity] = useState(femaleUser?.city || '');
+  const [editLat, setEditLat] = useState<number | undefined>(femaleUser?.latitude);
+  const [editLng, setEditLng] = useState<number | undefined>(femaleUser?.longitude);
+  const [editLocationLabel, setEditLocationLabel] = useState<string | undefined>(femaleUser?.locationLabel);
 
   // F54 notification settings
   const [notifSettings, setNotifSettings] = useState(
@@ -964,6 +968,9 @@ export const FemaleScreensPart2: React.FC = () => {
               .map((s) => s.trim())
               .filter(Boolean),
             city: editCity.trim() || femaleUser.city,
+            latitude: editLat,
+            longitude: editLng,
+            locationLabel: editLocationLabel,
           }),
         });
         notify('Public creator profile updated.', 'success');
@@ -989,7 +996,17 @@ export const FemaleScreensPart2: React.FC = () => {
             <FormInput label="Bio" value={editBio} onChange={(e) => setEditBio(e.target.value)} />
             <FormInput label="Languages" value={editLanguages} onChange={(e) => setEditLanguages(e.target.value)} />
             <FormInput label="Interests" value={editInterests} onChange={(e) => setEditInterests(e.target.value)} />
-            <FormInput label="City" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+            <CityAutocompleteInput
+              label="City"
+              value={editCity}
+              onChangeText={setEditCity}
+              onSelectLocation={(loc) => {
+                setEditCity(loc.city);
+                setEditLat(loc.latitude);
+                setEditLng(loc.longitude);
+                setEditLocationLabel(loc.label);
+              }}
+            />
           </div>
           <PrimaryButton disabled={busy} onClick={handleSave}>
             {busy ? 'Saving...' : 'Save changes'}

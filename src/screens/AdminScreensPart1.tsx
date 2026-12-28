@@ -11,6 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
+import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import {
   AdminDataTable,
   AdminLayout,
@@ -76,11 +77,15 @@ export const AdminScreensPart1: React.FC = () => {
   const [showAddMale, setShowAddMale] = useState(false);
   const [newMaleName, setNewMaleName] = useState('');
   const [newMaleCity, setNewMaleCity] = useState('Hyderabad');
+  const [newMaleLat, setNewMaleLat] = useState<number | undefined>(17.385);
+  const [newMaleLng, setNewMaleLng] = useState<number | undefined>(78.4867);
   const [newMaleCoins, setNewMaleCoins] = useState('500');
 
   const [showAddFemale, setShowAddFemale] = useState(false);
   const [newFemaleName, setNewFemaleName] = useState('');
   const [newFemaleCity, setNewFemaleCity] = useState('Bengaluru');
+  const [newFemaleLat, setNewFemaleLat] = useState<number | undefined>(12.9716);
+  const [newFemaleLng, setNewFemaleLng] = useState<number | undefined>(77.5946);
   const [dashPeriod, setDashPeriod] = useState<'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'This Year' | 'Custom'>('Today');
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(5);
   const [activityPage, setActivityPage] = useState<number>(1);
@@ -864,7 +869,16 @@ export const AdminScreensPart1: React.FC = () => {
             <div className="font-display font-bold text-base text-[#250842] mb-3">Add new male user</div>
             <div className="grid sm:grid-cols-3 gap-3 mb-3">
               <FormInput label="Display name" placeholder="e.g. Siddharth" value={newMaleName} onChange={(e) => setNewMaleName(e.target.value)} />
-              <FormInput label="City" placeholder="Hyderabad" value={newMaleCity} onChange={(e) => setNewMaleCity(e.target.value)} />
+              <CityAutocompleteInput
+                label="City"
+                value={newMaleCity}
+                onChangeText={setNewMaleCity}
+                onSelectLocation={(loc) => {
+                  setNewMaleCity(loc.city);
+                  setNewMaleLat(loc.latitude);
+                  setNewMaleLng(loc.longitude);
+                }}
+              />
               <FormInput label="Starting coins" type="number" value={newMaleCoins} onChange={(e) => setNewMaleCoins(e.target.value)} />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -880,6 +894,8 @@ export const AdminScreensPart1: React.FC = () => {
                         role: 'male',
                         name,
                         city: newMaleCity.trim() || 'Hyderabad',
+                        latitude: newMaleLat,
+                        longitude: newMaleLng,
                         purchasedCoins: Number(newMaleCoins) || 500,
                       }),
                     });
@@ -1155,7 +1171,16 @@ export const AdminScreensPart1: React.FC = () => {
             <div className="font-display font-bold text-base text-[#250842] mb-3">Add new female creator</div>
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <FormInput label="Creator name" placeholder="e.g. Tanya" value={newFemaleName} onChange={(e) => setNewFemaleName(e.target.value)} />
-              <FormInput label="City" placeholder="Bengaluru" value={newFemaleCity} onChange={(e) => setNewFemaleCity(e.target.value)} />
+              <CityAutocompleteInput
+                label="City"
+                value={newFemaleCity}
+                onChangeText={setNewFemaleCity}
+                onSelectLocation={(loc) => {
+                  setNewFemaleCity(loc.city);
+                  setNewFemaleLat(loc.latitude);
+                  setNewFemaleLng(loc.longitude);
+                }}
+              />
             </div>
             <div className="flex flex-wrap gap-2">
               <PrimaryButton
@@ -1170,6 +1195,8 @@ export const AdminScreensPart1: React.FC = () => {
                         role: 'female',
                         name,
                         city: newFemaleCity.trim() || 'Bengaluru',
+                        latitude: newFemaleLat,
+                        longitude: newFemaleLng,
                       }),
                     });
                     setNewFemaleName('');

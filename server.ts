@@ -22,6 +22,7 @@ import { pool } from './src/server/db/pool.ts';
 import { ensureRedis, storeOtp, verifyOtpCode, acquireCallLock, releaseCallLock } from './src/server/db/redis.ts';
 import { createPresignedUpload, createPresignedViewUrl } from './src/server/services/s3Media.ts';
 import { sendOtpEmail } from './src/server/services/emailOtp.ts';
+import { suggestCities, reverseGeocode } from './src/server/services/mapbox.ts';
 import type { ServiceType, UserAccount } from './src/shared/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -241,6 +242,32 @@ async function startServer() {
     res.json(store.getScopedState(req.auth));
   });
 
+  // ============== LOCATION / MAPBOX GEOCODING ==============
+  app.get('/api/location/suggest', async (req, res) => {
+    try {
+      const q = String(req.query.q || '');
+      const suggestions = await suggestCities(q);
+      res.json({ suggestions });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  });
+
+  app.get('/api/location/reverse', async (req, res) => {
+    try {
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      const location = await reverseGeocode(lat, lng);
+      if (!location) {
+        res.status(404).json({ error: 'Unable to detect city from coordinates' });
+        return;
+      }
+      res.json({ location });
+    } catch {
+      res.status(500).json({ error: 'Location lookup failed' });
+    }
+  });
+
   // ============== MEDIA UPLOAD & VIEW (CLOUD STORAGE) ==============
   app.post('/api/media/upload-url', requireAuth, async (req: AuthedRequest, res) => {
     try {
@@ -347,13 +374,16 @@ async function startServer() {
   });
 
   app.post('/api/auth/register', async (req, res) => {
-    const { role, name, mobile, email, dob, city, languages, password } = req.body as {
+    const { role, name, mobile, email, dob, city, latitude, longitude, locationLabel, languages, password } = req.body as {
       role?: 'male' | 'female';
       name?: string;
       mobile?: string;
       email?: string;
       dob?: string;
       city?: string;
+      latitude?: number;
+      longitude?: number;
+      locationLabel?: string;
       languages?: string[];
       password?: string;
     };
@@ -383,6 +413,9 @@ async function startServer() {
       dob: dob.trim(),
       age,
       city: city?.trim() || 'Hyderabad',
+      latitude: typeof latitude === 'number' ? latitude : undefined,
+      longitude: typeof longitude === 'number' ? longitude : undefined,
+      locationLabel: locationLabel?.trim() || undefined,
       languages: languages?.length ? languages : ['Telugu', 'English'],
       interests: ['Music', 'Travel'],
       bio: role === 'female' ? 'Verified creator on JOD.' : 'New member on JOD.',
@@ -553,9 +586,12 @@ async function startServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const { displayName, city, languages, interests, bio, avatarUrl, photos } = req.body as Partial<UserAccount>;
+    const { displayName, city, latitude, longitude, locationLabel, languages, interests, bio, avatarUrl, photos } = req.body as Partial<UserAccount>;
     if (displayName) user.displayName = displayName.trim();
     if (city) user.city = city.trim();
+    if (typeof latitude === 'number') user.latitude = latitude;
+    if (typeof longitude === 'number') user.longitude = longitude;
+    if (locationLabel !== undefined) user.locationLabel = locationLabel;
     if (Array.isArray(languages)) user.languages = languages;
     if (Array.isArray(interests)) user.interests = interests;
     if (typeof bio === 'string') user.bio = bio.trim();
@@ -2004,10 +2040,13 @@ async function startServer() {
   });
 
   app.post('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
-    const { role, name, city, purchasedCoins } = req.body as {
+    const { role, name, city, latitude, longitude, locationLabel, purchasedCoins } = req.body as {
       role?: 'male' | 'female';
       name?: string;
       city?: string;
+      latitude?: number;
+      longitude?: number;
+      locationLabel?: string;
       purchasedCoins?: number;
     };
     if (!role || !name?.trim()) {
@@ -2032,6 +2071,9 @@ async function startServer() {
       dob: '15 / 05 / 1998',
       age: 26,
       city: city?.trim() || 'Hyderabad',
+      latitude: typeof latitude === 'number' ? latitude : undefined,
+      longitude: typeof longitude === 'number' ? longitude : undefined,
+      locationLabel: locationLabel?.trim() || undefined,
       languages: ['English', 'Hindi'],
       interests: ['Music', 'Travel'],
       bio: role === 'female' ? 'Verified creator on JOD.' : 'Member on JOD.',

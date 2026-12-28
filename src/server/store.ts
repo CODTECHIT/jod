@@ -155,6 +155,9 @@ function rowToUser(r: any): UserAccount {
     dob: r.dob || '',
     age: Number(r.age || 18),
     city: r.city || '',
+    latitude: r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : undefined,
+    longitude: r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : undefined,
+    locationLabel: r.location_label || undefined,
     languages: Array.isArray(r.languages) ? r.languages : [],
     interests: Array.isArray(r.interests) ? r.interests : [],
     bio: r.bio || '',
@@ -348,7 +351,7 @@ class JodPgStore {
         await client.query(
           `INSERT INTO users (
             id, jod_id, role, admin_role, name, display_name, email, mobile, password_hash,
-            dob, age, city, languages, interests, bio, avatar_url, photos, ai_avatar_url,
+            dob, age, city, latitude, longitude, location_label, languages, interests, bio, avatar_url, photos, ai_avatar_url,
             ai_avatar_style, is_ai_avatar_active, mobile_verified, email_verified,
             age_consent_accepted, status, suspension_reason, created_at,
             purchased_coins, bonus_coins, free_audio_seconds, free_video_seconds,
@@ -359,15 +362,17 @@ class JodPgStore {
             featured_placement, featured_priority, is_featured, privacy, notification_settings,
             blocked_user_ids, two_factor_enabled
           ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16,$17::jsonb,$18,
-            $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35::jsonb,$36,$37,$38,
-            $39,$40,$41,$42,$43,$44,$45::jsonb,$46,$47::jsonb,$48,$49,$50,$51,$52,$53,$54,$55,$56,$57,$58::jsonb,$59::jsonb,$60::jsonb,$61
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb,$18,$19,$20::jsonb,$21,
+            $22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38::jsonb,$39,$40,$41,
+            $42,$43,$44,$45,$46,$47,$48::jsonb,$49,$50::jsonb,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61::jsonb,$62::jsonb,$63::jsonb,$64
           )
           ON CONFLICT (id) DO UPDATE SET
             jod_id=EXCLUDED.jod_id, role=EXCLUDED.role, admin_role=EXCLUDED.admin_role,
             name=EXCLUDED.name, display_name=EXCLUDED.display_name, email=EXCLUDED.email,
             mobile=EXCLUDED.mobile, password_hash=EXCLUDED.password_hash, dob=EXCLUDED.dob,
-            age=EXCLUDED.age, city=EXCLUDED.city, languages=EXCLUDED.languages,
+            age=EXCLUDED.age, city=EXCLUDED.city, latitude=EXCLUDED.latitude,
+            longitude=EXCLUDED.longitude, location_label=EXCLUDED.location_label,
+            languages=EXCLUDED.languages,
             interests=EXCLUDED.interests, bio=EXCLUDED.bio, avatar_url=EXCLUDED.avatar_url,
             photos=EXCLUDED.photos, ai_avatar_url=EXCLUDED.ai_avatar_url,
             ai_avatar_style=EXCLUDED.ai_avatar_style, is_ai_avatar_active=EXCLUDED.is_ai_avatar_active,
@@ -395,7 +400,8 @@ class JodPgStore {
             blocked_user_ids=EXCLUDED.blocked_user_ids, two_factor_enabled=EXCLUDED.two_factor_enabled`,
           [
             u.id, u.jodId, u.role, u.adminRole || null, u.name, u.displayName, u.email, u.mobile, u.passwordHash,
-            u.dob, u.age, u.city, JSON.stringify(u.languages || []), JSON.stringify(u.interests || []),
+            u.dob, u.age, u.city, u.latitude ?? null, u.longitude ?? null, u.locationLabel || null,
+            JSON.stringify(u.languages || []), JSON.stringify(u.interests || []),
             u.bio, u.avatarUrl, JSON.stringify(u.photos || []), u.aiAvatarUrl || null,
             u.aiAvatarStyle || null, Boolean(u.isAiAvatarActive), Boolean(u.mobileVerified),
             Boolean(u.emailVerified), Boolean(u.ageConsentAccepted), u.status, u.suspensionReason || null,
@@ -688,11 +694,14 @@ class JodPgStore {
   }
 
   sanitizePublicCreator(u: UserAccount): Omit<UserAccount, 'passwordHash'> & { passwordHash: string } {
+    const showLoc = u.privacy?.showGeneralLocation !== false;
     return {
       ...u,
       passwordHash: '',
       email: '',
       mobile: '',
+      latitude: showLoc && u.latitude !== undefined ? Number(u.latitude.toFixed(2)) : undefined,
+      longitude: showLoc && u.longitude !== undefined ? Number(u.longitude.toFixed(2)) : undefined,
       availableEarnings: 0,
       pendingEarnings: 0,
       lifetimeEarnings: 0,
