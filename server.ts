@@ -7,6 +7,7 @@ import fs from 'fs';
 import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+import { AccessToken } from 'livekit-server-sdk';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   store,
@@ -262,6 +263,45 @@ async function startServer() {
       });
     }
     res.json({ iceServers });
+  });
+
+  app.post('/api/rtc/livekit-token', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const { roomName, role } = req.body as {
+        roomName?: string;
+        role?: 'host' | 'speaker' | 'viewer';
+      };
+      if (!roomName?.trim()) {
+        res.status(400).json({ error: 'roomName is required' });
+        return;
+      }
+      const apiKey = process.env.LIVEKIT_API_KEY || '';
+      const apiSecret = process.env.LIVEKIT_API_SECRET || '';
+      const wsUrl = process.env.LIVEKIT_WS_URL || 'wss://16-113-200-110.sslip.io/livekit';
+      if (!apiKey || !apiSecret) {
+        res.status(503).json({ error: 'Live streaming service is not configured' });
+        return;
+      }
+      const s = store.getState();
+      const user = s.users.find((u) => u.id === req.auth!.userId);
+      const canPublish = role === 'host' || role === 'speaker';
+      const at = new AccessToken(apiKey, apiSecret, {
+        identity: req.auth!.userId,
+        name: user?.displayName || 'User',
+        ttl: '4h',
+      });
+      at.addGrant({
+        roomJoin: true,
+        room: roomName.trim(),
+        canPublish,
+        canSubscribe: true,
+        canPublishData: true,
+      });
+      const token = await at.toJwt();
+      res.json({ token, url: wsUrl });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Unable to issue room token' });
+    }
   });
   app.get('/api/location/suggest', async (req, res) => {
     try {

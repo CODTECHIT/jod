@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
 import { useWebRtcMedia } from '../client/useWebRtcMedia';
+import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import {
   CardRow,
   FemaleBottomNav,
@@ -131,6 +132,18 @@ export const FemaleScreensPart1: React.FC = () => {
     if (params.groupId) return db.groupRooms.find((g) => g.id === params.groupId);
     return db.groupRooms.find((g) => g.hostId === creator?.id) || db.groupRooms[0];
   }, [db, params.groupId, creator]);
+
+  const isLiveHostScreen = screenId === 'F18';
+  const isGroupHostScreen = screenId === 'F27' || screenId === 'F28';
+  const femaleLiveKit = useLiveKitRoom({
+    enabled: (isLiveHostScreen && Boolean(myLive?.id)) || (isGroupHostScreen && Boolean(myGroup?.id)),
+    roomName: isLiveHostScreen ? myLive?.id : isGroupHostScreen ? myGroup?.id : undefined,
+    role: 'host',
+    isVideo: isLiveHostScreen || screenId === 'F28',
+    muted: micMuted,
+    camOff,
+    authToken: getPortalToken('female'),
+  });
 
   const respondRequest = async (reqId: string, action: 'accept' | 'decline') => {
     try {
@@ -1260,12 +1273,22 @@ export const FemaleScreensPart1: React.FC = () => {
       <MobileShell dark>
         <div className="flex-1 flex flex-col justify-between p-4">
           <h2 className="font-display font-bold text-2xl text-white text-center pt-2">You&apos;re LIVE</h2>
-          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden">
-            <img
-              src={live?.hostAvatar || creator?.avatarUrl}
-              alt="Live broadcast"
-              className="w-full h-full object-cover min-h-[380px]"
+          <div ref={femaleLiveKit.audioContainerRef} className="hidden" />
+          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden bg-[#230D41]">
+            <video
+              ref={femaleLiveKit.localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className={`w-full h-full object-cover min-h-[380px] ${femaleLiveKit.connected && !camOff ? 'block' : 'hidden'}`}
             />
+            {(!femaleLiveKit.connected || camOff) && (
+              <img
+                src={live?.hostAvatar || creator?.avatarUrl}
+                alt="Live broadcast"
+                className="w-full h-full object-cover min-h-[380px]"
+              />
+            )}
             <div className="absolute bottom-3 inset-x-3 bg-[#230D41]/85 backdrop-blur rounded-2xl px-4 py-3 text-white text-center">
               <div className="font-bold text-sm tabular-nums">
                 {live?.viewerCount.toLocaleString('en-IN') || 1} viewers • {formatDuration(live?.durationSeconds || 0)}
@@ -1615,8 +1638,23 @@ export const FemaleScreensPart1: React.FC = () => {
           }
         />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div ref={femaleLiveKit.audioContainerRef} className="hidden" />
           <div className="space-y-4">
             <h2 className="font-display font-bold text-xl text-[#301050]">{room?.name} • Host</h2>
+            {isVideo && (
+              <div className="rounded-2xl overflow-hidden bg-[#230D41] h-44 relative">
+                <video
+                  ref={femaleLiveKit.localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-cover"
+                />
+                <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-bold">
+                  {femaleLiveKit.connected ? 'Live SFU' : 'Connecting...'}
+                </span>
+              </div>
+            )}
             <div className="bg-white border border-[#EED9F0] rounded-2xl p-4">
               <div className="font-bold text-sm text-[#301050] tabular-nums">
                 {room?.participants.length || 1} participants • {formatDuration(room?.durationSeconds || 0)}

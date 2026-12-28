@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
 import { useWebRtcMedia } from '../client/useWebRtcMedia';
+import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import { calcDistanceKm } from '../components/CityAutocompleteInput';
 import {
   CardRow,
@@ -172,6 +173,25 @@ export const MaleScreensPart1: React.FC = () => {
     muted: callMuted,
     camOff,
     token: getPortalToken('male'),
+  });
+
+  const targetLiveId = params.liveId || db?.liveStreams.find((l) => l.status === 'Live')?.id;
+  const targetGroupId = params.groupId || db?.groupRooms.find((g) => g.status === 'Active')?.id;
+  const targetGroupObj = db?.groupRooms.find((g) => g.id === targetGroupId);
+  const isGroupSpeaker = Boolean(
+    targetGroupObj?.participants.some((p) => p.userId === maleUser?.id && (p.role === 'Speaker' || p.role === 'Host'))
+  );
+  const isLiveViewerScreen = screenId === 'M29';
+  const isGroupViewerScreen = screenId === 'M33' || screenId === 'M34';
+
+  const maleLiveKit = useLiveKitRoom({
+    enabled: (isLiveViewerScreen && Boolean(targetLiveId)) || (isGroupViewerScreen && Boolean(targetGroupId)),
+    roomName: isLiveViewerScreen ? targetLiveId : isGroupViewerScreen ? targetGroupId : undefined,
+    role: isGroupViewerScreen && isGroupSpeaker ? 'speaker' : 'viewer',
+    isVideo: isLiveViewerScreen || screenId === 'M34',
+    muted: callMuted,
+    camOff,
+    authToken: getPortalToken('male'),
   });
 
   const sendConnectionRequest = async (femaleId: string, serviceType: ServiceType, isRandom = false) => {
@@ -2129,12 +2149,21 @@ export const MaleScreensPart1: React.FC = () => {
             {live?.hostName} • LIVE
           </h2>
 
-          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden">
-            <img
-              src={live?.hostAvatar}
-              alt={live?.hostName}
-              className="w-full h-full object-cover min-h-[380px]"
+          <div ref={maleLiveKit.audioContainerRef} className="hidden" />
+          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden bg-[#230D41]">
+            <video
+              ref={maleLiveKit.remoteVideoRef}
+              autoPlay
+              playsInline
+              className={`w-full h-full object-cover min-h-[380px] ${maleLiveKit.hasRemoteVideo ? 'block' : 'hidden'}`}
             />
+            {!maleLiveKit.hasRemoteVideo && (
+              <img
+                src={live?.hostAvatar}
+                alt={live?.hostName}
+                className="w-full h-full object-cover min-h-[380px]"
+              />
+            )}
             <div className="absolute top-3 right-3 w-12 h-16 rounded-2xl bg-[#230D41]/85 flex items-center justify-center">
               <span className="w-7 h-7 rounded-full bg-white text-[#7200D7] font-bold text-xs flex items-center justify-center">
                 {(maleUser?.displayName || 'R')[0]}
@@ -2330,8 +2359,24 @@ export const MaleScreensPart1: React.FC = () => {
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
         <MobileHeader title={isVideo ? 'Active video group' : 'Active audio group'} />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div ref={maleLiveKit.audioContainerRef} className="hidden" />
           <div className="space-y-4">
             <h2 className="font-display font-bold text-xl text-[#301050]">{room?.name}</h2>
+            {isVideo && (
+              <div className="rounded-2xl overflow-hidden bg-[#230D41] h-44 relative flex items-center justify-center">
+                <video
+                  ref={maleLiveKit.remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  className={`w-full h-full object-cover ${maleLiveKit.hasRemoteVideo ? 'block' : 'hidden'}`}
+                />
+                {!maleLiveKit.hasRemoteVideo && (
+                  <span className="text-xs font-semibold text-white/80">
+                    {maleLiveKit.connected ? 'Connected to room audio/video' : 'Connecting to room...'}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="bg-white border border-[#EED9F0] rounded-2xl p-4">
               <div className="font-bold text-sm text-[#301050]">Host {room?.hostName}</div>
               <div className="text-xs text-[#765C89] mt-0.5">
