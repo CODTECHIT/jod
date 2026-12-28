@@ -1,0 +1,288 @@
+import { useEffect, useRef, useState } from 'react';
+import { WS_URL } from './JodContext';
+
+interface UseWebRtcMediaOpts {
+  enabled: boolean;
+  isVideo: boolean;
+  sessionId?: string;
+  selfUserId?: string;
+  peerUserId?: string;
+  isInitiator: boolean;
+  muted: boolean;
+  camOff: boolean;
+  token?: string | null;
+}
+
+const RTC_CONFIG: RTCConfiguration = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+  ],
+  bundlePolicy: 'max-bundle',
+  rtcpMuxPolicy: 'require',
+  iceCandidatePoolSize: 4,
+};
+
+export function useWebRtcMedia({
+  enabled,
+  isVideo,
+  sessionId,
+  selfUserId,
+  peerUserId,
+  isInitiator,
+  muted,
+  camOff,
+  token,
+}: UseWebRtcMediaOpts) {
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+
+  const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'unavailable'>('idle');
+  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+
+  // Sync mute & camera toggles instantaneously without renegotiation
+  useEffect(() => {
+    const stream = localStreamRef.current;
+    if (!stream) return;
+    stream.getAudioTracks().forEach((t) => {
+      t.enabled = !muted;
+    });
+    stream.getVideoTracks().forEach((t) => {
+      t.enabled = !camOff;
+    });
+  }, [muted, camOff]);
+
+  useEffect(() => {
+    if (!enabled || !sessionId || !selfUserId || !peerUserId || !token) {
+      setConnState('idle');
+      setHasRemoteVideo(false);
+      return;
+    }
+
+    let cancelled = false;
+    setConnState('connecting');
+
+    const cleanup = () => {
+      if (wsRef.current) {
+        try {
+          if (wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.send(
+              JSON.stringify({ event: 'rtc:hangup', targetUserId: peerUserId, sessionId })
+            );
+          }
+          wsRef.current.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
+      if (pcRef.current) {
+        try {
+          pcRef.current.close();
+        } catch {
+          // ignore
+        }
+        pcRef.current = null;
+      }
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+      remoteStreamRef.current = null;
+      pendingIceRef.current = [];
+      setHasRemoteVideo(false);
+    };
+
+    const start = async () => {
+      try {
+        let localStream: MediaStream | null = null;
+        if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+          try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+              video: isVideo
+                ? {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    frameRate: { ideal: 24, max: 30 },
+                    facingMode: 'user',
+                  }
+                : false,
+            });
+          } catch {
+            // Fallback to audio-only if camera missing/denied
+            if (isVideo) {
+              try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+              } catch {
+                localStream = null;
+              }
+            }
+          }
+        }
+
+        if (cancelled) {
+          localStream?.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        if (localStream) {
+          localStream.getAudioTracks().forEach((t) => {
+            t.enabled = !muted;
+          });
+          localStream.getVideoTracks().forEach((t) => {
+            t.enabled = !camOff;
+          });
+          localStreamRef.current = localStream;
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = localStream;
+          }
+        }
+
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        pcRef.current = pc;
+
+        const remoteStream = new MediaStream();
+        remoteStreamRef.current = remoteStream;
+
+        if (localStream) {
+          localStream.getTracks().forEach((track) => pc.addTrack(track, localStream!));
+        }
+
+        pc.ontrack = (ev) => {
+          ev.streams[0]?.getTracks().forEach((track) => {
+            remoteStream.addTrack(track);
+            if (track.kind === 'video') setHasRemoteVideo(true);
+          });
+          if (!ev.streams.length && ev.track) {
+            remoteStream.addTrack(ev.track);
+            if (ev.track.kind === 'video') setHasRemoteVideo(true);
+          }
+          if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = remoteStream;
+          }
+          if (remoteAudioRef.current) {
+            remoteAudioRef.current.srcObject = remoteStream;
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (cancelled) return;
+          if (pc.connectionState === 'connected') setConnState('connected');
+          else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+            setConnState('connecting');
+          }
+        };
+
+        const wsUrlWithToken = `${WS_URL}${WS_URL.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+        const ws = new WebSocket(wsUrlWithToken);
+        wsRef.current = ws;
+
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate && ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                event: 'rtc:ice',
+                targetUserId: peerUserId,
+                sessionId,
+                candidate: ev.candidate.toJSON(),
+              })
+            );
+          }
+        };
+
+        const sendOffer = async () => {
+          if (!pcRef.current || ws.readyState !== WebSocket.OPEN) return;
+          const offer = await pcRef.current.createOffer({
+            offerToReceiveAudio: true,
+            offerToReceiveVideo: isVideo,
+          });
+          await pcRef.current.setLocalDescription(offer);
+          ws.send(
+            JSON.stringify({
+              event: 'rtc:offer',
+              targetUserId: peerUserId,
+              sessionId,
+              sdp: offer,
+            })
+          );
+        };
+
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ event: 'rtc:auth', token }));
+          if (isInitiator) {
+            void sendOffer();
+          }
+        };
+
+        ws.onmessage = async (msgEv) => {
+          if (cancelled) return;
+          try {
+            const msg = JSON.parse(msgEv.data);
+            if (msg.sessionId && msg.sessionId !== sessionId) return;
+
+            if (msg.event === 'rtc:offer' && msg.sdp && pcRef.current) {
+              await pcRef.current.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              for (const ice of pendingIceRef.current) {
+                await pcRef.current.addIceCandidate(new RTCIceCandidate(ice));
+              }
+              pendingIceRef.current = [];
+              const answer = await pcRef.current.createAnswer();
+              await pcRef.current.setLocalDescription(answer);
+              ws.send(
+                JSON.stringify({
+                  event: 'rtc:answer',
+                  targetUserId: peerUserId,
+                  sessionId,
+                  sdp: answer,
+                })
+              );
+            } else if (msg.event === 'rtc:answer' && msg.sdp && pcRef.current) {
+              await pcRef.current.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              for (const ice of pendingIceRef.current) {
+                await pcRef.current.addIceCandidate(new RTCIceCandidate(ice));
+              }
+              pendingIceRef.current = [];
+            } else if (msg.event === 'rtc:ice' && msg.candidate && pcRef.current) {
+              if (pcRef.current.remoteDescription) {
+                await pcRef.current.addIceCandidate(new RTCIceCandidate(msg.candidate));
+              } else {
+                pendingIceRef.current.push(msg.candidate);
+              }
+            }
+          } catch {
+            // ignore transient signaling errors
+          }
+        };
+      } catch {
+        if (!cancelled) setConnState('unavailable');
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [enabled, isVideo, sessionId, selfUserId, peerUserId, isInitiator, token]);
+
+  return {
+    localVideoRef,
+    remoteVideoRef,
+    remoteAudioRef,
+    connState,
+    hasRemoteVideo,
+  };
+}

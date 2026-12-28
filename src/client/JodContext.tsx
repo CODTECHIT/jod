@@ -55,6 +55,7 @@ interface JodContextValue {
   goBack: () => void;
   switchPortal: (portal: PortalType, screenId?: string, params?: Record<string, any>) => void;
   setPortalAuth: (portal: PortalType, token: string | null, userId: string | null) => void;
+  getPortalToken: (portalOverride?: PortalType) => string | null;
   promoteOnboardingAuth: (targetPortal: PortalType) => void;
   uploadMedia: (file: File, folder: MediaFolder, portalOverride?: PortalType) => Promise<string>;
   api: <T = any>(path: string, opts?: RequestInit & { portalOverride?: PortalType }) => Promise<T>;
@@ -237,6 +238,11 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const getPortalToken = useCallback(
+    (portalOverride?: PortalType) => sessionsRef.current[portalOverride || portal]?.token || null,
+    [portal]
+  );
+
   const promoteOnboardingAuth = useCallback((targetPortal: PortalType) => {
     setSessions((prev) => ({
       ...prev,
@@ -405,6 +411,7 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     goBack,
     switchPortal,
     setPortalAuth,
+    getPortalToken,
     promoteOnboardingAuth,
     uploadMedia,
     api,

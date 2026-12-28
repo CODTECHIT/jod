@@ -123,8 +123,90 @@ async function startServer() {
     broadcast(event, payload);
   });
 
-  wss.on('connection', (ws) => {
+  const wsClientsByUser = new Map<string, Set<WebSocket>>();
+
+  const registerWsUser = (ws: WebSocket, userId: string) => {
+    let set = wsClientsByUser.get(userId);
+    if (!set) {
+      set = new Set();
+      wsClientsByUser.set(userId, set);
+    }
+    set.add(ws);
+    (ws as any)._jodUserId = userId;
+  };
+
+  wss.on('connection', (ws, req) => {
+    try {
+      const urlObj = new URL(req.url || '/ws', 'http://localhost');
+      const qToken = urlObj.searchParams.get('token');
+      if (qToken) {
+        const payload = verifyToken(qToken);
+        if (payload?.userId) registerWsUser(ws, payload.userId);
+      }
+    } catch {
+      // ignore invalid URL
+    }
+
     ws.send(JSON.stringify({ event: 'connected', payload: { ok: true } }));
+
+    ws.on('message', (raw) => {
+      try {
+        const data = JSON.parse(String(raw)) as {
+          event?: string;
+          token?: string;
+          targetUserId?: string;
+          sessionId?: string;
+          sdp?: unknown;
+          candidate?: unknown;
+        };
+        if (data.event === 'rtc:auth' && data.token) {
+          const payload = verifyToken(data.token);
+          if (payload?.userId) {
+            registerWsUser(ws, payload.userId);
+            ws.send(JSON.stringify({ event: 'rtc:authed', userId: payload.userId }));
+          }
+          return;
+        }
+        if (
+          data.event &&
+          (data.event === 'rtc:offer' ||
+            data.event === 'rtc:answer' ||
+            data.event === 'rtc:ice' ||
+            data.event === 'rtc:hangup') &&
+          data.targetUserId
+        ) {
+          const fromUserId = (ws as any)._jodUserId as string | undefined;
+          if (!fromUserId) return;
+          const targets = wsClientsByUser.get(data.targetUserId);
+          if (!targets || targets.size === 0) return;
+          const out = JSON.stringify({
+            event: data.event,
+            fromUserId,
+            sessionId: data.sessionId,
+            sdp: data.sdp,
+            candidate: data.candidate,
+          });
+          for (const targetWs of targets) {
+            if (targetWs.readyState === WebSocket.OPEN) {
+              targetWs.send(out);
+            }
+          }
+        }
+      } catch {
+        // ignore malformed signaling packet
+      }
+    });
+
+    ws.on('close', () => {
+      const uid = (ws as any)._jodUserId as string | undefined;
+      if (uid) {
+        const set = wsClientsByUser.get(uid);
+        if (set) {
+          set.delete(ws);
+          if (set.size === 0) wsClientsByUser.delete(uid);
+        }
+      }
+    });
   });
 
   // Authoritative server-side per-second billing ticker for Active sessions

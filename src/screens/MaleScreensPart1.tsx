@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
+import { useWebRtcMedia } from '../client/useWebRtcMedia';
 import {
   CardRow,
   FormInput,
@@ -49,7 +50,7 @@ import {
 import type { ServiceType, UserAccount } from '../shared/types';
 
 export const MaleScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, maleUser, uploadMedia } = useJod();
+  const { db, screenId, params, navigate, api, notify, maleUser, uploadMedia, getPortalToken } = useJod();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState({
@@ -159,6 +160,18 @@ export const MaleScreensPart1: React.FC = () => {
       navigate('M25', { sessionId: activeSession.id });
     }
   }, [screenId, activeSession, navigate]);
+
+  const maleRtc = useWebRtcMedia({
+    enabled: (screenId === 'M22' || screenId === 'M23') && activeSession?.status === 'Active',
+    isVideo: screenId === 'M23',
+    sessionId: activeSession?.id,
+    selfUserId: maleUser?.id,
+    peerUserId: activeSession?.femaleId,
+    isInitiator: true,
+    muted: callMuted,
+    camOff,
+    token: getPortalToken('male'),
+  });
 
   const sendConnectionRequest = async (femaleId: string, serviceType: ServiceType, isRandom = false) => {
     try {
@@ -1725,24 +1738,42 @@ export const MaleScreensPart1: React.FC = () => {
             {creator?.displayName || 'Ananya'}
           </h2>
 
+          <audio ref={maleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
-            <div className="relative w-full flex-1 my-4 rounded-3xl overflow-hidden shadow-2xl">
-              <img
-                src={creator?.avatarUrl}
-                alt={creator?.displayName}
-                className="w-full h-full object-cover min-h-[380px]"
+            <div className="relative w-full flex-1 my-4 rounded-3xl overflow-hidden shadow-2xl bg-[#230D41]">
+              <video
+                ref={maleRtc.remoteVideoRef}
+                autoPlay
+                playsInline
+                className={`w-full h-full object-cover min-h-[380px] ${maleRtc.hasRemoteVideo ? 'block' : 'hidden'}`}
               />
-              <div className="absolute top-3 right-3 w-16 h-22 rounded-2xl bg-[#230D41]/85 backdrop-blur-md border border-white/30 shadow-lg flex items-center justify-center">
-                <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-bold text-xs flex items-center justify-center shadow">
-                  {(maleUser?.displayName || 'R')[0]}
-                </span>
+              {!maleRtc.hasRemoteVideo && (
+                <img
+                  src={creator?.avatarUrl}
+                  alt={creator?.displayName}
+                  className="w-full h-full object-cover min-h-[380px]"
+                />
+              )}
+              <div className="absolute top-3 right-3 w-20 h-28 rounded-2xl overflow-hidden bg-[#230D41]/85 backdrop-blur-md border border-white/30 shadow-lg flex items-center justify-center">
+                <video
+                  ref={maleRtc.localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${camOff ? 'hidden' : 'block'}`}
+                />
+                {camOff && (
+                  <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-bold text-xs flex items-center justify-center shadow">
+                    {(maleUser?.displayName || 'R')[0]}
+                  </span>
+                )}
               </div>
               <div className="absolute bottom-3 inset-x-3 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
                 <div className="font-bold text-sm tabular-nums">
                   {formatDuration(ses?.durationSeconds || 0)} • {rateNum} coins/min
                 </div>
                 <div className="text-xs text-white/85 tabular-nums mt-0.5">
-                  Balance: {coinBalance.toLocaleString('en-IN')} coins • Private recording disabled
+                  Balance: {coinBalance.toLocaleString('en-IN')} coins • {maleRtc.connState === 'connected' ? 'Live HD' : 'Connecting...'}
                 </div>
               </div>
             </div>

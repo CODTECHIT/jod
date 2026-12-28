@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
+import { useWebRtcMedia } from '../client/useWebRtcMedia';
 import {
   CardRow,
   FemaleBottomNav,
@@ -49,7 +50,7 @@ import {
 } from '../components/ui';
 
 export const FemaleScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, api, notify, femaleUser } = useJod();
+  const { db, screenId, params, navigate, api, notify, femaleUser, getPortalToken } = useJod();
 
   const [chatText, setChatText] = useState('');
   const [micMuted, setMicMuted] = useState(false);
@@ -71,6 +72,23 @@ export const FemaleScreensPart1: React.FC = () => {
   const [txFilter, setTxFilter] = useState<'All' | 'Settled' | 'Pending'>('All');
 
   const creator = femaleUser;
+  const activeCallSession = useMemo(() => {
+    if (!db || !creator) return undefined;
+    if (params.sessionId) return db.sessions.find((s) => s.id === params.sessionId);
+    return db.sessions.find((s) => s.femaleId === creator.id && s.status === 'Active');
+  }, [db, params.sessionId, creator]);
+
+  const femaleRtc = useWebRtcMedia({
+    enabled: (screenId === 'F11' || screenId === 'F13') && activeCallSession?.status === 'Active',
+    isVideo: screenId === 'F13',
+    sessionId: activeCallSession?.id,
+    selfUserId: creator?.id,
+    peerUserId: activeCallSession?.maleId,
+    isInitiator: false,
+    muted: micMuted,
+    camOff,
+    token: getPortalToken('female'),
+  });
   const unreadNotifs = useMemo(
     () => (db?.notifications || []).filter((n) => n.userId === creator?.id && !n.read).length,
     [db, creator]
@@ -900,26 +918,48 @@ export const FemaleScreensPart1: React.FC = () => {
             {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
           </h2>
 
+          <audio ref={femaleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
-            <div className="relative w-full flex-1 my-4 rounded-3xl bg-[#230D41]/80 border border-white/15 flex flex-col items-center justify-center p-6">
-              {creator?.avatarUrl && (
-                <img
-                  src={creator.avatarUrl}
-                  alt={creator.displayName}
-                  className="absolute top-3 right-3 w-12 h-12 rounded-full object-cover border-2 border-white/40"
-                />
+            <div className="relative w-full flex-1 my-4 rounded-3xl overflow-hidden bg-[#230D41]/80 border border-white/15 flex flex-col items-center justify-center">
+              <video
+                ref={femaleRtc.remoteVideoRef}
+                autoPlay
+                playsInline
+                className={`w-full h-full object-cover min-h-[380px] ${femaleRtc.hasRemoteVideo ? 'block' : 'hidden'}`}
+              />
+              {!femaleRtc.hasRemoteVideo && (
+                <div className="p-6 flex flex-col items-center justify-center">
+                  <div className="w-24 h-24 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
+                    {(ses?.maleName || 'R')[0]}
+                  </div>
+                  <div className="text-sm font-semibold text-white mt-4">
+                    {ses?.maleName || 'Caller'} • {camOff ? 'Camera off' : femaleRtc.connState === 'connected' ? 'Live HD' : 'Connecting video...'}
+                  </div>
+                </div>
               )}
-              <div className="w-24 h-24 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
-                {(ses?.maleName || 'R')[0]}
+              <div className="absolute top-3 right-3 w-20 h-28 rounded-2xl overflow-hidden border-2 border-white/40 bg-[#230D41] flex items-center justify-center shadow-lg">
+                <video
+                  ref={femaleRtc.localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${camOff ? 'hidden' : 'block'}`}
+                />
+                {camOff && creator?.avatarUrl && (
+                  <img
+                    src={creator.avatarUrl}
+                    alt={creator.displayName}
+                    className="w-full h-full object-cover"
+                  />
+                )}
               </div>
-              <div className="text-sm font-semibold text-white mt-4">
-                {ses?.maleName || 'Rahul'} • {camOff ? 'Camera off' : 'Video active'}
-              </div>
-              <div className="mt-8 text-sm font-bold tabular-nums">
-                {formatDuration(ses?.durationSeconds || 0)} • ₹{rate}/min
-              </div>
-              <div className="text-xs text-[#FCE5F4] tabular-nums mt-1">
-                Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)} • Private recording off
+              <div className="absolute bottom-3 inset-x-3 bg-[#1E0836]/80 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white shadow-lg">
+                <div className="text-sm font-bold tabular-nums">
+                  {formatDuration(ses?.durationSeconds || 0)} • ₹{rate}/min
+                </div>
+                <div className="text-xs text-[#FCE5F4] tabular-nums mt-0.5">
+                  Estimated ₹{(ses?.femaleEarningsInr || 0).toFixed(2)} • {femaleRtc.connState === 'connected' ? 'Live HD' : 'Connecting...'}
+                </div>
               </div>
             </div>
           ) : (
