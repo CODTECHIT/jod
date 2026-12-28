@@ -686,7 +686,7 @@ export const MaleScreensPart1: React.FC = () => {
                                 try {
                                   await api('/api/users/favourite', {
                                     method: 'POST',
-                                    body: JSON.stringify({ targetUserId: c.id }),
+                                    body: JSON.stringify({ targetId: c.id }),
                                   });
                                   notify(isFavCard ? 'Removed from favourites' : 'Added to favourites', 'success');
                                 } catch (err: any) {

@@ -784,7 +784,8 @@ async function startServer() {
   });
 
   app.post('/api/users/favourite', requireAuth, (req: AuthedRequest, res) => {
-    const { targetId } = req.body as { targetId?: string };
+    const body = req.body as { targetId?: string; targetUserId?: string };
+    const targetId = body.targetId || body.targetUserId;
     const s = store.getState();
     const user = s.users.find((u) => u.id === req.auth!.userId);
     if (!user || !targetId) {
