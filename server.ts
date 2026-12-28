@@ -107,7 +107,7 @@ async function startServer() {
   );
   app.use(express.json({ limit: '2mb' }));
   app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }));
-  app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false }));
+  app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 1500, standardHeaders: true, legacyHeaders: false, skip: (req) => req.path === '/state' || req.path === '/health' }));
   app.use(extractAuth);
 
   const server = http.createServer(app);
@@ -412,16 +412,19 @@ async function startServer() {
       res.status(403).json({ error: `Account suspended: ${user.suspensionReason || 'Policy violation'}` });
       return;
     }
-    if (password && !verifyPassword(password, user.passwordHash)) {
+    if (user.passwordHash && (!password || !verifyPassword(password, user.passwordHash))) {
       res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
+    const token = signToken(
+      user.role === 'admin'
+        ? { userId: user.id, role: 'admin', adminRole: user.adminRole }
+        : { userId: user.id, role: user.role }
+    );
     if (user.role === 'admin') {
-      await generateOtp(`admin:${user.id}`, user.email, 'verification');
-      res.json({ requires2fa: true, userId: user.id });
-      return;
+      store.addAudit(user.displayName, 'Settings', 'Admin signed in', 'Success');
+      store.commit('state:updated', { type: 'admin-login' });
     }
-    const token = signToken({ userId: user.id, role: user.role });
     res.json({ token, user: store.sanitizeUser(user) });
   });
 
@@ -545,7 +548,7 @@ async function startServer() {
       blockedUserIds: [],
     };
     s.users.unshift(newUser);
-    await generateOtp(`mobile:${newUser.id}`);
+    await generateOtp(`mobile:${newUser.id}`, newUser.email, 'verification');
     await generateOtp(`email:${newUser.id}`, newUser.email, 'verification');
     store.commit('state:updated', { type: 'user-registered', userId: newUser.id });
     const token = signToken({ userId: newUser.id, role: newUser.role });
@@ -553,6 +556,19 @@ async function startServer() {
       token,
       user: store.sanitizeUser(newUser),
     });
+  });
+
+  app.post('/api/auth/resend-otp', requireAuth, async (req: AuthedRequest, res) => {
+    const { channel } = req.body as { channel?: 'mobile' | 'email' };
+    const s = store.getState();
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const ch = channel || 'mobile';
+    await generateOtp(`${ch}:${user.id}`, user.email, 'verification');
+    res.json({ ok: true, message: `Verification code sent to ${user.email}` });
   });
 
   app.post('/api/auth/verify-otp', requireAuth, async (req: AuthedRequest, res) => {
@@ -568,7 +584,10 @@ async function startServer() {
       return;
     }
     const ch = channel || 'mobile';
-    const ok = await checkOtp(`${ch}:${user.id}`, code.trim());
+    let ok = await checkOtp(`${ch}:${user.id}`, code.trim());
+    if (!ok && ch === 'mobile') {
+      ok = await checkOtp(`email:${user.id}`, code.trim());
+    }
     if (!ok) {
       res.status(400).json({ error: 'Incorrect or expired verification code.' });
       return;
@@ -962,13 +981,15 @@ async function startServer() {
       return;
     }
 
-    // Accept: acquire Redis lock so creator cannot be double-booked
+    // Accept: acquire Redis lock for audio/video calls so creator cannot be double-booked
     const num = store.nextId('ses');
     const sesId = `ses-${num}`;
-    const locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
-    if (!locked) {
-      res.status(409).json({ error: 'Creator is currently in another active session.' });
-      return;
+    if (!connReq.serviceType.includes('chat')) {
+      const locked = await acquireCallLock(connReq.femaleId, sesId, 3600);
+      if (!locked) {
+        res.status(409).json({ error: 'Creator is currently in another active session.' });
+        return;
+      }
     }
     connReq.status = 'Accepted';
     connReq.acceptedAt = formatDateTime();
@@ -1034,7 +1055,13 @@ async function startServer() {
       res.status(404).json({ error: 'Session not found' });
       return;
     }
+    const s = store.getState();
+    const female = s.users.find((u) => u.id === session.femaleId);
+    if (female) {
+      female.availabilityStatus = female.availability?.online ? 'Online' : 'Offline';
+    }
     await releaseCallLock(session.femaleId);
+    store.commit('session:ended', session);
     res.json({ session });
   });
 

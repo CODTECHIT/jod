@@ -242,22 +242,41 @@ const ScreenDirectoryModal: React.FC<{ open: boolean; onClose: () => void; isAdm
 };
 
 const ScreenRouter: React.FC = () => {
-  const { screenId } = useJod();
+  const { screenId, maleUser, femaleUser, getPortalToken, navigate } = useJod();
   const num = Number(screenId.slice(1));
+
+  React.useEffect(() => {
+    if (screenId.startsWith('M') && (!maleUser || !getPortalToken('male'))) {
+      navigate('O01', {}, 'onboarding');
+      return;
+    }
+    if (screenId.startsWith('F') && (!femaleUser || !getPortalToken('female'))) {
+      navigate('O01', {}, 'onboarding');
+      return;
+    }
+    if (screenId.startsWith('A') && screenId !== 'A00' && screenId !== 'A01' && screenId !== 'A02' && !getPortalToken('admin')) {
+      navigate('A01', {}, 'admin');
+    }
+  }, [screenId, maleUser, femaleUser, getPortalToken, navigate]);
 
   if (screenId.startsWith('O')) {
     return <OnboardingScreens />;
   }
   if (screenId.startsWith('M')) {
+    if (!maleUser || !getPortalToken('male')) return <OnboardingScreens />;
     return num <= 34 ? <MaleScreensPart1 /> : <MaleScreensPart2 />;
   }
   if (screenId.startsWith('F')) {
+    if (!femaleUser || !getPortalToken('female')) return <OnboardingScreens />;
     return num <= 35 ? <FemaleScreensPart1 /> : <FemaleScreensPart2 />;
   }
   if (screenId.startsWith('A')) {
+    if (screenId !== 'A00' && screenId !== 'A01' && screenId !== 'A02' && !getPortalToken('admin')) {
+      return <AdminScreensPart1 />;
+    }
     return num <= 39 ? <AdminScreensPart1 /> : <AdminScreensPart2 />;
   }
-  return <MaleScreensPart1 />;
+  return <OnboardingScreens />;
 };
 
 const JodWorkspace: React.FC = () => {

@@ -576,7 +576,7 @@ export const MaleScreensPart2: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('M53')}
+              onClick={() => navigate('M52')}
               className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9CBE5] shadow-[0_2px_8px_rgba(48,16,80,0.06)] text-xs font-bold text-[#301050] flex items-center gap-1.5 cursor-pointer hover:border-[#F10082] transition"
             >
               <SquarePen className="w-3.5 h-3.5 text-[#7200D7]" /> Edit Profile
@@ -588,11 +588,17 @@ export const MaleScreensPart2: React.FC = () => {
             <div className="flex items-center gap-3.5 min-w-0 relative z-10">
               <div className="relative shrink-0">
                 <div className="w-[78px] h-[78px] rounded-full p-[2.5px] bg-white shadow-[0_8px_20px_rgba(0,0,0,0.22)]">
-                  <img
-                    src="/src/assets/images/profile_male_onboarding.jpg"
-                    alt={maleUser?.displayName || 'Rohit'}
-                    className="w-full h-full rounded-full object-cover"
-                  />
+                  {maleUser?.avatarUrl ? (
+                    <img
+                      src={maleUser.avatarUrl}
+                      alt={maleUser.displayName}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
+                      {(maleUser?.displayName || 'U')[0]}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -605,11 +611,11 @@ export const MaleScreensPart2: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <div className="font-display font-extrabold text-[19px] leading-tight flex items-center gap-1.5 truncate">
-                  <span>{maleUser?.displayName || 'Rohit'}, {maleUser?.age || 28}</span>
+                  <span>{maleUser?.displayName || 'User'}{maleUser?.age ? `, ${maleUser.age}` : ''}</span>
                   <BadgeCheck className="w-4.5 h-4.5 fill-[#1DA1F2] text-white shrink-0" />
                 </div>
                 <div className="text-xs text-white/90 font-medium truncate mt-0.5">
-                  @{(maleUser?.displayName || 'rohit').toLowerCase()}{maleUser?.age || 28}
+                  @{(maleUser?.displayName || 'user').toLowerCase().replace(/\s+/g, '')}{maleUser?.age || ''}
                 </div>
                 <div className="flex items-center gap-1.5 text-[11.5px] text-white font-semibold mt-1">
                   <span className="w-2 h-2 rounded-full bg-[#22C55E]" />

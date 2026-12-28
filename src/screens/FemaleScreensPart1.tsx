@@ -275,7 +275,7 @@ export const FemaleScreensPart1: React.FC = () => {
                   </span>
                 </div>
                 <div className="font-display font-extrabold text-[36px] tabular-nums leading-tight mt-1 drop-shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
-                  {formatInr(creator?.availableEarnings || 12450)}
+                  {formatInr(creator?.availableEarnings ?? 0)}
                 </div>
               </div>
               <div className="w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-[0_10px_24px_rgba(0,0,0,0.28)] border border-white/35 jod-float-slow">
@@ -295,7 +295,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 <div>
                   <div className="text-[10px] text-white/80 font-medium">Today</div>
                   <div className="font-display font-bold text-[13.5px] tabular-nums">
-                    {formatInr(creator?.todayEarnings || 1280)}
+                    {formatInr(creator?.todayEarnings ?? 0)}
                   </div>
                 </div>
               </div>
@@ -306,7 +306,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 <div>
                   <div className="text-[10px] text-white/80 font-medium">Lifetime</div>
                   <div className="font-display font-bold text-[13.5px] tabular-nums">
-                    {formatInr(creator?.lifetimeEarnings || 38650)}
+                    {formatInr(creator?.lifetimeEarnings ?? 0)}
                   </div>
                 </div>
               </div>
@@ -325,7 +325,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 onClick={() => navigate('F33')}
                 className="px-2.5 py-1 rounded-full bg-white/95 border border-[#EAD6EE] shadow-[0_2px_8px_rgba(48,16,80,0.05)] text-[11px] font-bold text-[#301050] flex items-center gap-1 cursor-pointer hover:border-[#F10082] transition"
               >
-                <span>This Week : {formatInr(Math.round((creator?.todayEarnings || 1280) * 6.2))}</span>
+                <span>This Week : {formatInr(creatorEarnings.entries.reduce((sum, e) => sum + (e.amountInr || 0), 0))}</span>
                 <ChevronRight className="w-3.5 h-3.5 text-[#7200D7]" />
               </button>
             </div>
@@ -840,7 +840,16 @@ export const FemaleScreensPart1: React.FC = () => {
           rightSlot={
             <button
               type="button"
-              onClick={() => navigate('F10', { sessionId: conv?.activeSessionId })}
+              onClick={async () => {
+                if (conv?.activeSessionId) {
+                  try {
+                    await api(`/api/sessions/${conv.activeSessionId}/end`, { method: 'POST' });
+                  } catch {
+                    // ignore if already ended
+                  }
+                }
+                navigate('F10', { sessionId: conv?.activeSessionId });
+              }}
               className="text-xs font-bold text-[#F10082] cursor-pointer"
             >
               End chat
@@ -1416,9 +1425,18 @@ export const FemaleScreensPart1: React.FC = () => {
               options={['Public', 'Followers']}
             />
             <KeyValueRow label="Mic & camera" value="Permissions ready ✓" highlight />
+            {creator && creator.verificationStatus !== 'Approved' && (
+              <div className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                Your creator profile is currently <strong>{creator.verificationStatus}</strong>. Admin approval is required before hosting live streams.
+              </div>
+            )}
           </div>
           <PrimaryButton
             onClick={async () => {
+              if (creator && creator.verificationStatus !== 'Approved') {
+                notify('Only approved female creators can host live streams.', 'error');
+                return;
+              }
               try {
                 const res = await api<{ live: any }>('/api/live', {
                   method: 'POST',
@@ -1432,7 +1450,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 notify('You are now LIVE!', 'success');
                 navigate('F18', { liveId: res.live.id });
               } catch (err: any) {
-                notify(err.message, 'error');
+                notify(err?.message || 'Unable to start live stream.', 'error');
               }
             }}
           >
@@ -1644,18 +1662,20 @@ export const FemaleScreensPart1: React.FC = () => {
 
   if (screenId === 'F22') {
     const live = myLive;
-    const total = (live?.viewingEarningsInr || 120) + (live?.giftEarningsInr || 200);
+    const viewingInr = live?.viewingEarningsInr ?? 0;
+    const giftInr = live?.giftEarningsInr ?? 0;
+    const total = viewingInr + giftInr;
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
         <MobileHeader title="Live stream summary" />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
             <h2 className="font-display font-bold text-xl text-[#301050]">Live session completed</h2>
-            <KeyValueRow label="Duration" value={`${Math.max(1, Math.round((live?.durationSeconds || 1920) / 60))} minutes`} />
-            <KeyValueRow label="Unique viewers" value={live?.uniqueViewers || 154} />
-            <KeyValueRow label="Gifts" value={`${live?.giftsCoins || 500} coins`} />
-            <KeyValueRow label="Viewing earnings" value={`₹${live?.viewingEarningsInr || 120}`} />
-            <KeyValueRow label="Gift earnings" value={`₹${live?.giftEarningsInr || 200}`} />
+            <KeyValueRow label="Duration" value={`${Math.max(0, Math.round((live?.durationSeconds ?? 0) / 60))} minutes`} />
+            <KeyValueRow label="Unique viewers" value={live?.uniqueViewers ?? 0} />
+            <KeyValueRow label="Gifts" value={`${live?.giftsCoins ?? 0} coins`} />
+            <KeyValueRow label="Viewing earnings" value={`₹${viewingInr}`} />
+            <KeyValueRow label="Gift earnings" value={`₹${giftInr}`} />
             <KeyValueRow label="Total" value={`₹${total}`} highlight />
           </div>
           <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
@@ -2081,7 +2101,7 @@ export const FemaleScreensPart1: React.FC = () => {
 
   // ============== F33–F35 • Earnings Analytics, Transactions & Detail ==============
   if (screenId === 'F33') {
-    const walletBalance = creator?.availableEarnings ?? 12450;
+    const walletBalance = creator?.availableEarnings ?? 0;
     const totalEarnings = creator?.lifetimeEarnings ?? 38650;
     const liveEarningsVal = (creatorEarnings.live || 100) + 8260;
     const giftsEarningsVal = (creatorEarnings.gifts || 150) + 3300;

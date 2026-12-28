@@ -309,9 +309,14 @@ export const AdminScreensPart1: React.FC = () => {
       try {
         const res = await api('/api/auth/login', {
           method: 'POST',
+          portalOverride: 'admin',
           body: JSON.stringify({ identifier: adminEmail, password: adminPass, role: 'admin' }),
         });
-        setPortalAuth('admin', res.token || 'demo-static-token', res.user?.id || res.userId || 'u-a01');
+        if (!res?.token || !res?.user) {
+          notify('Admin authentication failed. Please check credentials.', 'error');
+          return;
+        }
+        setPortalAuth('admin', res.token, res.user.id);
         notify('Welcome to JOD Admin Console.', 'success');
         navigate('A03');
       } catch (err: any) {
@@ -1637,19 +1642,19 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const uid = reviewingApp.id;
                     const name = reviewingApp.displayName;
-                    updateDb((prev) => ({
-                      ...prev,
-                      users: prev.users.map((x) =>
-                        x.id === uid
-                          ? { ...x, verificationStatus: 'Approved', identityStatus: 'Verified', selfieStatus: 'Verified' }
-                          : x
-                      ),
-                    }));
-                    setReviewingAppId(null);
-                    notify(`${name} approved for earning!`, 'success');
+                    try {
+                      await api(`/api/admin/verification/${uid}`, {
+                        method: 'POST',
+                        body: JSON.stringify({ decision: 'approve' }),
+                      });
+                      setReviewingAppId(null);
+                      notify(`${name} approved for earning!`, 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to approve creator', 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
                 >
@@ -1657,17 +1662,19 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const uid = reviewingApp.id;
                     const name = reviewingApp.displayName;
-                    updateDb((prev) => ({
-                      ...prev,
-                      users: prev.users.map((x) =>
-                        x.id === uid ? { ...x, verificationStatus: 'Rejected' } : x
-                      ),
-                    }));
-                    setReviewingAppId(null);
-                    notify(`${name} verification rejected`, 'info');
+                    try {
+                      await api(`/api/admin/verification/${uid}`, {
+                        method: 'POST',
+                        body: JSON.stringify({ decision: 'reject', reason: 'Rejected during queue review' }),
+                      });
+                      setReviewingAppId(null);
+                      notify(`${name} verification rejected`, 'info');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to reject creator', 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
                 >

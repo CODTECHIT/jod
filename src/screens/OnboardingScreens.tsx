@@ -34,7 +34,8 @@ export const OnboardingScreens: React.FC = () => {
   const [selectedRole, setSelectedRole] = useState<'male' | 'female'>('female');
   const [identifier, setIdentifier] = useState('');
   const [emailInput, setEmailInput] = useState('');
-  const [password, setPassword] = useState('Jod@2026');
+  const [password, setPassword] = useState('');
+  const [showRegPass, setShowRegPass] = useState(false);
   const [regName, setRegName] = useState('');
   const [regMobile, setRegMobile] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -125,11 +126,14 @@ export const OnboardingScreens: React.FC = () => {
     setBusy(true);
     setErrorMsg('');
     try {
+      if (!password || password.trim().length < 6) {
+        setErrorMsg('Please enter a password (at least 6 characters).');
+        setBusy(false);
+        return;
+      }
       const res = await api<{
         token: string;
         user: any;
-        previewMobileOtp: string;
-        previewEmailOtp: string;
       }>('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
@@ -143,18 +147,14 @@ export const OnboardingScreens: React.FC = () => {
           longitude: regLng,
           locationLabel: regLocationLabel,
           languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
-          password: password || 'Jod@2026',
+          password: password.trim(),
         }),
       });
       setPortalAuth('onboarding', res.token, res.user.id);
       setPortalAuth(role, res.token, res.user.id);
-      setOtpDigits((res.previewMobileOtp || '123456').split(''));
-      notify('Account created! Verify your mobile OTP.', 'success');
-      navigate('O07', {
-        role,
-        previewMobileOtp: res.previewMobileOtp,
-        previewEmailOtp: res.previewEmailOtp,
-      });
+      setOtpDigits(['', '', '', '', '', '']);
+      notify('Account created! Enter the verification code sent to your email.', 'success');
+      navigate('O07', { role });
     } catch (err: any) {
       setErrorMsg(err.message);
     } finally {
@@ -427,6 +427,26 @@ export const OnboardingScreens: React.FC = () => {
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
               />
+              <div>
+                <label className="block text-xs font-bold text-[#301050] mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showRegPass ? 'text' : 'password'}
+                    placeholder="Create password (min 6 chars)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-2xl px-4 py-3 pr-11 text-sm text-[#301050] transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegPass((v) => !v)}
+                    aria-label={showRegPass ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#7200D7] hover:bg-[#FCE5F4] transition cursor-pointer"
+                  >
+                    {showRegPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
               <FormInput
                 label="Date of birth"
                 placeholder="DD / MM / YYYY"
@@ -537,7 +557,18 @@ export const OnboardingScreens: React.FC = () => {
               {isEmail ? (
                 <button
                   type="button"
-                  onClick={() => notify('Verification code resent to email', 'info')}
+                  onClick={async () => {
+                    try {
+                      await api('/api/auth/resend-otp', {
+                        method: 'POST',
+                        portalOverride: 'onboarding',
+                        body: JSON.stringify({ channel: 'email' }),
+                      });
+                      notify('Verification code resent to your email', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to resend code', 'error');
+                    }
+                  }}
                   className="text-[#7200D7] font-semibold hover:underline cursor-pointer"
                 >
                   Resend verification code
@@ -547,9 +578,18 @@ export const OnboardingScreens: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setResendSec(28);
-                    notify('New OTP sent!', 'info');
+                  onClick={async () => {
+                    try {
+                      await api('/api/auth/resend-otp', {
+                        method: 'POST',
+                        portalOverride: 'onboarding',
+                        body: JSON.stringify({ channel: 'mobile' }),
+                      });
+                      setResendSec(28);
+                      notify('New verification code sent to your email!', 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to resend code', 'error');
+                    }
                   }}
                   className="text-[#F10082] font-semibold hover:underline cursor-pointer"
                 >
@@ -627,7 +667,6 @@ export const OnboardingScreens: React.FC = () => {
                   placeholder="Enter 6-digit code"
                   value={resetOtp}
                   onChange={(e) => setResetOtp(e.target.value)}
-                  helper="Code sent to email/mobile: 123456"
                 />
                 {errorMsg && (
                   <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">

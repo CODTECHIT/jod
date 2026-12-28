@@ -3784,11 +3784,17 @@ export const AdminScreensPart2: React.FC = () => {
             label: 'User',
             render: (u) => (
               <div className="flex items-center gap-2">
-                <img
-                  src={u.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
-                  alt={u.displayName}
-                  className="w-7 h-7 rounded-full object-cover border border-[#EED9F0]"
-                />
+                {u.avatarUrl ? (
+                  <img
+                    src={u.avatarUrl}
+                    alt={u.displayName}
+                    className="w-7 h-7 rounded-full object-cover border border-[#EED9F0]"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-[#FCE5F4] text-[#7200D7] font-bold text-xs flex items-center justify-center border border-[#EED9F0]">
+                    {(u.displayName || 'U')[0]}
+                  </div>
+                )}
                 <div>
                   <div className="font-bold text-[#250842]">{u.displayName}</div>
                   <div className="text-[11px] text-[#6B5082]">{u.email}</div>

@@ -676,17 +676,30 @@ export const MaleScreensPart1: React.FC = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('M05', { creatorId: c.id });
-                          }}
-                          className="w-8 h-8 rounded-full bg-white text-[#F10082] flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,0.16)] cursor-pointer"
-                          aria-label="Favourite"
-                        >
-                          <Heart className="w-4 h-4 stroke-[2.2]" />
-                        </button>
+                        {(() => {
+                          const isFavCard = (maleUser?.favourites || []).includes(c.id);
+                          return (
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await api('/api/users/favourite', {
+                                    method: 'POST',
+                                    body: JSON.stringify({ targetUserId: c.id }),
+                                  });
+                                  notify(isFavCard ? 'Removed from favourites' : 'Added to favourites', 'success');
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to update favourites', 'error');
+                                }
+                              }}
+                              className="w-8 h-8 rounded-full bg-white text-[#F10082] flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,0.16)] cursor-pointer"
+                              aria-label="Favourite"
+                            >
+                              <Heart className={`w-4 h-4 stroke-[2.2] ${isFavCard ? 'fill-[#F10082]' : ''}`} />
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={(e) => {

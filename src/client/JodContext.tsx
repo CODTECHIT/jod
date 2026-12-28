@@ -152,8 +152,8 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       admin: { token: null, userId: null },
     };
     try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        const raw = window.sessionStorage.getItem('jod_portal_sessions');
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem('jod_portal_sessions');
         if (raw) {
           const parsed = JSON.parse(raw);
           return { ...empty, ...parsed };
@@ -248,8 +248,8 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSessions((prev) => {
       const next = { ...prev, [p]: { token, userId } };
       try {
-        if (typeof window !== 'undefined' && window.sessionStorage) {
-          window.sessionStorage.setItem('jod_portal_sessions', JSON.stringify(next));
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('jod_portal_sessions', JSON.stringify(next));
         }
       } catch {
         // ignore
@@ -267,8 +267,8 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSessions((prev) => {
       const next = { ...prev, [targetPortal]: { ...prev.onboarding } };
       try {
-        if (typeof window !== 'undefined' && window.sessionStorage) {
-          window.sessionStorage.setItem('jod_portal_sessions', JSON.stringify(next));
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('jod_portal_sessions', JSON.stringify(next));
         }
       } catch {
         // ignore
