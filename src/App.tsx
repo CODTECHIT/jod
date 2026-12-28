@@ -7,6 +7,7 @@ import React, { Component, useMemo, useState } from 'react';
 import { Grid, Search, X, ShieldCheck, Users, Sparkles, Compass } from 'lucide-react';
 import { JodProvider, useJod } from './client/JodContext';
 import { JodLogo, PolicyModal, ToastStack } from './components/ui';
+import { IncomingCallOverlay } from './components/IncomingCallOverlay';
 import { OnboardingScreens } from './screens/OnboardingScreens';
 import { MaleScreensPart1 } from './screens/MaleScreensPart1';
 import { MaleScreensPart2 } from './screens/MaleScreensPart2';
@@ -282,6 +283,7 @@ const JodWorkspace: React.FC = () => {
         )}
       </main>
 
+      <IncomingCallOverlay />
       <PolicyModal policy={activePolicy} onClose={() => setActivePolicy(null)} />
       <ToastStack />
     </div>

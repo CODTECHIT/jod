@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import http from 'http';
 import path from 'path';
@@ -243,6 +244,25 @@ async function startServer() {
   });
 
   // ============== LOCATION / MAPBOX GEOCODING ==============
+  app.get('/api/rtc/ice-servers', requireAuth, (req: AuthedRequest, res) => {
+    const turnSecret = process.env.TURN_SECRET || '';
+    const turnHost = process.env.TURN_HOST || '16.113.200.110';
+    const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ];
+    if (turnSecret) {
+      const ttl = 3600;
+      const username = `${Math.floor(Date.now() / 1000) + ttl}:${req.auth!.userId}`;
+      const credential = crypto.createHmac('sha1', turnSecret).update(username).digest('base64');
+      iceServers.push({
+        urls: [`turn:${turnHost}:3478?transport=udp`, `turn:${turnHost}:3478?transport=tcp`],
+        username,
+        credential,
+      });
+    }
+    res.json({ iceServers });
+  });
   app.get('/api/location/suggest', async (req, res) => {
     try {
       const q = String(req.query.q || '');

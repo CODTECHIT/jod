@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { WS_URL } from './JodContext';
+import { API_BASE, WS_URL } from './JodContext';
 
 interface UseWebRtcMediaOpts {
   enabled: boolean;
@@ -13,16 +13,10 @@ interface UseWebRtcMediaOpts {
   token?: string | null;
 }
 
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-  ],
-  bundlePolicy: 'max-bundle',
-  rtcpMuxPolicy: 'require',
-  iceCandidatePoolSize: 4,
-};
+const FALLBACK_ICE: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
 
 export function useWebRtcMedia({
   enabled,
@@ -103,6 +97,21 @@ export function useWebRtcMedia({
 
     const start = async () => {
       try {
+        let iceServers: RTCIceServer[] = FALLBACK_ICE;
+        try {
+          const iceRes = await fetch(`${API_BASE}/api/rtc/ice-servers`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (iceRes.ok) {
+            const iceJson = await iceRes.json();
+            if (Array.isArray(iceJson.iceServers) && iceJson.iceServers.length > 0) {
+              iceServers = iceJson.iceServers;
+            }
+          }
+        } catch {
+          // fallback to STUN
+        }
+
         let localStream: MediaStream | null = null;
         if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
           try {
@@ -122,7 +131,6 @@ export function useWebRtcMedia({
                 : false,
             });
           } catch {
-            // Fallback to audio-only if camera missing/denied
             if (isVideo) {
               try {
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -151,7 +159,12 @@ export function useWebRtcMedia({
           }
         }
 
-        const pc = new RTCPeerConnection(RTC_CONFIG);
+        const pc = new RTCPeerConnection({
+          iceServers,
+          bundlePolicy: 'max-bundle',
+          rtcpMuxPolicy: 'require',
+          iceCandidatePoolSize: 4,
+        });
         pcRef.current = pc;
 
         const remoteStream = new MediaStream();
@@ -178,17 +191,47 @@ export function useWebRtcMedia({
           }
         };
 
-        pc.onconnectionstatechange = () => {
-          if (cancelled) return;
-          if (pc.connectionState === 'connected') setConnState('connected');
-          else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-            setConnState('connecting');
-          }
-        };
-
         const wsUrlWithToken = `${WS_URL}${WS_URL.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
         const ws = new WebSocket(wsUrlWithToken);
         wsRef.current = ws;
+
+        const sendOffer = async (iceRestart = false) => {
+          if (!pcRef.current || ws.readyState !== WebSocket.OPEN) return;
+          const offer = await pcRef.current.createOffer({
+            offerToReceiveAudio: true,
+            offerToReceiveVideo: isVideo,
+            iceRestart,
+          });
+          await pcRef.current.setLocalDescription(offer);
+          ws.send(
+            JSON.stringify({
+              event: 'rtc:offer',
+              targetUserId: peerUserId,
+              sessionId,
+              sdp: offer,
+            })
+          );
+        };
+
+        let restartAttempted = false;
+        pc.onconnectionstatechange = () => {
+          if (cancelled) return;
+          if (pc.connectionState === 'connected') {
+            restartAttempted = false;
+            setConnState('connected');
+          } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+            setConnState('connecting');
+            if (isInitiator && !restartAttempted) {
+              restartAttempted = true;
+              try {
+                pc.restartIce();
+                void sendOffer(true);
+              } catch {
+                // ignore
+              }
+            }
+          }
+        };
 
         pc.onicecandidate = (ev) => {
           if (ev.candidate && ws.readyState === WebSocket.OPEN) {
@@ -203,27 +246,10 @@ export function useWebRtcMedia({
           }
         };
 
-        const sendOffer = async () => {
-          if (!pcRef.current || ws.readyState !== WebSocket.OPEN) return;
-          const offer = await pcRef.current.createOffer({
-            offerToReceiveAudio: true,
-            offerToReceiveVideo: isVideo,
-          });
-          await pcRef.current.setLocalDescription(offer);
-          ws.send(
-            JSON.stringify({
-              event: 'rtc:offer',
-              targetUserId: peerUserId,
-              sessionId,
-              sdp: offer,
-            })
-          );
-        };
-
         ws.onopen = () => {
           ws.send(JSON.stringify({ event: 'rtc:auth', token }));
           if (isInitiator) {
-            void sendOffer();
+            void sendOffer(false);
           }
         };
 
