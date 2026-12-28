@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE, WS_URL } from './JodContext';
 
 interface UseWebRtcMediaOpts {
@@ -41,6 +41,72 @@ export function useWebRtcMedia({
 
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'unavailable'>('idle');
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [localStreamState, setLocalStreamState] = useState<MediaStream | null>(null);
+  const [remoteStreamState, setRemoteStreamState] = useState<MediaStream | null>(null);
+
+  const bindLocalVideo = useCallback((el: HTMLVideoElement | null) => {
+    localVideoRef.current = el;
+    if (el && localStreamRef.current && el.srcObject !== localStreamRef.current) {
+      el.srcObject = localStreamRef.current;
+    }
+  }, []);
+
+  const bindRemoteVideo = useCallback((el: HTMLVideoElement | null) => {
+    remoteVideoRef.current = el;
+    if (el && remoteStreamRef.current && el.srcObject !== remoteStreamRef.current) {
+      el.srcObject = remoteStreamRef.current;
+    }
+  }, []);
+
+  const switchCamera = useCallback(async () => {
+    if (!isVideo || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    const nextMode: 'user' | 'environment' = facingMode === 'user' ? 'environment' : 'user';
+    try {
+      const nextCamStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 24, max: 30 },
+          facingMode: { ideal: nextMode },
+        },
+        audio: false,
+      });
+      const newVideoTrack = nextCamStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+      newVideoTrack.enabled = !camOff;
+
+      const currentStream = localStreamRef.current;
+      if (currentStream) {
+        currentStream.getVideoTracks().forEach((oldTrack) => {
+          currentStream.removeTrack(oldTrack);
+          oldTrack.stop();
+        });
+        currentStream.addTrack(newVideoTrack);
+      } else {
+        localStreamRef.current = nextCamStream;
+      }
+
+      if (pcRef.current) {
+        const senders = pcRef.current.getSenders();
+        const videoSender = senders.find((s) => s.track?.kind === 'video');
+        if (videoSender) {
+          await videoSender.replaceTrack(newVideoTrack);
+        } else if (localStreamRef.current) {
+          pcRef.current.addTrack(newVideoTrack, localStreamRef.current);
+        }
+      }
+
+      if (localVideoRef.current && localStreamRef.current) {
+        localVideoRef.current.srcObject = null;
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+      setLocalStreamState(localStreamRef.current);
+      setFacingMode(nextMode);
+    } catch {
+      // Ignore if device has only one camera or permission denied
+    }
+  }, [isVideo, facingMode, camOff]);
 
   // Sync mute & camera toggles instantaneously without renegotiation
   useEffect(() => {
@@ -92,6 +158,8 @@ export function useWebRtcMedia({
       }
       remoteStreamRef.current = null;
       pendingIceRef.current = [];
+      setLocalStreamState(null);
+      setRemoteStreamState(null);
       setHasRemoteVideo(false);
     };
 
@@ -161,6 +229,7 @@ export function useWebRtcMedia({
             t.enabled = !camOff;
           });
           localStreamRef.current = localStream;
+          setLocalStreamState(localStream);
           if (localVideoRef.current) {
             localVideoRef.current.srcObject = localStream;
           }
@@ -176,6 +245,7 @@ export function useWebRtcMedia({
 
         const remoteStream = new MediaStream();
         remoteStreamRef.current = remoteStream;
+        setRemoteStreamState(remoteStream);
 
         if (localStream) {
           localStream.getTracks().forEach((track) => {
@@ -328,10 +398,14 @@ export function useWebRtcMedia({
   }, [enabled, isVideo, sessionId, selfUserId, peerUserId, isInitiator, token]);
 
   return {
-    localVideoRef,
-    remoteVideoRef,
+    localVideoRef: bindLocalVideo,
+    remoteVideoRef: bindRemoteVideo,
     remoteAudioRef,
+    localStream: localStreamState,
+    remoteStream: remoteStreamState,
     connState,
     hasRemoteVideo,
+    facingMode,
+    switchCamera,
   };
 }

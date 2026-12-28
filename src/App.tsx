@@ -6,6 +6,7 @@
 import React, { Component, useMemo, useState } from 'react';
 import { Grid, Search, X, ShieldCheck, Users, Sparkles, Compass } from 'lucide-react';
 import { JodProvider, useJod } from './client/JodContext';
+import { CallProvider } from './client/CallContext';
 import { JodLogo, PolicyModal, ToastStack } from './components/ui';
 import { IncomingCallOverlay } from './components/IncomingCallOverlay';
 import { OnboardingScreens } from './screens/OnboardingScreens';
@@ -293,7 +294,9 @@ const JodWorkspace: React.FC = () => {
 export default function App() {
   return (
     <JodProvider>
-      <JodWorkspace />
+      <CallProvider>
+        <JodWorkspace />
+      </CallProvider>
     </JodProvider>
   );
 }

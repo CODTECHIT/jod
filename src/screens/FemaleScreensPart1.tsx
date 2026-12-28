@@ -35,9 +35,11 @@ import {
   Wallet,
   X,
   Bell,
+  PictureInPicture2,
+  RotateCw,
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
-import { useWebRtcMedia } from '../client/useWebRtcMedia';
+import { useCall } from '../client/CallContext';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import {
   CardRow,
@@ -58,12 +60,12 @@ export const FemaleScreensPart1: React.FC = () => {
   const { db, screenId, params, navigate, switchPortal, api, notify, femaleUser, getPortalToken } = useJod();
 
   const [chatText, setChatText] = useState('');
-  const [micMuted, setMicMuted] = useState(false);
+  const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
-  const [camOff, setCamOff] = useState(false);
+
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [liveTitle, setLiveTitle] = useState('Music & good vibes');
@@ -86,17 +88,7 @@ export const FemaleScreensPart1: React.FC = () => {
     return db.sessions.find((s) => s.femaleId === creator.id && s.status === 'Active');
   }, [db, params.sessionId, creator]);
 
-  const femaleRtc = useWebRtcMedia({
-    enabled: (screenId === 'F11' || screenId === 'F13') && activeCallSession?.status === 'Active',
-    isVideo: screenId === 'F13',
-    sessionId: activeCallSession?.id,
-    selfUserId: creator?.id,
-    peerUserId: activeCallSession?.maleId,
-    isInitiator: false,
-    muted: micMuted,
-    camOff,
-    token: getPortalToken('female'),
-  });
+  // WebRTC is managed persistently by CallProvider so minimizing never drops the call
 
   useEffect(() => {
     if ((screenId === 'F11' || screenId === 'F13') && activeCallSession && activeCallSession.status !== 'Active') {
@@ -990,7 +982,6 @@ export const FemaleScreensPart1: React.FC = () => {
             {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
           </h2>
 
-          <audio ref={femaleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
             <div
               className={
@@ -1124,9 +1115,21 @@ export const FemaleScreensPart1: React.FC = () => {
                 type="button"
                 onClick={() => setCamOff(!camOff)}
                 className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                title={camOff ? 'Turn camera on' : 'Turn camera off'}
               >
                 {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
               </button>
+              {isVideo && (
+                <button
+                  type="button"
+                  onClick={() => void femaleRtc.switchCamera()}
+                  className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                  title="Switch front/back camera"
+                  aria-label="Switch camera"
+                >
+                  <RotateCw className="w-5 h-5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => navigate('F37')}
@@ -1156,6 +1159,15 @@ export const FemaleScreensPart1: React.FC = () => {
                 className="text-xs font-semibold text-white/80 underline cursor-pointer"
               >
                 Minimize call
+              </button>
+              <span className="text-white/40">•</span>
+              <button
+                type="button"
+                onClick={() => void enterPictureInPicture()}
+                className="text-xs font-semibold text-white/80 underline cursor-pointer inline-flex items-center gap-1"
+              >
+                <PictureInPicture2 className="w-3.5 h-3.5" />
+                <span>Pop-out</span>
               </button>
               <span className="text-white/40">•</span>
               <span className="text-sm font-bold text-white">End call</span>

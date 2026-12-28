@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { Bell, MessageCircle, Phone, Video, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, MessageCircle, Mic, MicOff, Phone, PictureInPicture2, RotateCw, Video, X } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
+import { useCall } from '../client/CallContext';
 
 export const IncomingCallOverlay: React.FC = () => {
   const { db, portal, screenId, maleUser, femaleUser, api, navigate, notify } = useJod();
+  const { micMuted, setMicMuted, camOff, rtc, enterPictureInPicture } = useCall();
   const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>([]);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragStartRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
 
   const availableNotif =
     portal === 'male' && maleUser
@@ -77,7 +81,7 @@ export const IncomingCallOverlay: React.FC = () => {
     };
   }, [pendingReq?.id]);
 
-  // 1. WhatsApp-style Floating Ongoing Call Bar (Rejoin or End from anywhere)
+  // 1. WhatsApp-style Draggable Mini Floating Call Window (when minimized / browsing other screens)
   if (ongoingSession) {
     const isVideo = ongoingSession.serviceType.includes('video');
     const peerName = portal === 'male' ? ongoingSession.femaleName : ongoingSession.maleName;
@@ -85,52 +89,130 @@ export const IncomingCallOverlay: React.FC = () => {
     const endSummaryScreen = portal === 'male' ? 'M25' : isVideo ? 'F14' : 'F12';
 
     return (
-      <div className="fixed top-3 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#117349]/95 backdrop-blur-xl border border-emerald-300/30 text-white shadow-2xl px-4 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0 animate-pulse">
-              {isVideo ? <Video className="w-4 h-4 text-white" /> : <Phone className="w-4 h-4 text-white" />}
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold truncate">
-                Ongoing {isVideo ? 'Video' : 'Audio'} Call • {peerName}
+      <div
+        className="fixed bottom-20 right-3 z-[85] w-[158px] rounded-2xl overflow-hidden bg-gradient-to-b from-[#1D0636] to-[#3B086A] text-white shadow-[0_18px_42px_rgba(0,0,0,0.52)] border-2 border-white/30 select-none touch-none"
+        style={{ transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)` }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          dragStartRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: dragOffset.x,
+            origY: dragOffset.y,
+            moved: false,
+          };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (!dragStartRef.current) return;
+          const dx = e.clientX - dragStartRef.current.startX;
+          const dy = e.clientY - dragStartRef.current.startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            dragStartRef.current.moved = true;
+          }
+          setDragOffset({ x: dragStartRef.current.origX + dx, y: dragStartRef.current.origY + dy });
+        }}
+        onPointerUp={() => {
+          const wasMoved = dragStartRef.current?.moved;
+          dragStartRef.current = null;
+          if (!wasMoved) {
+            navigate(rejoinScreen, {
+              sessionId: ongoingSession.id,
+              creatorId: ongoingSession.femaleId,
+            });
+          }
+        }}
+      >
+        <div className="relative h-[164px] w-full bg-[#140426] flex flex-col items-center justify-center cursor-pointer">
+          {isVideo ? (
+            <>
+              <video
+                ref={rtc.remoteVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`absolute inset-0 w-full h-full object-cover ${rtc.hasRemoteVideo ? 'block' : 'hidden'}`}
+              />
+              {!rtc.hasRemoteVideo && (
+                <div className="flex flex-col items-center gap-1.5 z-10">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] flex items-center justify-center font-display font-bold text-lg shadow-lg">
+                    {(peerName || 'J')[0]}
+                  </div>
+                  <span className="text-[11px] font-bold text-white/90 truncate max-w-[130px]">{peerName}</span>
+                </div>
+              )}
+              {!camOff && (
+                <video
+                  ref={rtc.localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="absolute top-2 right-2 w-10 h-14 rounded-lg object-cover border border-white/50 shadow-md z-20"
+                />
+              )}
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2 z-10 px-2">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] flex items-center justify-center font-display font-bold text-lg shadow-lg animate-pulse">
+                {(peerName || 'J')[0]}
               </div>
-              <div className="text-[11px] text-emerald-100 tabular-nums">
-                {formatDuration(ongoingSession.durationSeconds)} • Tap to return
-              </div>
+              <div className="text-[11px] font-bold text-white truncate max-w-[132px]">{peerName}</div>
             </div>
+          )}
+
+          <div className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[10px] font-bold tabular-nums flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{formatDuration(ongoingSession.durationSeconds)}</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="absolute bottom-1.5 inset-x-2 z-20 text-center text-[9.5px] font-semibold text-white/80 bg-black/40 rounded-full py-0.5">
+            Tap to expand
+          </div>
+        </div>
+
+        <div className="px-2 py-1.5 bg-black/45 flex items-center justify-between gap-1">
+          <button
+            type="button"
+            onClick={() => setMicMuted(!micMuted)}
+            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            title={micMuted ? 'Unmute' : 'Mute'}
+          >
+            {micMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+          </button>
+          {isVideo && (
             <button
               type="button"
-              onClick={() =>
-                navigate(rejoinScreen, {
-                  sessionId: ongoingSession.id,
-                  creatorId: ongoingSession.femaleId,
-                })
+              onClick={() => void rtc.switchCamera()}
+              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+              title="Switch camera"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void enterPictureInPicture()}
+            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            title="Pop-out window"
+          >
+            <PictureInPicture2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api(`/api/sessions/${ongoingSession.id}/end`, { method: 'POST' });
+                navigate(endSummaryScreen, { sessionId: ongoingSession.id });
+              } finally {
+                setBusy(false);
               }
-              className="px-3.5 py-1.5 rounded-full bg-white text-[#117349] text-xs font-extrabold shadow cursor-pointer hover:bg-emerald-50"
-            >
-              Rejoin
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await api(`/api/sessions/${ongoingSession.id}/end`, { method: 'POST' });
-                  navigate(endSummaryScreen, { sessionId: ongoingSession.id });
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="w-8 h-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center cursor-pointer"
-              title="End call"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+            }}
+            className="w-7 h-7 rounded-full bg-[#F10082] hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer shadow"
+            title="End call"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     );

@@ -17,9 +17,11 @@ import {
   MicOff,
   Minimize2,
   Phone,
+  PictureInPicture2,
   Play,
   Plus,
   Radio,
+  RotateCw,
   Search,
   Send,
   Shuffle,
@@ -33,7 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
-import { useWebRtcMedia } from '../client/useWebRtcMedia';
+import { useCall } from '../client/CallContext';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import { calcDistanceKm } from '../components/CityAutocompleteInput';
 import {
@@ -74,8 +76,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [chatText, setChatText] = useState('');
   const [liveComment, setLiveComment] = useState('');
   const [selectedGiftId, setSelectedGiftId] = useState('g-rose');
-  const [callMuted, setCallMuted] = useState(false);
-  const [camOff, setCamOff] = useState(false);
+  const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, rtc: maleRtc, enterPictureInPicture } = useCall();
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
@@ -194,17 +195,7 @@ export const MaleScreensPart1: React.FC = () => {
     }
   }, [screenId, activeSession, navigate]);
 
-  const maleRtc = useWebRtcMedia({
-    enabled: (screenId === 'M22' || screenId === 'M23') && activeSession?.status === 'Active',
-    isVideo: screenId === 'M23',
-    sessionId: activeSession?.id,
-    selfUserId: maleUser?.id,
-    peerUserId: activeSession?.femaleId,
-    isInitiator: true,
-    muted: callMuted,
-    camOff,
-    token: getPortalToken('male'),
-  });
+  // WebRTC is managed persistently by CallProvider so minimizing never drops the call
 
   const targetLiveId = params.liveId || db?.liveStreams.find((l) => l.status === 'Live')?.id;
   const targetGroupId = params.groupId || db?.groupRooms.find((g) => g.status === 'Active')?.id;
@@ -1839,7 +1830,6 @@ export const MaleScreensPart1: React.FC = () => {
             {creator?.displayName || 'Ananya'}
           </h2>
 
-          <audio ref={maleRtc.remoteAudioRef} autoPlay playsInline className="hidden" />
           {isVideo ? (
             <div
               className={
@@ -1968,9 +1958,21 @@ export const MaleScreensPart1: React.FC = () => {
                 type="button"
                 onClick={() => setCamOff(!camOff)}
                 className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                title={camOff ? 'Turn camera on' : 'Turn camera off'}
               >
                 {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
               </button>
+              {isVideo && (
+                <button
+                  type="button"
+                  onClick={() => void maleRtc.switchCamera()}
+                  className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                  title="Switch front/back camera"
+                  aria-label="Switch camera"
+                >
+                  <RotateCw className="w-5 h-5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => navigate('M35', { creatorId: creator?.id, context: 'Call' })}
@@ -2000,6 +2002,15 @@ export const MaleScreensPart1: React.FC = () => {
                 className="text-xs font-semibold text-white/80 underline cursor-pointer"
               >
                 Minimize call
+              </button>
+              <span className="text-white/40">•</span>
+              <button
+                type="button"
+                onClick={() => void enterPictureInPicture()}
+                className="text-xs font-semibold text-white/80 underline cursor-pointer inline-flex items-center gap-1"
+              >
+                <PictureInPicture2 className="w-3.5 h-3.5" />
+                <span>Pop-out</span>
               </button>
               <span className="text-white/40">•</span>
               <span className="text-sm font-bold text-white">End call</span>
