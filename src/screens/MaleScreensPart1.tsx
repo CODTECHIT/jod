@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
 import { useCall } from '../client/CallContext';
+import { InCallGiftOverlay } from '../components/InCallGiftOverlay';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import { calcDistanceKm } from '../components/CityAutocompleteInput';
 import {
@@ -77,6 +78,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [liveComment, setLiveComment] = useState('');
   const [selectedGiftId, setSelectedGiftId] = useState('g-rose');
   const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, rtc: maleRtc, enterPictureInPicture } = useCall();
+  const [showCallGifts, setShowCallGifts] = useState(false);
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
@@ -1786,8 +1788,9 @@ export const MaleScreensPart1: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('M35', { creatorId: creator?.id, context: 'Call' })}
+                onClick={() => setShowCallGifts(true)}
                 className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                title="Send gift"
               >
                 <Gift className="w-5 h-5" />
               </button>
@@ -1825,7 +1828,7 @@ export const MaleScreensPart1: React.FC = () => {
 
     return (
       <MobileShell dark>
-        <div className="flex-1 flex flex-col justify-between items-center p-5 text-center">
+        <div className="relative flex-1 flex flex-col justify-between items-center p-5 text-center">
           <h2 className="font-display font-bold text-2xl text-white pt-3">
             {creator?.displayName || 'Ananya'}
           </h2>
@@ -1975,8 +1978,9 @@ export const MaleScreensPart1: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => navigate('M35', { creatorId: creator?.id, context: 'Call' })}
+                onClick={() => setShowCallGifts(true)}
                 className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                title="Send gift"
               >
                 <Gift className="w-5 h-5" />
               </button>
@@ -2016,6 +2020,13 @@ export const MaleScreensPart1: React.FC = () => {
               <span className="text-sm font-bold text-white">End call</span>
             </div>
           </div>
+          <InCallGiftOverlay
+            open={showCallGifts}
+            onClose={() => setShowCallGifts(false)}
+            mode="send"
+            receiverId={creator?.id}
+            receiverName={creator?.displayName}
+          />
         </div>
       </MobileShell>
     );

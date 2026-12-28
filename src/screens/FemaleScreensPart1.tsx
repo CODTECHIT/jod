@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
 import { useCall } from '../client/CallContext';
+import { InCallGiftOverlay } from '../components/InCallGiftOverlay';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import {
   CardRow,
@@ -61,6 +62,7 @@ export const FemaleScreensPart1: React.FC = () => {
 
   const [chatText, setChatText] = useState('');
   const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
+  const [showCallGifts, setShowCallGifts] = useState(false);
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
@@ -977,7 +979,7 @@ export const FemaleScreensPart1: React.FC = () => {
     const rate = ses?.femaleRupeesPerMin ?? (isVideo ? 8 : 4);
     return (
       <MobileShell dark>
-        <div className="flex-1 flex flex-col justify-between items-center p-5 text-center">
+        <div className="relative flex-1 flex flex-col justify-between items-center p-5 text-center">
           <h2 className="font-display font-bold text-2xl text-white pt-4">
             {ses?.maleName || (isVideo ? 'Rahul' : 'Arjun')}
           </h2>
@@ -1132,8 +1134,9 @@ export const FemaleScreensPart1: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => navigate('F37')}
+                onClick={() => setShowCallGifts(true)}
                 className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                title="Received gifts"
               >
                 <Gift className="w-5 h-5" />
               </button>
@@ -1173,6 +1176,11 @@ export const FemaleScreensPart1: React.FC = () => {
               <span className="text-sm font-bold text-white">End call</span>
             </div>
           </div>
+          <InCallGiftOverlay
+            open={showCallGifts}
+            onClose={() => setShowCallGifts(false)}
+            mode="received"
+          />
         </div>
       </MobileShell>
     );
