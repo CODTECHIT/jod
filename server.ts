@@ -742,8 +742,24 @@ async function startServer() {
       res.status(403).json({ error: 'Profile must be approved by admin before going Online.' });
       return;
     }
+    const wasOnline = user.availabilityStatus === 'Online';
     user.availability = { ...user.availability, ...req.body };
     user.availabilityStatus = user.availability.online ? 'Online' : 'Offline';
+    if (user.role === 'female' && !wasOnline && user.availabilityStatus === 'Online') {
+      const followers = s.users.filter((u) => u.role === 'male' && (u.favourites || []).includes(user.id));
+      for (const follower of followers) {
+        s.notifications.unshift({
+          id: `n-${Date.now()}-${follower.id}`,
+          userId: follower.id,
+          title: 'Creator available now',
+          body: `${user.displayName} is online and available to connect!`,
+          timeLabel: 'Just now',
+          read: false,
+          targetScreen: 'M05',
+          creatorId: user.id,
+        } as (typeof s.notifications)[number]);
+      }
+    }
     store.commit('state:updated', { type: 'availability-updated', userId: user.id });
     res.json({ user: store.sanitizeUser(user) });
   });
@@ -1452,6 +1468,20 @@ async function startServer() {
       comments: [],
     };
     s.liveStreams.unshift(live);
+    const liveFollowers = s.users.filter((u) => u.role === 'male' && (u.favourites || []).includes(host.id));
+    for (const follower of liveFollowers) {
+      s.notifications.unshift({
+        id: `n-${Date.now()}-${follower.id}`,
+        userId: follower.id,
+        title: `${host.displayName} is LIVE now!`,
+        body: `${live.title} • Tap to watch live`,
+        timeLabel: 'Just now',
+        read: false,
+        targetScreen: 'M29',
+        liveId: live.id,
+        creatorId: host.id,
+      } as (typeof s.notifications)[number]);
+    }
     store.commit('live:started', live);
     res.json({ live });
   });

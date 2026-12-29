@@ -16,7 +16,7 @@ export const IncomingCallOverlay: React.FC = () => {
           (n) =>
             n.userId === maleUser.id &&
             !n.read &&
-            n.title === 'Creator available now' &&
+            (n.title === 'Creator available now' || n.title.includes('is LIVE now!')) &&
             !dismissedNotifIds.includes(n.id)
         )
       : undefined;
@@ -220,18 +220,22 @@ export const IncomingCallOverlay: React.FC = () => {
 
   if (!pendingReq && availableNotif) {
     const creatorId = (availableNotif as { creatorId?: string }).creatorId;
+    const liveId = (availableNotif as { liveId?: string }).liveId;
+    const isLiveAlert = Boolean(liveId) || availableNotif.title.includes('is LIVE now!');
+    const handleAction = () => {
+      setDismissedNotifIds((prev) => [...prev, availableNotif.id]);
+      if (isLiveAlert && liveId) {
+        navigate('M29', { liveId });
+      } else {
+        navigate('M05', creatorId ? { creatorId } : undefined);
+      }
+    };
     return (
       <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[85] w-[calc(100%-24px)] max-w-[374px] animate-in fade-in slide-in-from-top-3 duration-200">
         <div className="rounded-2xl bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#5B00A8] text-white px-3.5 py-2.5 shadow-[0_12px_30px_rgba(198,0,168,0.45)] border border-white/25 flex items-center justify-between gap-2.5">
-          <div
-            className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
-            onClick={() => {
-              setDismissedNotifIds((prev) => [...prev, availableNotif.id]);
-              navigate('M05', creatorId ? { creatorId } : undefined);
-            }}
-          >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer" onClick={handleAction}>
             <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-              <Bell className="w-4 h-4 text-white animate-bounce" />
+              {isLiveAlert ? <Video className="w-4 h-4 text-white animate-pulse" /> : <Bell className="w-4 h-4 text-white animate-bounce" />}
             </span>
             <div className="min-w-0">
               <div className="text-xs font-extrabold truncate">{availableNotif.title}</div>
@@ -240,13 +244,10 @@ export const IncomingCallOverlay: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => {
-              setDismissedNotifIds((prev) => [...prev, availableNotif.id]);
-              navigate('M05', creatorId ? { creatorId } : undefined);
-            }}
+            onClick={handleAction}
             className="px-3 py-1 rounded-full bg-white text-[#9B00D7] text-[11px] font-extrabold shrink-0 cursor-pointer shadow"
           >
-            Connect
+            {isLiveAlert ? 'Watch Live' : 'Connect'}
           </button>
           <button
             type="button"

@@ -708,15 +708,20 @@ export const MaleScreensPart1: React.FC = () => {
                                     method: 'POST',
                                     body: JSON.stringify({ targetId: c.id }),
                                   });
-                                  notify(isFavCard ? 'Removed from favourites' : 'Added to favourites', 'success');
+                                  notify(isFavCard ? `Unfollowed ${c.displayName}` : `Following ${c.displayName}! You'll get live & online alerts.`, 'success');
                                 } catch (err: any) {
-                                  notify(err?.message || 'Unable to update favourites', 'error');
+                                  notify(err?.message || 'Unable to update follow status', 'error');
                                 }
                               }}
-                              className="w-8 h-8 rounded-full bg-white text-[#F10082] flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,0.16)] cursor-pointer"
-                              aria-label="Favourite"
+                              className={`px-2.5 h-8 rounded-full text-[10.5px] font-extrabold flex items-center gap-1 shadow-[0_4px_10px_rgba(0,0,0,0.16)] cursor-pointer transition ${
+                                isFavCard
+                                  ? 'bg-[#FCE5F4] text-[#7200D7] border border-[#EED9F0]'
+                                  : 'bg-white text-[#F10082]'
+                              }`}
+                              aria-label={isFavCard ? 'Following' : 'Follow'}
                             >
-                              <Heart className={`w-4 h-4 stroke-[2.2] ${isFavCard ? 'fill-[#F10082]' : ''}`} />
+                              <Heart className={`w-3.5 h-3.5 stroke-[2.2] ${isFavCard ? 'fill-[#F10082] text-[#F10082]' : ''}`} />
+                              <span>{isFavCard ? 'Following' : 'Follow'}</span>
                             </button>
                           );
                         })()}
@@ -810,17 +815,23 @@ export const MaleScreensPart1: React.FC = () => {
     );
   }
 
-  // ============== M05 • Individual female profile ==============
+  // ============== M05 • Enhanced Creator Profile ==============
   if (screenId === 'M05' && selectedCreator) {
     const isFav = (maleUser?.favourites || []).includes(selectedCreator.id);
     const chatRate = getRate('private_chat')?.maleCoinsPerMin ?? 5;
     const audioRate = getRate('audio_call')?.maleCoinsPerMin ?? 10;
     const videoRate = getRate('video_call')?.maleCoinsPerMin ?? 20;
+    const distKm = calcDistanceKm(
+      maleUser?.latitude,
+      maleUser?.longitude,
+      selectedCreator.latitude,
+      selectedCreator.longitude
+    );
 
     return (
       <MobileShell bottomNav={<MaleBottomNav active="discover" />}>
         <MobileHeader
-          title="Individual female profile"
+          title={selectedCreator.displayName}
           rightSlot={
             <button
               type="button"
@@ -829,90 +840,180 @@ export const MaleScreensPart1: React.FC = () => {
                   method: 'POST',
                   body: JSON.stringify({ targetId: selectedCreator.id }),
                 });
-                notify(isFav ? 'Removed from favourites' : 'Added to favourites', 'success');
+                notify(
+                  isFav
+                    ? `Unfollowed ${selectedCreator.displayName}`
+                    : `Following ${selectedCreator.displayName}! You will be notified when she goes Live or Online.`,
+                  'success'
+                );
               }}
-              className="p-2 rounded-full bg-[#FCE5F4] text-[#F10082] cursor-pointer"
+              className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition shadow-xs ${
+                isFav
+                  ? 'bg-[#FCE5F4] text-[#7200D7] border border-[#EED9F0]'
+                  : 'bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white'
+              }`}
             >
-              <Heart className={`w-4 h-4 ${isFav ? 'fill-[#F10082]' : ''}`} />
+              <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-[#F10082] text-[#F10082]' : ''}`} />
+              <span>{isFav ? 'Following' : 'Follow'}</span>
             </button>
           }
         />
-        <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-4">
-            <h2 className="font-display font-bold text-2xl text-[#301050]">
-              {selectedCreator.displayName}, {selectedCreator.age}
-            </h2>
-            <div className="relative rounded-3xl overflow-hidden aspect-[4/3.2] bg-[#301050] border border-[#EED9F0] shadow-[0_10px_28px_rgba(48,16,80,0.14)]">
+        <div className="p-4 pb-6 flex-1 flex flex-col gap-4">
+          {/* Vibrant Hero Profile Card */}
+          <div className="relative rounded-[28px] overflow-hidden aspect-[4/4.1] bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#301050] border border-[#EED9F0] shadow-[0_16px_40px_rgba(114,0,215,0.22)]">
+            {selectedCreator.avatarUrl ? (
               <img
                 src={selectedCreator.avatarUrl}
                 alt={selectedCreator.displayName}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#24073E]/90 via-[#24073E]/35 to-transparent" />
-              <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 text-[#7200D7] text-xs font-bold shadow flex items-center gap-1">
+            ) : (
+              <div className="w-full h-full flex items-center justify-center font-display font-extrabold text-7xl text-white/40">
+                {selectedCreator.displayName[0]}
+              </div>
+            )}
+            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1A0533] via-[#1A0533]/65 to-transparent" />
+
+            <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
+              <span className="px-3 py-1 rounded-full bg-white/95 text-[#7200D7] text-xs font-extrabold shadow flex items-center gap-1">
                 <BadgeCheck className="w-3.5 h-3.5 text-sky-500" /> Verified
               </span>
               <span
-                className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold text-white flex items-center gap-1 shadow ${
-                  selectedCreator.availabilityStatus === 'Online' ? 'bg-[#117349]' : 'bg-[#5B4B6B]/85 backdrop-blur-xs'
+                className={`px-3 py-1 rounded-full text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow ${
+                  selectedCreator.availabilityStatus === 'Online'
+                    ? 'bg-emerald-600'
+                    : selectedCreator.availabilityStatus === 'Busy'
+                      ? 'bg-amber-600'
+                      : 'bg-black/55 backdrop-blur-xs'
                 }`}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${selectedCreator.availabilityStatus === 'Online' ? 'bg-emerald-300' : 'bg-white/60'}`} />
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    selectedCreator.availabilityStatus === 'Online'
+                      ? 'bg-emerald-300 animate-pulse'
+                      : selectedCreator.availabilityStatus === 'Busy'
+                        ? 'bg-amber-200'
+                        : 'bg-white/60'
+                  }`}
+                />
                 {selectedCreator.availabilityStatus}
               </span>
-              {selectedCreator.isAiAvatarActive && (
-                <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-[#301050]/85 text-white text-[11px] font-bold">
-                  AI-generated
-                </span>
-              )}
-              <div className="absolute bottom-3 right-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-xs text-amber-300 text-xs font-bold">
+            </div>
+
+            <div className="absolute bottom-3.5 inset-x-3.5 text-white flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-2xl leading-tight truncate">
+                  {selectedCreator.displayName}, {selectedCreator.age}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white/90 mt-1">
+                  {selectedCreator.city && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-pink-300" />
+                      {selectedCreator.city}
+                      {distKm !== null ? ` • ${distKm} km` : ''}
+                    </span>
+                  )}
+                  <span>• {(selectedCreator.languages || ['English', 'Hindi']).join(', ')}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xs text-amber-300 text-xs font-extrabold shrink-0">
                 <Star className="w-3.5 h-3.5 fill-amber-300" /> {selectedCreator.rating.toFixed(1)}
               </div>
             </div>
+          </div>
 
-            <div className="text-sm font-bold text-[#301050]">
-              Verified • {selectedCreator.availabilityStatus} • {selectedCreator.languages.join(', ')}
+          {/* Bio & Interests */}
+          <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 space-y-2.5">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">About {selectedCreator.displayName}</div>
+            <p className="text-sm text-[#301050] leading-relaxed">
+              {selectedCreator.bio || 'Friendly creator ready for fun conversations, audio calls, and live video sessions.'}
+            </p>
+            {(selectedCreator.interests || []).length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {selectedCreator.interests.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[11px] font-bold"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Vibrant Connect Action Cards */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('M20', { creatorId: selectedCreator.id })}
+              className="rounded-2xl p-3 bg-gradient-to-br from-[#FF0F80] to-[#C600A8] text-white shadow-[0_8px_20px_rgba(241,0,130,0.3)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition"
+            >
+              <Video className="w-5 h-5" />
+              <div className="font-display font-bold text-xs">Video Call</div>
+              <div className="text-[10px] text-white/90 font-semibold">{videoRate} coins/min</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('M19', { creatorId: selectedCreator.id })}
+              className="rounded-2xl p-3 bg-gradient-to-br from-[#7200D7] to-[#4A0096] text-white shadow-[0_8px_20px_rgba(114,0,215,0.28)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition"
+            >
+              <Phone className="w-5 h-5" />
+              <div className="font-display font-bold text-xs">Audio Call</div>
+              <div className="text-[10px] text-white/90 font-semibold">{audioRate} coins/min</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => sendConnectionRequest(selectedCreator.id, 'private_chat')}
+              className="rounded-2xl p-3 bg-white border border-[#EED9F0] text-[#301050] shadow-xs flex flex-col items-center text-center gap-1 cursor-pointer hover:border-[#F10082] active:scale-[0.98] transition"
+            >
+              <MessageCircle className="w-5 h-5 text-[#F10082]" />
+              <div className="font-display font-bold text-xs">Private Chat</div>
+              <div className="text-[10px] text-[#6B5082] font-semibold">{chatRate} coins/min</div>
+            </button>
+          </div>
+
+          {/* Send Gift CTA */}
+          <button
+            type="button"
+            onClick={() => navigate('M35', { creatorId: selectedCreator.id })}
+            className="w-full rounded-2xl p-3.5 bg-gradient-to-r from-[#FFF0F8] to-[#F5EBFF] border border-[#F3CBE7] flex items-center justify-between cursor-pointer hover:border-[#F10082] transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF0F80] to-[#9B00D7] text-white flex items-center justify-center shadow-xs">
+                <Gift className="w-4 h-4" />
+              </span>
+              <div className="text-left">
+                <div className="font-display font-bold text-xs text-[#301050]">Send a Virtual Gift</div>
+                <div className="text-[11px] text-[#6B5082]">Make {selectedCreator.displayName}&apos;s day special</div>
+              </div>
             </div>
-            <p className="text-sm text-[#765C89]">{selectedCreator.bio}</p>
+            <ArrowRight className="w-4 h-4 text-[#F10082]" />
+          </button>
 
+          {(selectedCreator.photos || []).length > 0 && (
             <div className="space-y-2">
-              <KeyValueRow label="Chat" value={`${chatRate} coins/min`} />
-              <KeyValueRow label="Audio" value={`${audioRate} coins/min`} />
-              <KeyValueRow label="Video" value={`${videoRate} coins/min`} />
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">Photos</div>
+              <div className="grid grid-cols-3 gap-2">
+                {selectedCreator.photos.slice(0, 6).map((url, idx) => (
+                  <img
+                    key={`${url}-${idx}`}
+                    src={url}
+                    alt={`${selectedCreator.displayName} ${idx + 1}`}
+                    className="w-full aspect-square rounded-2xl object-cover border border-[#EED9F0]"
+                  />
+                ))}
+              </div>
             </div>
+          )}
 
-            <div className="grid grid-cols-3 gap-2">
-              <OutlineButton
-                className="py-2.5 text-xs"
-                onClick={() => sendConnectionRequest(selectedCreator.id, 'private_chat')}
-              >
-                Chat
-              </OutlineButton>
-              <OutlineButton
-                className="py-2.5 text-xs"
-                onClick={() => navigate('M19', { creatorId: selectedCreator.id })}
-              >
-                Audio
-              </OutlineButton>
-              <OutlineButton
-                className="py-2.5 text-xs"
-                onClick={() => navigate('M20', { creatorId: selectedCreator.id })}
-              >
-                Video
-              </OutlineButton>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-semibold pt-1">
-              <button
-                type="button"
-                onClick={() => navigate('M35', { creatorId: selectedCreator.id })}
-                className="text-[#F10082] hover:underline cursor-pointer"
-              >
-                Send a gift →
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('M07', { creatorId: selectedCreator.id })}
+          <div className="flex items-center justify-between text-xs font-semibold pt-1">
+            <span className="text-[#765C89]">
+              {isFav ? 'Following • Live & online alerts enabled' : 'Follow to get Live & online alerts'}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('M07', { creatorId: selectedCreator.id })}
                 className="text-[#7200D7] hover:underline cursor-pointer"
               >
                 Rate profile
@@ -925,10 +1026,8 @@ export const MaleScreensPart1: React.FC = () => {
                 Report
               </button>
             </div>
-          </div>
-
           <PrimaryButton onClick={() => navigate('M20', { creatorId: selectedCreator.id })}>
-            Send request
+            Video Call Now • {videoRate} coins/min
           </PrimaryButton>
         </div>
       </MobileShell>
