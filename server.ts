@@ -234,8 +234,44 @@ async function startServer() {
       store.billSessionTick(ses.id, 1);
     }
     const activeLives = store.getState().liveStreams.filter((l) => l.status === 'Live');
+    const liveRate = store.getRate('live_viewing');
+    const maleCoinsPerSec = (liveRate?.maleCoinsPerMin ?? 5) / 60;
+    const femaleInrPerSec = (liveRate?.femaleRupeesPerMin ?? 2) / 60;
+    let liveTickUpdated = false;
     for (const live of activeLives) {
       live.durationSeconds += 1;
+      const host = store.getState().users.find((u) => u.id === live.hostId);
+      const activeViewers = live.viewers.filter(
+        (v) => !v.blocked && (v as unknown as { active?: boolean }).active !== false && v.userId !== live.hostId
+      );
+      for (const viewer of activeViewers) {
+        const viewerUser = store.getState().users.find((u) => u.id === viewer.userId);
+        if (viewerUser && host) {
+          const totalCoins = viewerUser.purchasedCoins + viewerUser.bonusCoins;
+          if (totalCoins >= maleCoinsPerSec) {
+            if (viewerUser.bonusCoins >= maleCoinsPerSec) {
+              viewerUser.bonusCoins -= maleCoinsPerSec;
+            } else {
+              const rem = maleCoinsPerSec - viewerUser.bonusCoins;
+              viewerUser.bonusCoins = 0;
+              viewerUser.purchasedCoins = Math.max(0, viewerUser.purchasedCoins - rem);
+            }
+            live.viewingEarningsInr += femaleInrPerSec;
+            host.availableEarnings += femaleInrPerSec;
+            host.todayEarnings += femaleInrPerSec;
+            host.lifetimeEarnings += femaleInrPerSec;
+          }
+        }
+        if (live.durationSeconds % 60 === 0) {
+          viewer.minutes += 1;
+        }
+      }
+      if (live.durationSeconds % 10 === 0 && activeViewers.length > 0) {
+        liveTickUpdated = true;
+      }
+    }
+    if (liveTickUpdated) {
+      store.commit('live:tick', { ts: nowMs });
     }
     const activeGroups = store.getState().groupRooms.filter((g) => g.status === 'Active');
     for (const grp of activeGroups) {
@@ -1228,6 +1264,13 @@ async function startServer() {
       if (live) {
         live.giftsCoins += gift.coins;
         live.giftEarningsInr += gift.creatorRupees;
+        live.comments.push({
+          id: `lc-gift-${Date.now()}`,
+          userId: sender.id,
+          userName: sender.displayName,
+          text: `sent you ${gift.name} 🎁 (${gift.coins} coins)`,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
       }
     }
     if (groupId) {
@@ -1438,26 +1481,118 @@ async function startServer() {
     res.json({ comment });
   });
 
-  app.post('/api/live/:id/moderate', requireAuth, (req, res) => {
-    const { action, viewerUserId } = req.body as {
-      action?: 'toggle-mute-comments' | 'remove-viewer' | 'block-viewer' | 'end';
-      viewerUserId?: string;
-    };
+  app.post('/api/live/:id/join', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const live = s.liveStreams.find((l) => l.id === req.params.id);
+    const user = s.users.find((u) => u.id === req.auth!.userId);
+    if (!live || !user) {
+      res.status(404).json({ error: 'Live stream not found' });
+      return;
+    }
+    if (live.status !== 'Live') {
+      res.status(400).json({ error: 'This live stream has already ended.' });
+      return;
+    }
+    const existing = live.viewers.find((v) => v.userId === user.id);
+    if (existing?.blocked) {
+      res.status(403).json({ error: 'You have been blocked from this live stream.' });
+      return;
+    }
+    if (existing) {
+      (existing as unknown as { active?: boolean }).active = true;
+      existing.activity = 'Watching';
+    } else if (user.id !== live.hostId) {
+      live.viewers.push({
+        userId: user.id,
+        name: user.displayName,
+        activity: 'Watching',
+        minutes: 0,
+        blocked: false,
+        active: true,
+      } as (typeof live.viewers)[number]);
+      live.uniqueViewers = live.viewers.length + 1;
+    }
+    const activeCount = live.viewers.filter(
+      (v) => !v.blocked && (v as unknown as { active?: boolean }).active !== false
+    ).length;
+    live.viewerCount = activeCount + 1;
+    store.commit('live:updated', live);
+    res.json({ live });
+  });
+
+  app.post('/api/live/:id/leave', requireAuth, (req: AuthedRequest, res) => {
     const s = store.getState();
     const live = s.liveStreams.find((l) => l.id === req.params.id);
     if (!live) {
       res.status(404).json({ error: 'Live stream not found' });
       return;
     }
-    if (action === 'toggle-mute-comments') {
+    const existing = live.viewers.find((v) => v.userId === req.auth!.userId);
+    if (existing) {
+      (existing as unknown as { active?: boolean }).active = false;
+    }
+    const activeCount = live.viewers.filter(
+      (v) => !v.blocked && (v as unknown as { active?: boolean }).active !== false
+    ).length;
+    live.viewerCount = activeCount + 1;
+    store.commit('live:updated', live);
+    res.json({ live });
+  });
+
+  app.post('/api/live/:id/moderate', requireAuth, (req, res) => {
+    const { action, viewerUserId, targetUserId } = req.body as {
+      action?:
+        | 'toggle-mute-comments'
+        | 'muteComments'
+        | 'remove-viewer'
+        | 'kick'
+        | 'block-viewer'
+        | 'muteUser'
+        | 'end';
+      viewerUserId?: string;
+      targetUserId?: string;
+    };
+    const targetId = viewerUserId || targetUserId;
+    const s = store.getState();
+    const live = s.liveStreams.find((l) => l.id === req.params.id);
+    if (!live) {
+      res.status(404).json({ error: 'Live stream not found' });
+      return;
+    }
+    if (action === 'toggle-mute-comments' || action === 'muteComments') {
       live.commentsMuted = !live.commentsMuted;
-    } else if (action === 'remove-viewer' && viewerUserId) {
-      live.viewers = live.viewers.filter((v) => v.userId !== viewerUserId);
-    } else if (action === 'block-viewer' && viewerUserId) {
-      live.viewers = live.viewers.map((v) => (v.userId === viewerUserId ? { ...v, blocked: true } : v));
+    } else if ((action === 'remove-viewer' || action === 'kick') && targetId) {
+      live.viewers = live.viewers.filter((v) => v.userId !== targetId);
+      const activeCount = live.viewers.filter(
+        (v) => !v.blocked && (v as unknown as { active?: boolean }).active !== false
+      ).length;
+      live.viewerCount = activeCount + 1;
+    } else if ((action === 'block-viewer' || action === 'muteUser') && targetId) {
+      live.viewers = live.viewers.map((v) => (v.userId === targetId ? { ...v, blocked: true } : v));
     } else if (action === 'end') {
       live.status = 'Ended';
       live.endedAt = formatDateTime();
+      live.viewers.forEach((v) => {
+        (v as unknown as { active?: boolean }).active = false;
+      });
+      if (live.viewingEarningsInr > 0) {
+        const host = s.users.find((u) => u.id === live.hostId);
+        const elNum = store.nextId('el');
+        s.earningLedger.unshift({
+          id: `el-${elNum}`,
+          code: `JOD-E${elNum}`,
+          creatorId: live.hostId,
+          creatorName: host?.displayName || live.hostName,
+          counterpartyName: `${live.uniqueViewers} viewers`,
+          service: 'Live',
+          billableMinutes: Math.max(1, Math.round(live.durationSeconds / 60)),
+          rateLabel: 'Live viewing',
+          amountInr: Math.round(live.viewingEarningsInr * 100) / 100,
+          settlementStatus: 'Settled',
+          sessionCode: live.code,
+          createdAt: formatDateTime(),
+        });
+      }
     }
     store.commit('live:updated', live);
     res.json({ live });

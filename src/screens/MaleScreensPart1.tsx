@@ -219,6 +219,15 @@ export const MaleScreensPart1: React.FC = () => {
   const isLiveViewerScreen = screenId === 'M29';
   const isGroupViewerScreen = screenId === 'M33' || screenId === 'M34';
 
+  // Register Male viewer join/leave on M29 so live viewer count & per-minute billing run
+  useEffect(() => {
+    if (screenId !== 'M29' || !targetLiveId) return;
+    void api(`/api/live/${targetLiveId}/join`, { method: 'POST' }).catch(() => {});
+    return () => {
+      void api(`/api/live/${targetLiveId}/leave`, { method: 'POST' }).catch(() => {});
+    };
+  }, [screenId, targetLiveId, api]);
+
   const maleLiveKit = useLiveKitRoom({
     enabled: (isLiveViewerScreen && Boolean(targetLiveId)) || (isGroupViewerScreen && Boolean(targetGroupId)),
     roomName: isLiveViewerScreen ? targetLiveId : isGroupViewerScreen ? targetGroupId : undefined,
@@ -2365,6 +2374,18 @@ export const MaleScreensPart1: React.FC = () => {
 
   if (screenId === 'M29') {
     const live = db?.liveStreams.find((l) => l.id === params.liveId) || liveStreams[0];
+    if (live && live.status !== 'Live') {
+      return (
+        <MobileShell bottomNav={<MaleBottomNav active="live" />}>
+          <MaleBrandHeader />
+          <div className="p-5 flex-1 flex flex-col justify-center items-center text-center gap-4">
+            <h2 className="font-display font-bold text-xl text-[#301050]">Live stream ended</h2>
+            <p className="text-xs text-[#6B5082]">{live.hostName} has ended this broadcast.</p>
+            <PrimaryButton onClick={() => navigate('M27')}>Back to Live Streams</PrimaryButton>
+          </div>
+        </MobileShell>
+      );
+    }
     const viewRate = getRate('live_viewing')?.maleCoinsPerMin ?? 5;
     const hostCreator = approvedCreators.find((c) => c.id === live?.hostId || c.displayName === live?.hostName);
     const hostImg = live?.hostAvatar || hostCreator?.avatarUrl;
@@ -2437,16 +2458,25 @@ export const MaleScreensPart1: React.FC = () => {
 
           {/* Bottom Floating Live Comments + Gift & Comment Bar */}
           <div className="absolute bottom-3 inset-x-3 z-20 flex flex-col gap-2">
-            <div className="max-h-32 overflow-y-auto space-y-1.5 pr-4">
-              {(live?.comments || []).slice(-5).map((c) => (
-                <div
-                  key={c.id}
-                  className="inline-block max-w-full px-3 py-1.5 rounded-2xl bg-black/45 backdrop-blur-sm text-[11.5px] leading-snug"
-                >
-                  <span className="font-bold text-pink-300 mr-1.5">{c.userName}</span>
-                  <span className="text-white/95">{c.text}</span>
-                </div>
-              ))}
+            <div className="max-h-36 overflow-y-auto flex flex-col items-start gap-1.5 pr-2">
+              {(live?.comments || []).slice(-50).map((c) => {
+                const isGiftMsg = c.text.includes('sent you');
+                return (
+                  <div
+                    key={c.id}
+                    className={`max-w-[88%] px-3 py-1.5 rounded-2xl backdrop-blur-sm text-[11.5px] leading-snug ${
+                      isGiftMsg
+                        ? 'bg-gradient-to-r from-[#FF0F80]/85 to-[#9B00D7]/85 border border-pink-300/50 text-white font-semibold shadow-md'
+                        : 'bg-black/45 text-white/95'
+                    }`}
+                  >
+                    <span className={`font-bold mr-1.5 ${isGiftMsg ? 'text-amber-200' : 'text-pink-300'}`}>
+                      {c.userName}
+                    </span>
+                    <span>{c.text}</span>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-2">

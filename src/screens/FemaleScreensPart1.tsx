@@ -1369,18 +1369,23 @@ export const FemaleScreensPart1: React.FC = () => {
               {liveRooms.map((live) => (
                 <div
                   key={live.id}
-                  onClick={() => navigate('F18', { liveId: live.id })}
+                  onClick={() => navigate(live.status === 'Live' ? 'F18' : 'F22', { liveId: live.id })}
                   className="rounded-[18px] p-[2.5px] bg-white border border-[#F3D8EC] shadow-[0_6px_16px_rgba(48,16,80,0.1)] cursor-pointer group"
                 >
                   <div className="relative rounded-[15px] overflow-hidden aspect-[3/3.65] bg-[#301050]">
                     <img
-                      src={live.hostAvatar}
+                      src={live.hostAvatar || creator?.avatarUrl || '/assets/jod-logo-stacked.png'}
                       alt={live.hostName}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[9px] font-extrabold flex items-center gap-1 shadow-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white" /> LIVE
+                    <span
+                      className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-white text-[9px] font-extrabold flex items-center gap-1 shadow-xs ${
+                        live.status === 'Live' ? 'bg-[#F10082]' : 'bg-black/65'
+                      }`}
+                    >
+                      {live.status === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      {live.status === 'Live' ? 'LIVE' : 'ENDED'}
                     </span>
                     <div className="absolute bottom-2 left-2 right-2 text-white">
                       <div className="font-bold text-xs flex items-center gap-1 truncate">
@@ -1465,7 +1470,24 @@ export const FemaleScreensPart1: React.FC = () => {
 
   if (screenId === 'F18') {
     const live = myLive;
-    const comments = (live?.comments || []).slice(-6);
+    if (live && live.status !== 'Live') {
+      return (
+        <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
+          <MobileHeader title="Live stream ended" />
+          <div className="p-5 flex-1 flex flex-col justify-center items-center text-center gap-4">
+            <h2 className="font-display font-bold text-xl text-[#301050]">This broadcast has ended</h2>
+            <p className="text-xs text-[#6B5082]">
+              Ended streams cannot be resumed. View its saved summary or start a new broadcast.
+            </p>
+            <div className="flex gap-2">
+              <PrimaryButton onClick={() => navigate('F22', { liveId: live.id })}>View summary</PrimaryButton>
+              <PrimaryButton onClick={() => navigate('F17')}>Start new live</PrimaryButton>
+            </div>
+          </div>
+        </MobileShell>
+      );
+    }
+    const comments = (live?.comments || []).slice(-50);
     const viewers = live?.viewers || [];
     return (
       <MobileShell dark>
@@ -1561,27 +1583,36 @@ export const FemaleScreensPart1: React.FC = () => {
 
           {/* Bottom Floating Live Comments + Controls */}
           <div className="absolute bottom-3 inset-x-3 z-20 flex flex-col gap-2.5">
-            {/* Live Chat / Comments Feed */}
-            <div className="max-h-32 overflow-y-auto space-y-1.5 pr-12 pointer-events-none">
+            {/* Scrollable Vertical Live Chat & Gift Feed */}
+            <div className="max-h-40 overflow-y-auto flex flex-col items-start gap-1.5 pr-2">
               {live?.commentsMuted && (
-                <div className="inline-block px-2.5 py-1 rounded-full bg-amber-500/30 border border-amber-300/40 text-[10px] font-semibold text-amber-100">
+                <div className="px-2.5 py-1 rounded-full bg-amber-500/30 border border-amber-300/40 text-[10px] font-semibold text-amber-100">
                   Comments are muted
                 </div>
               )}
               {comments.length === 0 ? (
-                <div className="inline-block px-3 py-1.5 rounded-2xl bg-black/35 backdrop-blur-sm text-[11px] text-white/80">
+                <div className="px-3 py-1.5 rounded-2xl bg-black/35 backdrop-blur-sm text-[11px] text-white/80">
                   Stream is live! Viewers &amp; gifts will appear here.
                 </div>
               ) : (
-                comments.map((c) => (
-                  <div
-                    key={c.id}
-                    className="inline-block max-w-full px-3 py-1.5 rounded-2xl bg-black/40 backdrop-blur-sm text-[11.5px] leading-snug"
-                  >
-                    <span className="font-bold text-pink-300 mr-1.5">{c.userName}</span>
-                    <span className="text-white/95">{c.text}</span>
-                  </div>
-                ))
+                comments.map((c) => {
+                  const isGiftMsg = c.text.includes('sent you');
+                  return (
+                    <div
+                      key={c.id}
+                      className={`max-w-[88%] px-3 py-1.5 rounded-2xl backdrop-blur-sm text-[11.5px] leading-snug ${
+                        isGiftMsg
+                          ? 'bg-gradient-to-r from-[#FF0F80]/85 to-[#9B00D7]/85 border border-pink-300/50 text-white font-semibold shadow-md'
+                          : 'bg-black/45 text-white/95'
+                      }`}
+                    >
+                      <span className={`font-bold mr-1.5 ${isGiftMsg ? 'text-amber-200' : 'text-pink-300'}`}>
+                        {c.userName}
+                      </span>
+                      <span>{c.text}</span>
+                    </div>
+                  );
+                })
               )}
             </div>
 
@@ -1612,7 +1643,9 @@ export const FemaleScreensPart1: React.FC = () => {
                 className="h-10 px-3.5 rounded-full bg-gradient-to-r from-[#FF0F80]/90 to-[#9B00D7]/90 backdrop-blur-md border border-white/30 flex items-center gap-1.5 text-xs font-extrabold shadow-lg cursor-pointer"
               >
                 <Gift className="w-4 h-4" />
-                <span className="tabular-nums">₹{live?.giftEarningsInr ?? 0}</span>
+                <span className="tabular-nums">
+                  ₹{((live?.viewingEarningsInr ?? 0) + (live?.giftEarningsInr ?? 0)).toFixed(2)}
+                </span>
               </button>
             </div>
           </div>
@@ -1904,22 +1937,54 @@ export const FemaleScreensPart1: React.FC = () => {
   }
 
   if (screenId === 'F22') {
-    const live = myLive;
-    const viewingInr = live?.viewingEarningsInr ?? 0;
-    const giftInr = live?.giftEarningsInr ?? 0;
-    const total = viewingInr + giftInr;
+    const live = (db?.liveStreams || []).find((l) => l.id === params.liveId) || myLive;
+    const viewingInr = Math.round((live?.viewingEarningsInr ?? 0) * 100) / 100;
+    const giftInr = Math.round((live?.giftEarningsInr ?? 0) * 100) / 100;
+    const total = Math.round((viewingInr + giftInr) * 100) / 100;
+    const viewersList = live?.viewers || [];
+    const chatHistory = live?.comments || [];
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
         <MobileHeader title="Live stream summary" />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-2.5">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Live session completed</h2>
-            <KeyValueRow label="Duration" value={`${Math.max(0, Math.round((live?.durationSeconds ?? 0) / 60))} minutes`} />
+          <div className="space-y-3">
+            <h2 className="font-display font-bold text-xl text-[#301050]">
+              {live?.title || 'Live session completed'}
+            </h2>
+            <KeyValueRow label="Duration" value={formatDuration(live?.durationSeconds ?? 0)} />
             <KeyValueRow label="Unique viewers" value={live?.uniqueViewers ?? 0} />
             <KeyValueRow label="Gifts" value={`${live?.giftsCoins ?? 0} coins`} />
-            <KeyValueRow label="Viewing earnings" value={`₹${viewingInr}`} />
-            <KeyValueRow label="Gift earnings" value={`₹${giftInr}`} />
-            <KeyValueRow label="Total" value={`₹${total}`} highlight />
+            <KeyValueRow label="Viewing earnings" value={`₹${viewingInr.toFixed(2)}`} />
+            <KeyValueRow label="Gift earnings" value={`₹${giftInr.toFixed(2)}`} />
+            <KeyValueRow label="Total earned" value={`₹${total.toFixed(2)}`} highlight />
+
+            {viewersList.length > 0 && (
+              <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-3 space-y-1.5">
+                <div className="text-xs font-bold text-[#301050]">Viewers Joined ({viewersList.length})</div>
+                {viewersList.map((v) => (
+                  <div key={v.userId} className="flex items-center justify-between text-xs text-[#6B5082]">
+                    <span className="font-semibold text-[#250842]">{v.name}</span>
+                    <span>{v.minutes} min</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-3 space-y-1.5">
+              <div className="text-xs font-bold text-[#301050]">Live Chat &amp; Gift History ({chatHistory.length})</div>
+              {chatHistory.length === 0 ? (
+                <div className="text-xs text-[#765C89]">No chat messages in this broadcast.</div>
+              ) : (
+                <div className="max-h-40 overflow-y-auto space-y-1.5">
+                  {chatHistory.map((c) => (
+                    <div key={c.id} className="text-xs text-[#301050]">
+                      <span className="font-bold text-[#7200D7] mr-1">{c.userName}:</span>
+                      <span>{c.text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
         </div>
