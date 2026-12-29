@@ -725,7 +725,7 @@ export const FemaleScreensPart2: React.FC = () => {
   if (screenId === 'F49') {
     const unreadNotifs =
       (db.notifications || []).filter((n) => n.userId === femaleUser.id && !n.read).length || 2;
-    const avatarSrc = femaleUser.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg';
+    const avatarSrc = femaleUser.avatarUrl || femaleUser.photos?.[0] || '';
     const walletBal = femaleUser.availableEarnings ?? 12450;
     const isVerified = femaleUser.verificationStatus === 'Approved';
 
@@ -837,11 +837,17 @@ export const FemaleScreensPart2: React.FC = () => {
               <div className="relative flex items-center gap-3.5">
                 <div className="relative shrink-0">
                   <div className="w-[84px] h-[84px] rounded-full p-[3px] bg-white shadow-[0_8px_20px_rgba(0,0,0,0.22)]">
-                    <img
-                      src={avatarSrc}
-                      alt={femaleUser.displayName}
-                      className="w-full h-full rounded-full object-cover"
-                    />
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={femaleUser.displayName}
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-2xl flex items-center justify-center">
+                        {(femaleUser.displayName || 'C')[0]}
+                      </div>
+                    )}
                   </div>
                   <div className="absolute -bottom-1 -right-0.5 w-7 h-7 rounded-full bg-gradient-to-br from-[#FFD84D] to-[#F59E0B] border-2 border-white flex items-center justify-center shadow-md">
                     <Crown size={13} className="text-white fill-white" />
@@ -1043,21 +1049,48 @@ export const FemaleScreensPart2: React.FC = () => {
     const chatRate = db.serviceRates.find((r) => r.id === 'private_chat')?.maleCoinsPerMin ?? 5;
     const audioRate = db.serviceRates.find((r) => r.id === 'audio_call')?.maleCoinsPerMin ?? 10;
     const videoRate = db.serviceRates.find((r) => r.id === 'video_call')?.maleCoinsPerMin ?? 20;
+    const previewPhoto = femaleUser.avatarUrl || femaleUser.photos?.[0] || '';
 
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
-        <MobileHeader title="My profile preview" />
+        <MobileHeader
+          title="My profile preview"
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => navigate('F57')}
+              className="px-3 py-1.5 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+            >
+              Photos
+            </button>
+          }
+        />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <h2 className="font-display font-bold text-xl text-[#301050]">
               {femaleUser.displayName}, {femaleUser.age}
             </h2>
-            <div className="relative rounded-3xl overflow-hidden border border-[#EED9F0] aspect-[4/3]">
-              <img
-                src={femaleUser.avatarUrl}
-                alt={femaleUser.displayName}
-                className="w-full h-full object-cover"
-              />
+            <div className="relative rounded-3xl overflow-hidden border border-[#EED9F0] aspect-[4/3] bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#301050]">
+              {previewPhoto ? (
+                <img
+                  src={previewPhoto}
+                  alt={femaleUser.displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center text-white gap-2">
+                  <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center font-display font-extrabold text-3xl">
+                    {(femaleUser.displayName || 'C')[0]}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('F57')}
+                    className="px-4 py-1.5 rounded-full bg-white text-[#7200D7] text-xs font-extrabold shadow cursor-pointer"
+                  >
+                    Upload profile photo
+                  </button>
+                </div>
+              )}
               <div className="absolute top-3 left-3 flex items-center gap-2">
                 {femaleUser.verificationStatus === 'Approved' && (
                   <span className="px-3 py-1 rounded-full bg-white/95 text-[#301050] text-xs font-bold shadow">
