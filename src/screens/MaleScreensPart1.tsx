@@ -464,18 +464,26 @@ export const MaleScreensPart1: React.FC = () => {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {approvedCreators.slice(0, 3).map((c) => (
+              {approvedCreators.slice(0, 3).map((c) => {
+                const cardImg = c.avatarUrl || c.photos?.[0];
+                return (
                 <div
                   key={c.id}
                   onClick={() => navigate('M05', { creatorId: c.id })}
                   className="rounded-[18px] p-[3px] bg-white border border-[#F5D6EC] shadow-[0_8px_18px_rgba(48,16,80,0.1)] cursor-pointer group"
                 >
                   <div className="relative rounded-[15px] overflow-hidden aspect-[3/3.45] bg-[#301050]">
-                    <img
-                      src={c.avatarUrl}
-                      alt={c.displayName}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
+                    {cardImg ? (
+                      <img
+                        src={cardImg}
+                        alt={c.displayName}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#301050] flex items-center justify-center font-display font-extrabold text-3xl text-white/75">
+                        {(c.displayName || 'C')[0]}
+                      </div>
+                    )}
                     <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#3B0036]/90 via-[#3B0036]/35 to-transparent" />
                     <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#16A34A] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-200" />
@@ -506,7 +514,8 @@ export const MaleScreensPart1: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -650,18 +659,26 @@ export const MaleScreensPart1: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {list.map((c) => (
+              {list.map((c) => {
+                const cardImg = c.avatarUrl || c.photos?.[0];
+                return (
                 <div
                   key={c.id}
                   onClick={() => navigate('M05', { creatorId: c.id })}
                   className="rounded-[20px] p-[3px] bg-white border border-[#F3DCEB] shadow-[0_8px_20px_rgba(48,16,80,0.08)] cursor-pointer group"
                 >
                   <div className="relative rounded-[17px] overflow-hidden aspect-[1/1.06] bg-[#FCE5F4]">
-                    <img
-                      src={c.avatarUrl}
-                      alt={c.displayName}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
+                    {cardImg ? (
+                      <img
+                        src={cardImg}
+                        alt={c.displayName}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#301050] flex items-center justify-center font-display font-extrabold text-4xl text-white/75">
+                        {(c.displayName || 'C')[0]}
+                      </div>
+                    )}
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
                     <span
                       className={`absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white flex items-center gap-1 shadow-xs ${
@@ -740,7 +757,8 @@ export const MaleScreensPart1: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
               {list.length === 0 && (
                 <div className="col-span-2 bg-white border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
                   No profiles match your filter.
@@ -861,9 +879,9 @@ export const MaleScreensPart1: React.FC = () => {
         <div className="p-4 pb-6 flex-1 flex flex-col gap-4">
           {/* Vibrant Hero Profile Card */}
           <div className="relative rounded-[28px] overflow-hidden aspect-[4/4.1] bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#301050] border border-[#EED9F0] shadow-[0_16px_40px_rgba(114,0,215,0.22)]">
-            {selectedCreator.avatarUrl ? (
+            {selectedCreator.avatarUrl || selectedCreator.photos?.[0] ? (
               <img
-                src={selectedCreator.avatarUrl}
+                src={selectedCreator.avatarUrl || selectedCreator.photos[0]}
                 alt={selectedCreator.displayName}
                 className="w-full h-full object-cover"
               />
