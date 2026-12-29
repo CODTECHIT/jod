@@ -13,11 +13,21 @@
       "source": "/home",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/male",
+      "destination": "/onboarding/O03",
+      "permanent": false
+    },
+    {
+      "source": "/female",
+      "destination": "/onboarding/O04",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!.*\\.).*)",
       "destination": "/index.html"
     }
   ],
@@ -41,7 +51,7 @@
       ]
     },
     {
-      "source": "/og-image.png",
+      "source": "/(og-image\\.png|favicon\\.ico|favicon\\.png|apple-touch-icon\\.png)",
       "headers": [
         {
           "key": "Cache-Control",
