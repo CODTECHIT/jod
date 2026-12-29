@@ -140,6 +140,16 @@ export const MaleScreensPart1: React.FC = () => {
     [db, params.requestId]
   );
 
+  // Auto-refresh live streams while viewing M27
+  useEffect(() => {
+    if (screenId !== 'M27') return;
+    void refreshState();
+    const timer = window.setInterval(() => {
+      void refreshState();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [screenId, refreshState]);
+
   // 30-second timeout countdown + fast 1.5s sync poll while waiting on M12 / M21
   useEffect(() => {
     if (screenId !== 'M12' && screenId !== 'M21') return;
@@ -2149,6 +2159,22 @@ export const MaleScreensPart1: React.FC = () => {
 
   // ============== M27–M34 • Live Streams & Group Rooms ==============
   if (screenId === 'M27') {
+    const filteredLives = (() => {
+      let list = [...liveStreams];
+      if (liveFilter === 'Following') {
+        list = list.filter((l) => (maleUser?.favourites || []).includes(l.hostId));
+      } else if (liveFilter === 'Nearby' && maleUser?.city) {
+        const myCity = maleUser.city.toLowerCase();
+        list.sort((a, b) => {
+          const aCity = approvedCreators.find((c) => c.id === a.hostId)?.city?.toLowerCase() === myCity ? 0 : 1;
+          const bCity = approvedCreators.find((c) => c.id === b.hostId)?.city?.toLowerCase() === myCity ? 0 : 1;
+          return aCity - bCity;
+        });
+      } else if (liveFilter === 'Popular') {
+        list.sort((a, b) => (b.viewerCount || 0) - (a.viewerCount || 0));
+      }
+      return list;
+    })();
     return (
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
         <MaleBrandHeader />
@@ -2197,10 +2223,42 @@ export const MaleScreensPart1: React.FC = () => {
                 );
               })}
             </div>
+            {filteredLives.length === 0 ? (
+              <div className="bg-white/95 border border-[#EED9F0] rounded-3xl p-6 text-center space-y-3 shadow-xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#FCE5F4] text-[#F10082] flex items-center justify-center mx-auto">
+                  <Radio className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="font-display font-bold text-base text-[#301050]">
+                    {liveFilter === 'Following' ? 'No followed creators live right now' : 'No live streams right now'}
+                  </div>
+                  <p className="text-xs text-[#6B5082] mt-1">
+                    When a creator goes live, their stream will appear here automatically.
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void refreshState()}
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-xs font-bold cursor-pointer shadow-sm"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('M02')}
+                    className="px-4 py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                  >
+                    Discover Creators
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-2.5">
-              {liveStreams.map((live) => {
+              {filteredLives.map((live) => {
                 const hostCreator = approvedCreators.find((c) => c.id === live.hostId || c.displayName === live.hostName);
                 const hostAge = hostCreator?.age || 24;
+                const hostImg = live.hostAvatar || hostCreator?.avatarUrl;
                 return (
                   <div
                     key={live.id}
@@ -2208,11 +2266,17 @@ export const MaleScreensPart1: React.FC = () => {
                     className="rounded-[20px] p-[3px] bg-white border border-[#F3D8EC] shadow-[0_8px_20px_rgba(198,0,168,0.14)] cursor-pointer group"
                   >
                     <div className="relative rounded-[17px] overflow-hidden aspect-[1/1.12] bg-[#3B0054]">
-                      <img
-                        src={live.hostAvatar}
-                        alt={live.hostName}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
+                      {hostImg ? (
+                        <img
+                          src={hostImg}
+                          alt={live.hostName}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-[#FF0F80] via-[#9B00D7] to-[#3B0054] flex items-center justify-center font-display font-extrabold text-4xl text-white">
+                          {(live.hostName || 'L')[0]}
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-[#4B006E]/88 via-transparent to-[#F10082]/22" />
                       <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shadow-xs">
                         ◆ LIVE
@@ -2263,6 +2327,7 @@ export const MaleScreensPart1: React.FC = () => {
                 );
               })}
             </div>
+            )}
           </div>
         </div>
       </MobileShell>
