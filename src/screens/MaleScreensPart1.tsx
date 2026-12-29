@@ -2041,9 +2041,10 @@ export const MaleScreensPart1: React.FC = () => {
                 muted
                 onClick={() => !swapVideoView && setSwapVideoView(true)}
                 className={
-                  swapVideoView
+                  `${maleRtc.facingMode === 'user' ? '-scale-x-100 ' : ''}` +
+                  (swapVideoView
                     ? `absolute inset-0 w-full h-full object-cover z-0 ${camOff ? 'hidden' : 'block'}`
-                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`
+                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`)
                 }
               />
               {camOff && (

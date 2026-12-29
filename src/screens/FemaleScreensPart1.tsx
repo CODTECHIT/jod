@@ -1049,9 +1049,10 @@ export const FemaleScreensPart1: React.FC = () => {
                 muted
                 onClick={() => !swapVideoView && setSwapVideoView(true)}
                 className={
-                  swapVideoView
+                  `${femaleRtc.facingMode === 'user' ? '-scale-x-100 ' : ''}` +
+                  (swapVideoView
                     ? `absolute inset-0 w-full h-full object-cover z-0 ${camOff ? 'hidden' : 'block'}`
-                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`
+                    : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`)
                 }
               />
               {camOff && (
@@ -1500,7 +1501,7 @@ export const FemaleScreensPart1: React.FC = () => {
             autoPlay
             playsInline
             muted
-            className={`absolute inset-0 w-full h-full object-cover ${femaleLiveKit.connected && !camOff ? 'block' : 'hidden'}`}
+            className={`absolute inset-0 w-full h-full object-cover ${femaleLiveKit.facingMode === 'user' ? '-scale-x-100 ' : ''}${femaleLiveKit.connected && !camOff ? 'block' : 'hidden'}`}
           />
           {(!femaleLiveKit.connected || camOff) && (
             <img
@@ -2219,7 +2220,7 @@ export const FemaleScreensPart1: React.FC = () => {
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${femaleLiveKit.facingMode === 'user' ? '-scale-x-100' : ''}`}
                 />
                 <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-bold">
                   {femaleLiveKit.connected ? 'Live SFU' : 'Connecting...'}
