@@ -848,6 +848,18 @@ async function startServer() {
       user.favourites = user.favourites.filter((id) => id !== targetId);
     } else {
       user.favourites.push(targetId);
+      const targetUser = s.users.find((u) => u.id === targetId);
+      if (targetUser && user.role === 'male') {
+        s.notifications.unshift({
+          id: `n-${Date.now()}-${targetUser.id}`,
+          userId: targetUser.id,
+          title: 'New follower!',
+          body: `${user.displayName} started following you`,
+          timeLabel: 'Just now',
+          read: false,
+          targetScreen: 'F19',
+        });
+      }
     }
     store.commit('state:updated', { type: 'favourite-toggled' });
     res.json({ favourites: user.favourites });

@@ -806,7 +806,14 @@ class JodPgStore {
     const myConvs = s.conversations.filter((c) => c.maleId === uid || c.femaleId === uid);
     const myConvIds = new Set(myConvs.map((c) => c.id));
     const visibleUsers = s.users
-      .filter((u) => u.id === uid || (u.role === 'female' && u.status === 'Active') || (auth.role === 'female' && u.role === 'male' && myConvs.some((c) => c.maleId === u.id)))
+      .filter(
+        (u) =>
+          u.id === uid ||
+          (u.role === 'female' && u.status === 'Active') ||
+          (auth.role === 'female' &&
+            u.role === 'male' &&
+            (myConvs.some((c) => c.maleId === u.id) || (u.favourites || []).includes(uid)))
+      )
       .map((u) => (u.id === uid ? this.sanitizeUser(u) : this.sanitizePublicCreator(u)));
 
     return {

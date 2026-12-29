@@ -1820,23 +1820,90 @@ export const FemaleScreensPart1: React.FC = () => {
 
   if (screenId === 'F19') {
     const live = myLive;
+    const followers = (db?.users || []).filter(
+      (u) => u.role === 'male' && creator?.id && (u.favourites || []).includes(creator.id)
+    );
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
-        <MobileHeader title="Live audience" />
+        <MobileHeader title="My Fans & Followers" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Manage viewers</h2>
-            {(live?.viewers || []).map((v) => (
-              <CardRow
-                key={v.userId}
-                title={v.name}
-                subtitle={`${v.activity} • ${v.minutes} min`}
-                icon={v.name[0]}
-                onClick={() => navigate('F20', { liveId: live?.id, viewerUserId: v.userId })}
-              />
-            ))}
+          <div className="space-y-4">
+            <div className="rounded-3xl bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#5B00A8] p-4 text-white shadow-[0_12px_28px_rgba(198,0,168,0.28)] flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-white/85">Your Followers</div>
+                <div className="font-display font-extrabold text-3xl tabular-nums mt-0.5">{followers.length}</div>
+                <div className="text-[11px] text-white/85 mt-0.5">
+                  Fans get notified when you go Live or Online
+                </div>
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center">
+                <Users className="w-6 h-6 text-white" />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h2 className="font-display font-bold text-base text-[#301050]">
+                People following you ({followers.length})
+              </h2>
+              {followers.length === 0 ? (
+                <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-5 text-center text-xs text-[#765C89]">
+                  No followers yet. When a male user follows your profile, they will appear here.
+                </div>
+              ) : (
+                followers.map((fan) => (
+                  <div
+                    key={fan.id}
+                    className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {fan.avatarUrl ? (
+                        <img
+                          src={fan.avatarUrl}
+                          alt={fan.displayName}
+                          className="w-11 h-11 rounded-full object-cover border border-[#EED9F0] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center shrink-0">
+                          {(fan.displayName || 'F')[0]}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-[#250842] truncate">
+                          {fan.displayName}
+                        </div>
+                        <div className="text-[11px] text-[#7200D7] font-semibold">
+                          Started following you{fan.city ? ` • ${fan.city}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-[#FCE5F4] text-[#F10082] text-[10px] font-extrabold shrink-0">
+                      Follower
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {(live?.viewers || []).length > 0 && (
+              <div className="space-y-2.5">
+                <h2 className="font-display font-bold text-base text-[#301050]">Manage live viewers</h2>
+                {(live?.viewers || []).map((v) => (
+                  <CardRow
+                    key={v.userId}
+                    title={v.name}
+                    subtitle={`${v.activity} • ${v.minutes} min`}
+                    icon={v.name[0]}
+                    onClick={() => navigate('F20', { liveId: live?.id, viewerUserId: v.userId })}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <PrimaryButton onClick={() => navigate('F20', { liveId: live?.id })}>Manage audience</PrimaryButton>
+          {live?.status === 'Live' && (
+            <PrimaryButton onClick={() => navigate('F18', { liveId: live.id })}>
+              Back to Live Stream
+            </PrimaryButton>
+          )}
         </div>
       </MobileShell>
     );
