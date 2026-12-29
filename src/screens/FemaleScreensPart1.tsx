@@ -37,6 +37,7 @@ import {
   Bell,
   PictureInPicture2,
   RotateCw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
 import { useCall } from '../client/CallContext';
@@ -63,6 +64,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const [chatText, setChatText] = useState('');
   const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
+  const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
@@ -1463,60 +1465,79 @@ export const FemaleScreensPart1: React.FC = () => {
 
   if (screenId === 'F18') {
     const live = myLive;
+    const comments = (live?.comments || []).slice(-6);
+    const viewers = live?.viewers || [];
     return (
       <MobileShell dark>
-        <div className="flex-1 flex flex-col justify-between p-4">
-          <h2 className="font-display font-bold text-2xl text-white text-center pt-2">You&apos;re LIVE</h2>
+        <div className="relative flex-1 h-full w-full overflow-hidden bg-[#120422] text-white select-none">
           <div ref={femaleLiveKit.audioContainerRef} className="hidden" />
-          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden bg-[#230D41]">
-            <video
-              ref={femaleLiveKit.localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className={`w-full h-full object-cover min-h-[380px] ${femaleLiveKit.connected && !camOff ? 'block' : 'hidden'}`}
+
+          {/* Full-bleed Live Camera Background (fixed to screen, zero scroll) */}
+          <video
+            ref={femaleLiveKit.localVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`absolute inset-0 w-full h-full object-cover ${femaleLiveKit.connected && !camOff ? 'block' : 'hidden'}`}
+          />
+          {(!femaleLiveKit.connected || camOff) && (
+            <img
+              src={live?.hostAvatar || creator?.avatarUrl || '/assets/jod-logo-stacked.png'}
+              alt="Live broadcast"
+              className="absolute inset-0 w-full h-full object-cover"
             />
-            {(!femaleLiveKit.connected || camOff) && (
-              <img
-                src={live?.hostAvatar || creator?.avatarUrl}
-                alt="Live broadcast"
-                className="w-full h-full object-cover min-h-[380px]"
-              />
-            )}
-            <div className="absolute bottom-3 inset-x-3 bg-[#230D41]/85 backdrop-blur rounded-2xl px-4 py-3 text-white text-center">
-              <div className="font-bold text-sm tabular-nums">
-                {live?.viewerCount.toLocaleString('en-IN') || 1} viewers • {formatDuration(live?.durationSeconds || 0)}
-              </div>
-              <div className="text-xs text-[#FCE5F4] tabular-nums mt-0.5">
-                Gifts: {live?.giftsCoins || 0} coins • Est. ₹{live?.giftEarningsInr || 0}
+          )}
+
+          {/* Top & Bottom subtle legibility gradients */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 via-black/30 to-transparent z-10" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
+
+          {/* Top Floating HUD */}
+          <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 bg-black/45 backdrop-blur-md border border-white/20 rounded-full pl-1.5 pr-3 py-1 min-w-0">
+              {creator?.avatarUrl ? (
+                <img
+                  src={creator.avatarUrl}
+                  alt={creator.displayName}
+                  className="w-8 h-8 rounded-full object-cover border border-white/60 shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] flex items-center justify-center font-bold text-xs shrink-0">
+                  {(creator?.displayName || 'L')[0]}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold truncate leading-tight">
+                  {creator?.displayName || 'Live Host'}
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] text-white/85 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-[#F10082] text-white font-extrabold text-[9px]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                    LIVE
+                  </span>
+                  <span>{formatDuration(live?.durationSeconds || 0)}</span>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="space-y-2.5 pb-2 text-center">
-            <div className="flex justify-center gap-3">
+
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('F19', { liveId: live?.id })}
-                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
-                title="Live audience"
+                onClick={() => setLiveDrawer((d) => (d === 'viewers' ? 'none' : 'viewers'))}
+                className="px-2.5 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-black/65"
+                title="Viewers"
               >
-                <Users className="w-5 h-5" />
+                <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="tabular-nums">{live?.viewerCount ?? 1}</span>
               </button>
               <button
                 type="button"
-                onClick={() => navigate('F20', { liveId: live?.id })}
-                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
-                title="Live moderation"
+                onClick={() => void femaleLiveKit.switchCamera()}
+                className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md border border-white/20 flex items-center justify-center cursor-pointer hover:bg-black/65"
+                title="Flip front/back camera"
+                aria-label="Flip camera"
               >
-                <Radio className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('F21', { liveId: live?.id })}
-                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
-                title="Gifts received"
-              >
-                <Gift className="w-5 h-5" />
+                <RotateCw className="w-4 h-4" />
               </button>
               <button
                 type="button"
@@ -1529,14 +1550,236 @@ export const FemaleScreensPart1: React.FC = () => {
                   }
                   navigate('F22', { liveId: live?.id });
                 }}
-                className="w-12 h-12 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer shadow-lg"
                 title="End stream"
+                aria-label="End stream"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="text-sm font-bold text-white">End stream</div>
           </div>
+
+          {/* Bottom Floating Live Comments + Controls */}
+          <div className="absolute bottom-3 inset-x-3 z-20 flex flex-col gap-2.5">
+            {/* Live Chat / Comments Feed */}
+            <div className="max-h-32 overflow-y-auto space-y-1.5 pr-12 pointer-events-none">
+              {live?.commentsMuted && (
+                <div className="inline-block px-2.5 py-1 rounded-full bg-amber-500/30 border border-amber-300/40 text-[10px] font-semibold text-amber-100">
+                  Comments are muted
+                </div>
+              )}
+              {comments.length === 0 ? (
+                <div className="inline-block px-3 py-1.5 rounded-2xl bg-black/35 backdrop-blur-sm text-[11px] text-white/80">
+                  Stream is live! Viewers &amp; gifts will appear here.
+                </div>
+              ) : (
+                comments.map((c) => (
+                  <div
+                    key={c.id}
+                    className="inline-block max-w-full px-3 py-1.5 rounded-2xl bg-black/40 backdrop-blur-sm text-[11.5px] leading-snug"
+                  >
+                    <span className="font-bold text-pink-300 mr-1.5">{c.userName}</span>
+                    <span className="text-white/95">{c.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Bottom Glass Action Bar */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLiveDrawer((d) => (d === 'viewers' ? 'none' : 'viewers'))}
+                  className="h-10 px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center gap-1.5 text-xs font-bold cursor-pointer hover:bg-black/70"
+                >
+                  <Users className="w-4 h-4 text-sky-300" />
+                  <span>Viewers</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiveDrawer((d) => (d === 'settings' ? 'none' : 'settings'))}
+                  className="h-10 px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center gap-1.5 text-xs font-bold cursor-pointer hover:bg-black/70"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-purple-300" />
+                  <span>Settings</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLiveDrawer((d) => (d === 'gifts' ? 'none' : 'gifts'))}
+                className="h-10 px-3.5 rounded-full bg-gradient-to-r from-[#FF0F80]/90 to-[#9B00D7]/90 backdrop-blur-md border border-white/30 flex items-center gap-1.5 text-xs font-extrabold shadow-lg cursor-pointer"
+              >
+                <Gift className="w-4 h-4" />
+                <span className="tabular-nums">₹{live?.giftEarningsInr ?? 0}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Transparent In-Live Viewers & Moderation Drawer */}
+          {liveDrawer === 'viewers' && (
+            <div
+              className="absolute inset-0 z-30 bg-black/40 backdrop-blur-[2px] flex flex-col justify-end"
+              onClick={() => setLiveDrawer('none')}
+            >
+              <div
+                className="rounded-t-3xl bg-[#1A0533]/85 backdrop-blur-xl border-t border-white/25 p-4 space-y-3 max-h-[65%] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-display font-bold text-sm">Live Viewers ({live?.viewerCount ?? 1})</div>
+                    <div className="text-[11px] text-white/75">Manage audience without ending your stream</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLiveDrawer('none')}
+                    className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto space-y-2 pr-1">
+                  {viewers.length === 0 ? (
+                    <div className="text-xs text-white/70 py-4 text-center">
+                      No viewers have joined yet.
+                    </div>
+                  ) : (
+                    viewers.map((v) => (
+                      <div
+                        key={v.userId}
+                        className="rounded-2xl bg-white/10 border border-white/15 px-3 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{v.name}</div>
+                          <div className="text-[10px] text-white/70">{v.blocked ? 'Muted / Blocked' : v.activity || 'Active'}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!live) return;
+                              await api(`/api/live/${live.id}/moderate`, {
+                                method: 'POST',
+                                body: JSON.stringify({ action: 'muteUser', targetUserId: v.userId }),
+                              });
+                              notify(`${v.name} muted`, 'info');
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-bold cursor-pointer"
+                          >
+                            Mute
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!live) return;
+                              await api(`/api/live/${live.id}/moderate`, {
+                                method: 'POST',
+                                body: JSON.stringify({ action: 'kick', targetUserId: v.userId }),
+                              });
+                              notify(`${v.name} removed`, 'info');
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-rose-500/80 text-[10px] font-bold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Transparent In-Live Stream Settings Drawer */}
+          {liveDrawer === 'settings' && (
+            <div
+              className="absolute inset-0 z-30 bg-black/40 backdrop-blur-[2px] flex flex-col justify-end"
+              onClick={() => setLiveDrawer('none')}
+            >
+              <div
+                className="rounded-t-3xl bg-[#1A0533]/85 backdrop-blur-xl border-t border-white/25 p-4 space-y-3"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-display font-bold text-sm">Live Stream Settings</div>
+                  <button
+                    type="button"
+                    onClick={() => setLiveDrawer('none')}
+                    className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setMicMuted((v) => !v)}
+                    className="rounded-2xl bg-white/10 border border-white/15 p-3 flex items-center gap-2.5 text-left cursor-pointer hover:bg-white/15"
+                  >
+                    {micMuted ? <MicOff className="w-4 h-4 text-rose-400" /> : <Mic className="w-4 h-4 text-emerald-400" />}
+                    <div>
+                      <div className="text-xs font-bold">{micMuted ? 'Mic Muted' : 'Mic On'}</div>
+                      <div className="text-[10px] text-white/70">Tap to toggle</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCamOff((v) => !v)}
+                    className="rounded-2xl bg-white/10 border border-white/15 p-3 flex items-center gap-2.5 text-left cursor-pointer hover:bg-white/15"
+                  >
+                    {camOff ? <VideoOff className="w-4 h-4 text-rose-400" /> : <Video className="w-4 h-4 text-emerald-400" />}
+                    <div>
+                      <div className="text-xs font-bold">{camOff ? 'Camera Off' : 'Camera On'}</div>
+                      <div className="text-[10px] text-white/70">Tap to toggle</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void femaleLiveKit.switchCamera()}
+                    className="rounded-2xl bg-white/10 border border-white/15 p-3 flex items-center gap-2.5 text-left cursor-pointer hover:bg-white/15"
+                  >
+                    <RotateCw className="w-4 h-4 text-sky-300" />
+                    <div>
+                      <div className="text-xs font-bold">Flip Camera</div>
+                      <div className="text-[10px] text-white/70">
+                        {femaleLiveKit.facingMode === 'user' ? 'Front' : 'Back'} active
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!live) return;
+                      await api(`/api/live/${live.id}/moderate`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'muteComments' }),
+                      });
+                      notify(live.commentsMuted ? 'Comments unmuted' : 'Comments muted', 'info');
+                    }}
+                    className="rounded-2xl bg-white/10 border border-white/15 p-3 flex items-center gap-2.5 text-left cursor-pointer hover:bg-white/15"
+                  >
+                    <MessageCircle className="w-4 h-4 text-pink-300" />
+                    <div>
+                      <div className="text-xs font-bold">
+                        {live?.commentsMuted ? 'Unmute Chat' : 'Mute Chat'}
+                      </div>
+                      <div className="text-[10px] text-white/70">Viewer comments</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Transparent In-Live Received Gifts Drawer */}
+          <InCallGiftOverlay
+            open={liveDrawer === 'gifts'}
+            onClose={() => setLiveDrawer('none')}
+            mode="received"
+          />
         </div>
       </MobileShell>
     );

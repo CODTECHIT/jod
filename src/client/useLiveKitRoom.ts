@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client';
 import { API_BASE } from './JodContext';
 
@@ -28,8 +28,29 @@ export function useLiveKitRoom({
 
   const [connected, setConnected] = useState(false);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
 
   const canPublish = role === 'host' || role === 'speaker';
+
+  const switchCamera = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room || !connected || !canPublish || !isVideo) return;
+    const nextMode: 'user' | 'environment' = facingMode === 'user' ? 'environment' : 'user';
+    try {
+      const camPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+      if (camPub?.videoTrack) {
+        await camPub.videoTrack.restartTrack({ facingMode: nextMode });
+        if (localVideoRef.current) {
+          camPub.videoTrack.attach(localVideoRef.current);
+        }
+      } else {
+        await room.localParticipant.setCameraEnabled(true, { facingMode: nextMode });
+      }
+      setFacingMode(nextMode);
+    } catch {
+      // Ignore if device has only one camera
+    }
+  }, [connected, canPublish, isVideo, facingMode]);
 
   useEffect(() => {
     const room = roomRef.current;
@@ -138,5 +159,7 @@ export function useLiveKitRoom({
     audioContainerRef,
     connected,
     hasRemoteVideo,
+    facingMode,
+    switchCamera,
   };
 }
