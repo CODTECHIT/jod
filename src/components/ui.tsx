@@ -240,13 +240,11 @@ export const MobileHeader: React.FC<{
         )}
         <h1 className="font-display font-extrabold text-[17px] text-[#250842] truncate">{title}</h1>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
-        {rightSlot || (
-          <span className="w-8 h-8 rounded-full bg-[#F8ECFC] text-[#765C89] flex items-center justify-center">
-            <MoreHorizontal className="w-4 h-4" />
-          </span>
-        )}
-      </div>
+      {rightSlot && (
+        <div className="flex items-center gap-2 shrink-0">
+          {rightSlot}
+        </div>
+      )}
     </header>
   );
 };
