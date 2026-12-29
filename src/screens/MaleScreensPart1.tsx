@@ -79,6 +79,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [selectedGiftId, setSelectedGiftId] = useState('g-rose');
   const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, rtc: maleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
+  const [showLiveGifts, setShowLiveGifts] = useState(false);
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
@@ -2365,44 +2366,90 @@ export const MaleScreensPart1: React.FC = () => {
   if (screenId === 'M29') {
     const live = db?.liveStreams.find((l) => l.id === params.liveId) || liveStreams[0];
     const viewRate = getRate('live_viewing')?.maleCoinsPerMin ?? 5;
+    const hostCreator = approvedCreators.find((c) => c.id === live?.hostId || c.displayName === live?.hostName);
+    const hostImg = live?.hostAvatar || hostCreator?.avatarUrl;
     return (
       <MobileShell dark>
-        <div className="flex-1 flex flex-col justify-between p-4">
-          <h2 className="font-display font-bold text-xl text-white text-center pt-2">
-            {live?.hostName} • LIVE
-          </h2>
-
+        <div className="relative flex-1 h-full w-full overflow-hidden bg-[#120422] text-white select-none">
           <div ref={maleLiveKit.audioContainerRef} className="hidden" />
-          <div className="relative flex-1 my-3 rounded-3xl overflow-hidden bg-[#230D41]">
-            <video
-              ref={maleLiveKit.remoteVideoRef}
-              autoPlay
-              playsInline
-              className={`w-full h-full object-cover min-h-[380px] ${maleLiveKit.hasRemoteVideo ? 'block' : 'hidden'}`}
-            />
-            {!maleLiveKit.hasRemoteVideo && (
+
+          {/* Full-bleed Live Video (fixed to screen, zero scroll) */}
+          <video
+            ref={maleLiveKit.remoteVideoRef}
+            autoPlay
+            playsInline
+            className={`absolute inset-0 w-full h-full object-cover ${maleLiveKit.hasRemoteVideo ? 'block' : 'hidden'}`}
+          />
+          {!maleLiveKit.hasRemoteVideo && (
+            hostImg ? (
               <img
-                src={live?.hostAvatar}
+                src={hostImg}
                 alt={live?.hostName}
-                className="w-full h-full object-cover min-h-[380px]"
+                className="absolute inset-0 w-full h-full object-cover"
               />
-            )}
-            <div className="absolute top-3 right-3 w-12 h-16 rounded-2xl bg-[#230D41]/85 flex items-center justify-center">
-              <span className="w-7 h-7 rounded-full bg-white text-[#7200D7] font-bold text-xs flex items-center justify-center">
-                {(maleUser?.displayName || 'R')[0]}
-              </span>
+            ) : (
+              <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-[#3B0054] via-[#7200D7] to-[#120422] flex items-center justify-center font-display font-extrabold text-6xl text-white/35">
+                {(live?.hostName || 'L')[0]}
+              </div>
+            )
+          )}
+
+          {/* Top & Bottom subtle legibility gradients */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 via-black/30 to-transparent z-10" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/85 via-black/45 to-transparent z-10" />
+
+          {/* Top Floating HUD */}
+          <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 bg-black/45 backdrop-blur-md border border-white/20 rounded-full pl-1.5 pr-3 py-1 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] flex items-center justify-center font-bold text-xs shrink-0">
+                {(live?.hostName || 'L')[0]}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold truncate leading-tight">
+                  {live?.hostName || 'Live Host'}
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] text-white/85 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-1.5 rounded-full bg-[#F10082] text-white font-extrabold text-[9px]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                    LIVE
+                  </span>
+                  <span>{viewRate} coins/min</span>
+                </div>
+              </div>
             </div>
-            <div className="absolute bottom-3 inset-x-3 bg-[#230D41]/85 backdrop-blur rounded-2xl p-3 text-white space-y-1.5">
-              <div className="text-xs font-bold text-[#FCE5F4]">
-                {live?.viewerCount.toLocaleString('en-IN')} watching • Viewing: {viewRate} coins/min
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="px-2.5 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-xs font-bold flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="tabular-nums">{live?.viewerCount ?? 1}</span>
               </div>
-              <div className="max-h-20 overflow-y-auto space-y-1 text-xs">
-                {(live?.comments || []).slice(-3).map((c) => (
-                  <div key={c.id}>
-                    <span className="font-bold text-pink-300">{c.userName}:</span> {c.text}
-                  </div>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('M27')}
+                className="w-8 h-8 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer shadow-lg"
+                title="Leave live"
+                aria-label="Leave live"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Floating Live Comments + Gift & Comment Bar */}
+          <div className="absolute bottom-3 inset-x-3 z-20 flex flex-col gap-2">
+            <div className="max-h-32 overflow-y-auto space-y-1.5 pr-4">
+              {(live?.comments || []).slice(-5).map((c) => (
+                <div
+                  key={c.id}
+                  className="inline-block max-w-full px-3 py-1.5 rounded-2xl bg-black/45 backdrop-blur-sm text-[11.5px] leading-snug"
+                >
+                  <span className="font-bold text-pink-300 mr-1.5">{c.userName}</span>
+                  <span className="text-white/95">{c.text}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -2417,43 +2464,44 @@ export const MaleScreensPart1: React.FC = () => {
                     notify(err.message, 'error');
                   }
                 }}
-                className="flex gap-2 pt-1"
+                className="flex-1 flex items-center gap-1.5 bg-black/50 backdrop-blur-md border border-white/20 rounded-full p-1 pl-3"
               >
                 <input
                   type="text"
                   value={liveComment}
                   onChange={(e) => setLiveComment(e.target.value)}
                   placeholder="Say something nice..."
-                  className="flex-1 bg-white/15 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-white/70 focus:outline-none"
+                  className="flex-1 bg-transparent text-xs text-white placeholder:text-white/70 focus:outline-none min-w-0"
                 />
-                <button type="submit" className="px-3 py-1.5 rounded-xl bg-[#F10082] text-xs font-bold cursor-pointer">
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-full bg-[#F10082] text-xs font-bold cursor-pointer shrink-0"
+                >
                   Send
                 </button>
               </form>
+              <button
+                type="button"
+                onClick={() => setShowLiveGifts(true)}
+                className="h-10 px-3.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] border border-white/30 flex items-center gap-1.5 text-xs font-extrabold shadow-lg cursor-pointer shrink-0"
+                title="Send live gift"
+              >
+                <Gift className="w-4 h-4" />
+                <span>Gift</span>
+              </button>
             </div>
           </div>
 
-          <div className="space-y-2.5 pb-2 text-center">
-            <div className="flex justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => navigate('M30', { liveId: live?.id, creatorId: live?.hostId })}
-                className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"
-                title="Send live gift"
-              >
-                <Gift className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('M27')}
-                className="w-12 h-12 rounded-full bg-[#F10082] flex items-center justify-center cursor-pointer"
-                title="Leave live"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="text-sm font-bold text-white">Leave live</div>
-          </div>
+          {/* Transparent In-Live Gift Drawer (stays inside M29 without exiting stream) */}
+          <InCallGiftOverlay
+            open={showLiveGifts}
+            onClose={() => setShowLiveGifts(false)}
+            mode="send"
+            receiverId={live?.hostId}
+            receiverName={live?.hostName}
+            context="Live"
+            liveId={live?.id}
+          />
         </div>
       </MobileShell>
     );
