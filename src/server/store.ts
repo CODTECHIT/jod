@@ -828,7 +828,9 @@ class JodPgStore {
       sessions: s.sessions.filter((ses) => ses.maleId === uid || ses.femaleId === uid),
       conversations: myConvs,
       messages: s.messages.filter((m) => myConvIds.has(m.conversationId)),
-      liveStreams: s.liveStreams.filter((l) => l.status === 'Live' || l.hostId === uid),
+      liveStreams: s.liveStreams.filter(
+        (l) => l.status === 'Live' || l.hostId === uid || (l.viewers || []).some((v) => v.userId === uid)
+      ),
       groupRooms: s.groupRooms.filter((g) => g.status === 'Active' || g.hostId === uid),
       coinLedger: s.coinLedger.filter((c) => c.userId === uid),
       earningLedger: s.earningLedger.filter((e) => e.creatorId === uid),

@@ -141,9 +141,9 @@ export const MaleScreensPart1: React.FC = () => {
     [db, params.requestId]
   );
 
-  // Auto-refresh live streams while viewing M27
+  // Auto-refresh live streams while viewing M27 or M29
   useEffect(() => {
-    if (screenId !== 'M27') return;
+    if (screenId !== 'M27' && screenId !== 'M29') return;
     void refreshState();
     const timer = window.setInterval(() => {
       void refreshState();
@@ -916,8 +916,33 @@ export const MaleScreensPart1: React.FC = () => {
                   <span>• {(selectedCreator.languages || ['English', 'Hindi']).join(', ')}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xs text-amber-300 text-xs font-extrabold shrink-0">
-                <Star className="w-3.5 h-3.5 fill-amber-300" /> {selectedCreator.rating.toFixed(1)}
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api('/api/users/favourite', {
+                      method: 'POST',
+                      body: JSON.stringify({ targetId: selectedCreator.id }),
+                    });
+                    notify(
+                      isFav
+                        ? `Unfollowed ${selectedCreator.displayName}`
+                        : `Following ${selectedCreator.displayName}! You will be notified when she goes Live or Online.`,
+                      'success'
+                    );
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow ${
+                    isFav
+                      ? 'bg-white text-[#7200D7]'
+                      : 'bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white border border-white/40'
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-[#F10082] text-[#F10082]' : ''}`} />
+                  <span>{isFav ? 'Following' : 'Follow'}</span>
+                </button>
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xs text-amber-300 text-xs font-extrabold">
+                  <Star className="w-3.5 h-3.5 fill-amber-300" /> {selectedCreator.rating.toFixed(1)}
+                </div>
               </div>
             </div>
           </div>
@@ -2473,13 +2498,20 @@ export const MaleScreensPart1: React.FC = () => {
 
   if (screenId === 'M29') {
     const live = db?.liveStreams.find((l) => l.id === params.liveId) || liveStreams[0];
-    if (live && live.status !== 'Live') {
+    if (!live || live.status !== 'Live') {
       return (
         <MobileShell bottomNav={<MaleBottomNav active="live" />}>
           <MaleBrandHeader />
           <div className="p-5 flex-1 flex flex-col justify-center items-center text-center gap-4">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Live stream ended</h2>
-            <p className="text-xs text-[#6B5082]">{live.hostName} has ended this broadcast.</p>
+            <div className="w-16 h-16 rounded-3xl bg-[#FCE5F4] text-[#F10082] flex items-center justify-center shadow-sm">
+              <Radio className="w-8 h-8" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-xl text-[#301050]">Live stream has ended</h2>
+              <p className="text-xs text-[#6B5082] mt-1">
+                {live?.hostName ? `${live.hostName} has ended this broadcast.` : 'This broadcast is no longer live.'}
+              </p>
+            </div>
             <PrimaryButton onClick={() => navigate('M27')}>Back to Live Streams</PrimaryButton>
           </div>
         </MobileShell>
