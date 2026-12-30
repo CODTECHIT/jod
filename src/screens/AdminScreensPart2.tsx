@@ -2956,44 +2956,59 @@ export const AdminScreensPart2: React.FC = () => {
             <div className="text-xs font-bold text-[#301050]">
               Allowed Pages &amp; Data Access ({staffPages.length} selected)
             </div>
-            <div className="grid md:grid-cols-2 gap-3">
-              {ADMIN_PERMISSION_SECTIONS.map((sec) => {
+            <div className="space-y-2.5">
+              {ADMIN_PERMISSION_SECTIONS.map((sec, idx) => {
                 const isOpen = Boolean(openPermSections[sec.section]);
                 const selectedInSec = sec.pages.filter((p) => staffPages.includes(p)).length;
                 const allInSec = selectedInSec === sec.pages.length;
+                const accentGradients = [
+                  'from-[#FF0F80] to-[#C600A8]',
+                  'from-[#7200D7] to-[#4A0096]',
+                  'from-[#10B981] to-[#059669]',
+                  'from-[#F59E0B] to-[#D97706]',
+                ];
                 return (
                   <div
                     key={sec.section}
-                    className="rounded-2xl border border-[#EED9F0] bg-white overflow-hidden"
+                    className="rounded-2xl border border-[#EED9F0] bg-white shadow-[0_4px_14px_rgba(48,16,80,0.04)] overflow-hidden transition"
                   >
-                    <div className="px-4 py-3 bg-[#FAF1FC] flex items-center justify-between gap-2">
+                    <div className="px-4 py-3 bg-gradient-to-r from-[#FFF6FC] via-[#FAF1FC] to-white flex items-center justify-between gap-2.5">
                       <button
                         type="button"
                         onClick={() =>
                           setOpenPermSections((prev) => ({ ...prev, [sec.section]: !prev[sec.section] }))
                         }
-                        className="flex items-center gap-2 text-left flex-1 cursor-pointer"
+                        className="flex items-center gap-2.5 text-left flex-1 cursor-pointer min-w-0"
                       >
-                        <span className="font-display font-bold text-xs text-[#301050]">{sec.section}</span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-[#7200D7] border border-[#EED9F0]">
-                          {selectedInSec}/{sec.pages.length}
+                        <span
+                          className={`w-7 h-7 rounded-xl bg-gradient-to-br ${accentGradients[idx % accentGradients.length]} text-white font-display font-extrabold text-xs flex items-center justify-center shadow-xs shrink-0`}
+                        >
+                          {idx + 1}
                         </span>
-                        <span className="text-xs text-[#7200D7] ml-auto">{isOpen ? '▲' : '▼'}</span>
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-[13px] text-[#250842] truncate">{sec.section}</div>
+                          <div className="text-[10.5px] text-[#765C89]">
+                            {selectedInSec} of {sec.pages.length} pages enabled
+                          </div>
+                        </div>
+                        <span className="ml-auto px-2.5 py-0.5 rounded-full bg-white border border-[#EED9F0] text-[11px] font-bold text-[#7200D7] shrink-0">
+                          {isOpen ? 'Hide ▲' : 'Pages ▼'}
+                        </span>
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleSectionAll(sec.pages)}
-                        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer shrink-0 transition ${
                           allInSec
-                            ? 'bg-[#7200D7] text-white'
-                            : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                            ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                            : 'bg-white border border-[#EED9F0] text-[#52356B] hover:border-[#F10082]'
                         }`}
                       >
-                        {allInSec ? 'Clear' : 'All'}
+                        {allInSec ? 'Clear all' : 'Select all'}
                       </button>
                     </div>
                     {isOpen && (
-                      <div className="p-3 flex flex-wrap gap-1.5">
+                      <div className="p-3.5 border-t border-[#F4E6F8] bg-[#FFFDFE] flex flex-wrap gap-2">
                         {sec.pages.map((pg) => {
                           const active = staffPages.includes(pg);
                           return (
@@ -3001,10 +3016,10 @@ export const AdminScreensPart2: React.FC = () => {
                               key={pg}
                               type="button"
                               onClick={() => toggleStaffPage(pg)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                                 active
-                                  ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
-                                  : 'bg-[#FFF5FA] border border-[#EED9F0] text-[#52356B]'
+                                  ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-sm'
+                                  : 'bg-white border border-[#EED9F0] text-[#52356B] hover:border-[#F10082]/60'
                               }`}
                             >
                               {active ? '✓ ' : '+ '}
@@ -3104,29 +3119,47 @@ export const AdminScreensPart2: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div className="grid md:grid-cols-2 gap-3">
-                {ADMIN_PERMISSION_SECTIONS.map((sec) => {
+              <div className="space-y-2.5">
+                {ADMIN_PERMISSION_SECTIONS.map((sec, idx) => {
                   const isOpen = Boolean(openPermSections[sec.section]);
                   const selectedInSec = sec.pages.filter((p) => currentAllowed.includes(p)).length;
+                  const accentGradients = [
+                    'from-[#FF0F80] to-[#C600A8]',
+                    'from-[#7200D7] to-[#4A0096]',
+                    'from-[#10B981] to-[#059669]',
+                    'from-[#F59E0B] to-[#D97706]',
+                  ];
                   return (
-                    <div key={sec.section} className="rounded-2xl border border-[#EED9F0] bg-white overflow-hidden">
+                    <div
+                      key={sec.section}
+                      className="rounded-2xl border border-[#EED9F0] bg-white shadow-[0_4px_14px_rgba(48,16,80,0.04)] overflow-hidden"
+                    >
                       <button
                         type="button"
                         onClick={() =>
                           setOpenPermSections((prev) => ({ ...prev, [sec.section]: !prev[sec.section] }))
                         }
-                        className="w-full px-4 py-3 bg-[#FAF1FC] flex items-center justify-between gap-2 text-left cursor-pointer"
+                        className="w-full px-4 py-3 bg-gradient-to-r from-[#FFF6FC] via-[#FAF1FC] to-white flex items-center justify-between gap-2.5 text-left cursor-pointer"
                       >
-                        <span className="font-display font-bold text-xs text-[#301050]">{sec.section}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-[#7200D7] border border-[#EED9F0]">
-                            {selectedInSec}/{sec.pages.length}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl bg-gradient-to-br ${accentGradients[idx % accentGradients.length]} text-white font-display font-extrabold text-xs flex items-center justify-center shadow-xs shrink-0`}
+                          >
+                            {idx + 1}
                           </span>
-                          <span className="text-xs text-[#7200D7]">{isOpen ? '▲' : '▼'}</span>
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-[13px] text-[#250842] truncate">{sec.section}</div>
+                            <div className="text-[10.5px] text-[#765C89]">
+                              {selectedInSec} of {sec.pages.length} pages enabled
+                            </div>
+                          </div>
                         </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#EED9F0] text-[11px] font-bold text-[#7200D7] shrink-0">
+                          {isOpen ? 'Hide ▲' : 'Pages ▼'}
+                        </span>
                       </button>
                       {isOpen && (
-                        <div className="p-3 flex flex-wrap gap-1.5">
+                        <div className="p-3.5 border-t border-[#F4E6F8] bg-[#FFFDFE] flex flex-wrap gap-2">
                           {sec.pages.map((pg) => {
                             const hasAccess = currentAllowed.includes(pg);
                             return (
@@ -3134,10 +3167,10 @@ export const AdminScreensPart2: React.FC = () => {
                                 key={pg}
                                 type="button"
                                 onClick={() => toggleMemberPage(pg)}
-                                className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                                   hasAccess
-                                    ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
-                                    : 'bg-[#FFF5FA] border border-[#EED9F0] text-[#52356B]'
+                                    ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-sm'
+                                    : 'bg-white border border-[#EED9F0] text-[#52356B] hover:border-[#F10082]/60'
                                 }`}
                               >
                                 {hasAccess ? '✓ ' : '+ '}
