@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, ShieldCheck, Upload } from 'lucide-react';
 import { useJod } from '../client/JodContext';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
@@ -48,6 +48,7 @@ export const OnboardingScreens: React.FC = () => {
   const [regLocationLabel, setRegLocationLabel] = useState<string | undefined>('Hyderabad, Telangana, India');
   const [regLangs, setRegLangs] = useState<string[]>(['Telugu']);
   const [otpDigits, setOtpDigits] = useState<string[]>(['1', '2', '3', '4', '5', '6']);
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [resendSec, setResendSec] = useState(28);
   const [resetOtp, setResetOtp] = useState('');
   const [newPass, setNewPass] = useState('');
@@ -156,7 +157,7 @@ export const OnboardingScreens: React.FC = () => {
       setPortalAuth(role, res.token, res.user.id);
       setOtpDigits(['', '', '', '', '', '']);
       notify('Account created! Enter the verification code sent to your email.', 'success');
-      navigate('O07', { role });
+      navigate('O08', { role });
     } catch (err: any) {
       setErrorMsg(err.message);
     } finally {
@@ -518,22 +519,17 @@ export const OnboardingScreens: React.FC = () => {
     );
   }
 
-  // O07 • Mobile OTP & O08 • Email verification
+  // O07 / O08 • Email verification (Mobile OTP removed)
   if (screenId === 'O07' || screenId === 'O08') {
-    const isEmail = screenId === 'O08';
-    const previewCode = isEmail ? params.previewEmailOtp : params.previewMobileOtp;
+    const previewCode = params.previewEmailOtp;
     return (
       <MobileShell>
-        <MobileHeader title={isEmail ? 'Email verification' : 'Mobile OTP'} />
+        <MobileHeader title="Email verification" />
         <div className="flex-1 flex flex-col justify-between p-5">
           <div>
-            <h2 className="font-display font-bold text-2xl text-[#301050]">
-              {isEmail ? 'Verify your email' : 'Verify your mobile'}
-            </h2>
+            <h2 className="font-display font-bold text-2xl text-[#301050]">Verify your email</h2>
             <p className="text-sm text-[#765C89] mt-1">
-              {isEmail
-                ? `Code sent to ${onboardingUser?.email || 'your registered email'}`
-                : `Code sent to ${onboardingUser?.mobile || '+91 •••• 4821'}`}
+              Code sent to {onboardingUser?.email || regEmail || 'your registered email'}
             </p>
 
             {previewCode && (
@@ -546,13 +542,58 @@ export const OnboardingScreens: React.FC = () => {
               {otpDigits.map((d, idx) => (
                 <input
                   key={idx}
+                  ref={(el) => {
+                    otpRefs.current[idx] = el;
+                  }}
                   type="text"
-                  maxLength={1}
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  maxLength={6}
                   value={d}
                   onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '');
+                    if (!digits) {
+                      const next = [...otpDigits];
+                      next[idx] = '';
+                      setOtpDigits(next);
+                      return;
+                    }
+                    if (digits.length > 1) {
+                      const next = [...otpDigits];
+                      for (let i = 0; i < digits.length && idx + i < 6; i++) {
+                        next[idx + i] = digits[i];
+                      }
+                      setOtpDigits(next);
+                      const focusIdx = Math.min(5, idx + digits.length - 1);
+                      otpRefs.current[focusIdx]?.focus();
+                      return;
+                    }
                     const next = [...otpDigits];
-                    next[idx] = e.target.value.replace(/\D/g, '');
+                    next[idx] = digits;
                     setOtpDigits(next);
+                    if (idx < 5) {
+                      otpRefs.current[idx + 1]?.focus();
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
+                      e.preventDefault();
+                      const next = [...otpDigits];
+                      next[idx - 1] = '';
+                      setOtpDigits(next);
+                      otpRefs.current[idx - 1]?.focus();
+                    }
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                    if (!pasted) return;
+                    e.preventDefault();
+                    const next = ['', '', '', '', '', ''];
+                    for (let i = 0; i < pasted.length; i++) {
+                      next[i] = pasted[i];
+                    }
+                    setOtpDigits(next);
+                    otpRefs.current[Math.min(5, pasted.length - 1)]?.focus();
                   }}
                   className="h-14 bg-white border border-[#EED9F0] rounded-2xl text-center text-lg font-bold text-[#7200D7] focus:outline-none focus:border-[#F10082]"
                 />
@@ -560,26 +601,7 @@ export const OnboardingScreens: React.FC = () => {
             </div>
 
             <div className="text-xs text-[#765C89]">
-              {isEmail ? (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await api('/api/auth/resend-otp', {
-                        method: 'POST',
-                        portalOverride: 'onboarding',
-                        body: JSON.stringify({ channel: 'email' }),
-                      });
-                      notify('Verification code resent to your email', 'success');
-                    } catch (err: any) {
-                      notify(err?.message || 'Unable to resend code', 'error');
-                    }
-                  }}
-                  className="text-[#7200D7] font-semibold hover:underline cursor-pointer"
-                >
-                  Resend verification code
-                </button>
-              ) : resendSec > 0 ? (
+              {resendSec > 0 ? (
                 `Resend code in 00:${String(resendSec).padStart(2, '0')}`
               ) : (
                 <button
@@ -589,17 +611,17 @@ export const OnboardingScreens: React.FC = () => {
                       await api('/api/auth/resend-otp', {
                         method: 'POST',
                         portalOverride: 'onboarding',
-                        body: JSON.stringify({ channel: 'mobile' }),
+                        body: JSON.stringify({ channel: 'email' }),
                       });
                       setResendSec(28);
-                      notify('New verification code sent to your email!', 'success');
+                      notify('Verification code resent to your email!', 'success');
                     } catch (err: any) {
                       notify(err?.message || 'Unable to resend code', 'error');
                     }
                   }}
-                  className="text-[#F10082] font-semibold hover:underline cursor-pointer"
+                  className="text-[#7200D7] font-semibold hover:underline cursor-pointer"
                 >
-                  Resend code now
+                  Resend verification code
                 </button>
               )}
             </div>
@@ -611,8 +633,8 @@ export const OnboardingScreens: React.FC = () => {
             )}
           </div>
 
-          <PrimaryButton disabled={busy} onClick={() => handleVerifyOtp(isEmail ? 'email' : 'mobile')}>
-            {busy ? 'Verifying...' : isEmail ? 'Verify email' : 'Verify OTP'}
+          <PrimaryButton disabled={busy} onClick={() => handleVerifyOtp('email')}>
+            {busy ? 'Verifying...' : 'Verify email'}
           </PrimaryButton>
         </div>
       </MobileShell>
