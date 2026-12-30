@@ -277,10 +277,17 @@ export const IncomingCallOverlay: React.FC = () => {
           }
           setBannerSwipe({ x: dx, y: dy });
         }}
-        onPointerUp={() => {
-          const moved = bannerSwipeRef.current?.moved;
+        onPointerUp={(e) => {
+          if ((e.target as HTMLElement).closest('button') || !bannerSwipeRef.current) {
+            bannerSwipeRef.current = null;
+            setBannerSwipe({ x: 0, y: 0 });
+            return;
+          }
+          const dx = e.clientX - bannerSwipeRef.current.startX;
+          const dy = e.clientY - bannerSwipeRef.current.startY;
+          const moved = bannerSwipeRef.current.moved;
           bannerSwipeRef.current = null;
-          if (Math.abs(bannerSwipe.x) > 55 || bannerSwipe.y < -30) {
+          if (Math.abs(dx) > 40 || dy < -25) {
             dismissBannerAlerts();
             return;
           }
