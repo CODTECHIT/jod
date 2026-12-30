@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -37,6 +37,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useJod } from '../client/JodContext';
+import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import {
   CardRow,
   formatNotificationTime,
@@ -80,6 +81,27 @@ export const MaleScreensPart2: React.FC = () => {
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketDesc, setTicketDesc] = useState('');
   const [ticketReply, setTicketReply] = useState('');
+  const [editName, setEditName] = useState(maleUser?.displayName || '');
+  const [editBio, setEditBio] = useState(maleUser?.bio || '');
+  const [editCity, setEditCity] = useState(maleUser?.city || '');
+  const [editLat, setEditLat] = useState<number | undefined>(maleUser?.latitude);
+  const [editLng, setEditLng] = useState<number | undefined>(maleUser?.longitude);
+  const [editLocationLabel, setEditLocationLabel] = useState(maleUser?.locationLabel || '');
+  const [editLanguages, setEditLanguages] = useState((maleUser?.languages || []).join(', '));
+  const [editInterests, setEditInterests] = useState((maleUser?.interests || []).join(', '));
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (!maleUser) return;
+    setEditName(maleUser.displayName || '');
+    setEditBio(maleUser.bio || '');
+    setEditCity(maleUser.city || '');
+    setEditLat(maleUser.latitude);
+    setEditLng(maleUser.longitude);
+    setEditLocationLabel(maleUser.locationLabel || '');
+    setEditLanguages((maleUser.languages || []).join(', '));
+    setEditInterests((maleUser.interests || []).join(', '));
+  }, [maleUser?.id, screenId]);
 
   const coinBalance = maleUser ? Math.floor(maleUser.purchasedCoins + maleUser.bonusCoins) : 0;
   const approvedCreators = useMemo(
@@ -926,35 +948,148 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M52') {
-    const previewUrl = params.avatarUrl || maleUser?.aiAvatarUrl || '/src/assets/images/profile_priya_1797869166092.jpg';
-    const styleName = params.style || maleUser?.aiAvatarStyle || selectedStyle;
+    const profileImg = maleUser?.avatarUrl || maleUser?.photos?.[0] || '';
+    const handleSaveProfile = async () => {
+      setSavingProfile(true);
+      try {
+        await api('/api/users/profile', {
+          method: 'PATCH',
+          portalOverride: 'male',
+          body: JSON.stringify({
+            displayName: editName.trim() || maleUser?.displayName,
+            bio: editBio.trim(),
+            city: editCity.trim() || maleUser?.city,
+            latitude: editLat,
+            longitude: editLng,
+            locationLabel: editLocationLabel,
+            languages: editLanguages
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            interests: editInterests
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          }),
+        });
+        notify('Profile updated!', 'success');
+        navigate('M48');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to update profile', 'error');
+      } finally {
+        setSavingProfile(false);
+      }
+    };
+
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
-        <MobileHeader title="AI avatar preview" />
+        <MobileHeader title="Edit profile" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Preview avatar</h2>
-            <div className="relative rounded-3xl overflow-hidden aspect-[4/3]">
-              <img src={previewUrl} alt="AI avatar preview" className="w-full h-full object-cover" />
-              <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white text-[#7200D7] text-xs font-bold">
-                AI-generated
-              </span>
+          <div className="space-y-3.5">
+            {/* Profile Photo */}
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {profileImg ? (
+                  <img
+                    src={profileImg}
+                    alt={maleUser?.displayName || 'Profile'}
+                    className="w-16 h-16 rounded-full object-cover border-2 border-[#EED9F0] shrink-0"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-2xl flex items-center justify-center shrink-0">
+                    {(maleUser?.displayName || 'U')[0]}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="font-display font-bold text-sm text-[#250842]">Profile Photo</div>
+                  <div className="text-[11px] text-[#6B5082]">
+                    {maleUser?.photos?.length ? `${maleUser.photos.length} photo(s) uploaded` : 'No photo uploaded'}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 shrink-0">
+                <label className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold text-center cursor-pointer shadow-xs">
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        notify('Uploading photo...', 'info');
+                        const url = await uploadMedia(file, 'avatars', 'male');
+                        const nextPhotos = [url, ...(maleUser?.photos || []).filter((p) => p !== url)];
+                        await api('/api/users/profile', {
+                          method: 'PATCH',
+                          portalOverride: 'male',
+                          body: JSON.stringify({ avatarUrl: url, photos: nextPhotos }),
+                        });
+                        notify('Profile photo updated!', 'success');
+                      } catch (err: any) {
+                        notify(err?.message || 'Unable to upload photo', 'error');
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => navigate('M53')}
+                  className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
+                >
+                  All Photos
+                </button>
+              </div>
             </div>
-            <div className="text-sm font-bold text-[#301050]">AI-generated image • Label visible</div>
-            <KeyValueRow label="Style" value={styleName} />
-            <KeyValueRow label="Usage" value="Optional profile image" />
+
+            <FormInput
+              label="Full name / Display name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="Enter your name"
+            />
+
+            <CityAutocompleteInput
+              label="City / Location"
+              value={editCity}
+              onChangeText={setEditCity}
+              onSelectLocation={(loc) => {
+                setEditCity(loc.city || '');
+                setEditLat(loc.latitude);
+                setEditLng(loc.longitude);
+                setEditLocationLabel(loc.label || '');
+              }}
+            />
+
+            <div>
+              <label className="block text-xs font-bold text-[#301050] mb-1.5">Bio</label>
+              <textarea
+                rows={3}
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                placeholder="Tell people a bit about yourself..."
+                className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-2xl px-4 py-3 text-sm text-[#301050] transition"
+              />
+            </div>
+
+            <FormInput
+              label="Languages (comma separated)"
+              value={editLanguages}
+              onChange={(e) => setEditLanguages(e.target.value)}
+              placeholder="English, Hindi, Telugu"
+            />
+
+            <FormInput
+              label="Interests (comma separated)"
+              value={editInterests}
+              onChange={(e) => setEditInterests(e.target.value)}
+              placeholder="Music, Travel, Movies"
+            />
           </div>
-          <PrimaryButton
-            onClick={async () => {
-              await api('/api/users/ai-avatar', {
-                method: 'POST',
-                body: JSON.stringify({ styleName, apply: true }),
-              });
-              notify('AI-generated avatar applied with visible label', 'success');
-              navigate('M48');
-            }}
-          >
-            Use avatar
+          <PrimaryButton disabled={savingProfile} onClick={handleSaveProfile}>
+            {savingProfile ? 'Saving...' : 'Save profile'}
           </PrimaryButton>
         </div>
       </MobileShell>
