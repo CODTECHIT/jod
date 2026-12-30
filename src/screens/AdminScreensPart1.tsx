@@ -16,7 +16,9 @@ import { JOD_LANGUAGES, normalizeLanguageList } from '../shared/languages';
 import {
   AdminDataTable,
   AdminLayout,
+  canStaffAccessScreen,
   FormInput,
+  getFirstAllowedAdminScreen,
   GiftIcon,
   JodLogo,
   OutlineButton,
@@ -72,7 +74,7 @@ const GIFT_LINKS = [
 ];
 
 export const AdminScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb, uploadMedia } = useJod();
+  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb, uploadMedia, adminUser } = useJod();
 
   // Add / Edit user & creator inline drawers
   const [showAddMale, setShowAddMale] = useState(false);
@@ -321,7 +323,7 @@ export const AdminScreensPart1: React.FC = () => {
         }
         setPortalAuth('admin', res.token, res.user.id);
         notify('Welcome to JOD Admin Console.', 'success');
-        navigate('A03');
+        navigate(getFirstAllowedAdminScreen(res.user));
       } catch (err: any) {
         notify(err.message || 'Invalid admin credentials', 'error');
       }
@@ -604,7 +606,7 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Active chats', value: String(activeChats), icon: MessageCircle, to: 'A19', bg: 'from-[#FF2E93] to-[#C60098]' },
       { label: 'Active video calls', value: String(activeVideoCalls), icon: Video, to: 'A22', bg: 'from-[#3B82F6] to-[#1D4ED8]' },
       { label: 'Active live streams', value: String(activeLives), icon: Radio, to: 'A26', bg: 'from-[#F97316] to-[#EA580C]' },
-    ];
+    ].filter((k) => canStaffAccessScreen(adminUser, k.to));
 
     const liveVideo = db.sessions.filter((s) => s.serviceType === 'video_call').reduce((s, x) => s + x.femaleEarningsInr, 0);
     const liveAudio = db.sessions.filter((s) => s.serviceType === 'audio_call').reduce((s, x) => s + x.femaleEarningsInr, 0);

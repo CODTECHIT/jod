@@ -804,6 +804,103 @@ export const ADMIN_PERMISSION_SECTIONS: Array<{
   },
 ];
 
+export const ADMIN_SCREEN_TO_PERMISSION: Record<string, string> = {
+  A04: 'Male Profiles',
+  A05: 'Male Profiles',
+  A06: 'Female Profiles',
+  A07: 'Female Profiles',
+  A08: 'Profile Verifications',
+  A09: 'Profile Verifications',
+  A10: 'Female Profiles',
+  A11: 'Female Profiles',
+  A12: 'Female Profiles',
+  A13: 'Pricing & Commission',
+  A14: 'Pricing & Commission',
+  A15: 'Pricing & Commission',
+  A16: 'Pricing & Commission',
+  A17: 'Recharge Packages',
+  A18: 'Recharge Packages',
+  A19: 'Chats',
+  A20: 'Chats',
+  A21: 'Audio Calls',
+  A22: 'Video Calls',
+  A23: 'Video Calls',
+  A24: 'Random Connect',
+  A25: 'Random Connect',
+  A26: 'Live Streaming',
+  A27: 'Live Streaming',
+  A28: 'Live Streaming',
+  A29: 'Groups & Community',
+  A30: 'Groups & Community',
+  A31: 'Groups & Community',
+  A32: 'Virtual Gifts',
+  A33: 'Virtual Gifts',
+  A34: 'Virtual Gifts',
+  A35: 'Virtual Gifts',
+  A36: 'Banners & Offers',
+  A37: 'Banners & Offers',
+  A38: 'Banners & Offers',
+  A39: 'Banners & Offers',
+  A40: 'Female Earnings',
+  A41: 'Female Earnings',
+  A42: 'Female Earnings',
+  A43: 'Withdrawal Requests',
+  A44: 'Withdrawal Requests',
+  A45: 'Withdrawal Requests',
+  A46: 'Withdrawal Requests',
+  A47: 'Revenue Management',
+  A48: 'Transactions',
+  A49: 'Transactions',
+  A50: 'Transactions',
+  A51: 'Wallet Management',
+  A52: 'Wallet Management',
+  A53: 'Wallet Management',
+  A54: 'Wallet Management',
+  A55: 'Transactions',
+  A56: 'Transactions',
+  A57: 'Reports & Complaints',
+  A58: 'Reports & Complaints',
+  A59: 'Customer Support',
+  A60: 'Customer Support',
+  A61: 'Banners & Offers',
+  A62: 'Banners & Offers',
+  A63: 'Notifications',
+  A64: 'Notifications',
+  A65: 'Download Reports',
+  A66: 'Staff Management',
+  A67: 'Staff Management',
+  A68: 'Staff Management',
+  A69: 'Staff Management',
+  A70: 'Settings',
+  A71: 'Settings',
+  A72: 'Settings',
+  A73: 'Settings',
+  A74: 'Settings',
+  A75: 'Settings',
+  A76: 'All Users',
+  A77: 'Staff Management',
+};
+
+export function canStaffAccessScreen(adminUser: any, screen: string): boolean {
+  if (!adminUser || adminUser.adminRole === 'Super admin') return true;
+  if (screen === 'A01' || screen === 'A02') return true;
+  const allowed: string[] = Array.isArray(adminUser.allowedPages) ? adminUser.allowedPages : [];
+  if (screen === 'A03') return allowed.length === 0 || allowed.includes('Dashboard') || allowed.length > 0;
+  const perm = ADMIN_SCREEN_TO_PERMISSION[screen];
+  if (!perm) return false;
+  return allowed.includes(perm);
+}
+
+export function getFirstAllowedAdminScreen(adminUser: any): string {
+  if (!adminUser || adminUser.adminRole === 'Super admin') return 'A03';
+  const allowed: string[] = Array.isArray(adminUser.allowedPages) ? adminUser.allowedPages : [];
+  for (const label of allowed) {
+    const entry = Object.entries(ADMIN_SCREEN_TO_PERMISSION).find(([, perm]) => perm === label);
+    if (entry) return entry[0];
+  }
+  return 'A03';
+}
+
 const ADMIN_NAV_GROUPS: Array<{
   group: string;
   items: Array<{ label: string; section: AdminSection; screen: string; icon: React.ComponentType<any> }>;
@@ -893,12 +990,11 @@ export const AdminLayout: React.FC<{
         </div>
         <nav className="space-y-4">
           {ADMIN_NAV_GROUPS.map((grp) => {
-            const isStaff = adminUser && adminUser.adminRole !== 'Super admin';
+            const isStaff = Boolean(adminUser && adminUser.adminRole !== 'Super admin');
             const allowed: string[] = ((adminUser as any)?.allowedPages as string[] | undefined) || [];
-            const visibleItems =
-              isStaff && allowed.length > 0
-                ? grp.items.filter((item) => item.screen === 'A03' || allowed.includes(item.label))
-                : grp.items;
+            const visibleItems = isStaff
+              ? grp.items.filter((item) => item.screen === 'A03' || allowed.includes(item.label))
+              : grp.items;
             if (visibleItems.length === 0) return null;
             return (
               <div key={grp.group}>
@@ -1003,22 +1099,26 @@ export const AdminLayout: React.FC<{
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('A04')}
-              className="w-9 h-9 rounded-full bg-[#FAF1FC] border border-[#EED9F0] hover:border-[#F10082] text-[#250842] flex items-center justify-center cursor-pointer transition"
-              title="Search users"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('A59')}
-              className="w-9 h-9 rounded-full bg-[#FAF1FC] border border-[#EED9F0] hover:border-[#F10082] text-[#250842] flex items-center justify-center cursor-pointer transition"
-              title="Support queue"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
+            {canStaffAccessScreen(adminUser, 'A04') && (
+              <button
+                type="button"
+                onClick={() => navigate('A04')}
+                className="w-9 h-9 rounded-full bg-[#FAF1FC] border border-[#EED9F0] hover:border-[#F10082] text-[#250842] flex items-center justify-center cursor-pointer transition"
+                title="Search users"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
+            {canStaffAccessScreen(adminUser, 'A59') && (
+              <button
+                type="button"
+                onClick={() => navigate('A59')}
+                className="w-9 h-9 rounded-full bg-[#FAF1FC] border border-[#EED9F0] hover:border-[#F10082] text-[#250842] flex items-center justify-center cursor-pointer transition"
+                title="Support queue"
+              >
+                <Bell className="w-4 h-4" />
+              </button>
+            )}
             <div className="w-9 h-9 rounded-full jod-gradient text-white font-extrabold text-xs flex items-center justify-center shadow-sm">
               {(adminUser?.displayName || 'A')[0]}
             </div>
@@ -1027,28 +1127,51 @@ export const AdminLayout: React.FC<{
 
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="p-3 sm:p-6 max-w-6xl w-full mx-auto">
-          {subLinks && subLinks.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-4 text-xs font-bold">
-              {subLinks.map((lnk) => {
-                const active = screenId === lnk.screen;
-                return (
-                  <button
-                    key={lnk.screen}
-                    type="button"
-                    onClick={() => navigate(lnk.screen)}
-                    className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-                      active
-                        ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(255,0,132,0.28)]'
-                        : 'bg-white border border-[#EED9F0] text-[#52356B] hover:bg-[#FFF5FA]'
-                    }`}
-                  >
-                    {lnk.label}
-                  </button>
-                );
-              })}
+          {!canStaffAccessScreen(adminUser, screenId) ? (
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto mt-8">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h2 className="font-display font-bold text-lg text-[#250842]">Access Restricted</h2>
+              <p className="text-xs text-[#6B5082]">
+                You do not have permission to view this page. Contact your Super Admin to request access.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate(getFirstAllowedAdminScreen(adminUser))}
+                className="px-5 py-2.5 rounded-full jod-gradient text-white text-xs font-bold cursor-pointer"
+              >
+                Go to Allowed Page
+              </button>
             </div>
+          ) : (
+            <>
+              {subLinks && subLinks.filter((lnk) => canStaffAccessScreen(adminUser, lnk.screen)).length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 mb-4 text-xs font-bold">
+                  {subLinks
+                    .filter((lnk) => canStaffAccessScreen(adminUser, lnk.screen))
+                    .map((lnk) => {
+                      const active = screenId === lnk.screen;
+                      return (
+                        <button
+                          key={lnk.screen}
+                          type="button"
+                          onClick={() => navigate(lnk.screen)}
+                          className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
+                            active
+                              ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(255,0,132,0.28)]'
+                              : 'bg-white border border-[#EED9F0] text-[#52356B] hover:bg-[#FFF5FA]'
+                          }`}
+                        >
+                          {lnk.label}
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
+              {children}
+            </>
           )}
-          {children}
           </div>
         </div>
 
@@ -1056,7 +1179,7 @@ export const AdminLayout: React.FC<{
         <footer className="shrink-0 z-30 px-3 sm:px-6 pb-2.5 pt-1.5 bg-gradient-to-t from-[#FDECF7] via-[#FDECF7]/95 to-transparent">
           <nav
             aria-label="Admin quick navigation"
-            className="max-w-3xl mx-auto rounded-[24px] bg-white/95 backdrop-blur-md border border-[#EED9F0] shadow-[0_-6px_26px_rgba(114,0,215,0.12)] px-2 py-1.5 grid grid-cols-5 gap-1"
+            className="max-w-3xl mx-auto rounded-[24px] bg-white/95 backdrop-blur-md border border-[#EED9F0] shadow-[0_-6px_26px_rgba(114,0,215,0.12)] px-2 py-1.5 flex items-center justify-around gap-1"
           >
             {[
               { label: 'Dashboard', screen: 'A03', icon: LayoutDashboard, match: ['A03'] },
@@ -1064,7 +1187,9 @@ export const AdminLayout: React.FC<{
               { label: 'Female', screen: 'A06', icon: Sparkles, match: ['A06', 'A07'] },
               { label: 'Verify', screen: 'A08', icon: ShieldCheck, match: ['A08', 'A09'] },
               { label: 'Withdrawals', screen: 'A43', icon: Wallet, match: ['A43', 'A44', 'A45', 'A46'] },
-            ].map((tab) => {
+            ]
+              .filter((tab) => canStaffAccessScreen(adminUser, tab.screen))
+              .map((tab) => {
               const Icon = tab.icon;
               const isActive = tab.match.includes(screenId);
               return (
