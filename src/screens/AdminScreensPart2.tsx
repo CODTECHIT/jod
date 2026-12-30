@@ -2650,8 +2650,6 @@ export const AdminScreensPart2: React.FC = () => {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
-      { label: 'Permissions', screen: 'A68' },
-      { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
     const viewingStaff = viewingStaffId
@@ -2743,30 +2741,126 @@ export const AdminScreensPart2: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Account Status</div>
                   <div className="mt-0.5"><StatusText status={viewingStaff.status} /></div>
                 </div>
-                <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
-                  <div className="text-[#7200D7] font-semibold">Allowed Pages &amp; Data Access</div>
-                  <div className="text-[#250842] font-bold mt-1">
-                    {((viewingStaff as any).allowedPages as string[] | undefined)?.join(', ') ||
-                      (viewingStaff.adminRole === 'Super admin'
-                        ? 'All Admin Pages & Full Data Access'
-                        : 'Dashboard, Users, Safety & Support (Role Matrix)')}
+                <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[#7200D7] font-bold">Page &amp; Data Access Permissions</div>
+                    <span className="text-[11px] font-bold text-[#52356B]">
+                      {viewingStaff.adminRole === 'Super admin'
+                        ? 'All Access (Super Admin)'
+                        : `${(((viewingStaff as any).allowedPages as string[] | undefined) || []).length} selected`}
+                    </span>
                   </div>
+                  {(() => {
+                    const currentAllowed: string[] =
+                      ((viewingStaff as any).allowedPages as string[] | undefined) ||
+                      (viewingStaff.adminRole === 'Super admin'
+                        ? ADMIN_PERMISSION_SECTIONS.flatMap((s) => s.pages)
+                        : []);
+                    const toggleMemberPage = async (pg: string) => {
+                      const next = currentAllowed.includes(pg)
+                        ? currentAllowed.filter((p) => p !== pg)
+                        : [...currentAllowed, pg];
+                      try {
+                        await api(`/api/admin/staff/${viewingStaff.id}/permissions`, {
+                          method: 'PUT',
+                          body: JSON.stringify({ allowedPages: next }),
+                        });
+                        notify(`Updated permissions for ${viewingStaff.displayName}`, 'success');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
+                    };
+                    const toggleMemberSectionAll = async (pages: string[]) => {
+                      const allSel = pages.every((p) => currentAllowed.includes(p));
+                      const next = allSel
+                        ? currentAllowed.filter((p) => !pages.includes(p))
+                        : Array.from(new Set([...currentAllowed, ...pages]));
+                      try {
+                        await api(`/api/admin/staff/${viewingStaff.id}/permissions`, {
+                          method: 'PUT',
+                          body: JSON.stringify({ allowedPages: next }),
+                        });
+                        notify(`Updated permissions for ${viewingStaff.displayName}`, 'success');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
+                    };
+                    return (
+                      <div className="space-y-2">
+                        {ADMIN_PERMISSION_SECTIONS.map((sec, idx) => {
+                          const isOpen = Boolean(openPermSections[sec.section]);
+                          const selectedInSec = sec.pages.filter((p) => currentAllowed.includes(p)).length;
+                          const allInSec = selectedInSec === sec.pages.length;
+                          const accentGradients = [
+                            'from-[#FF0F80] to-[#C600A8]',
+                            'from-[#7200D7] to-[#4A0096]',
+                            'from-[#10B981] to-[#059669]',
+                            'from-[#F59E0B] to-[#D97706]',
+                          ];
+                          return (
+                            <div key={sec.section} className="rounded-xl border border-[#EED9F0] bg-white overflow-hidden">
+                              <div className="px-3 py-2 bg-[#FAF1FC] flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenPermSections((prev) => ({ ...prev, [sec.section]: !prev[sec.section] }))
+                                  }
+                                  className="flex items-center gap-2 text-left flex-1 cursor-pointer min-w-0"
+                                >
+                                  <span
+                                    className={`w-5 h-5 rounded-lg bg-gradient-to-br ${accentGradients[idx % accentGradients.length]} text-white font-bold text-[10px] flex items-center justify-center shrink-0`}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                  <span className="font-bold text-[11.5px] text-[#250842] truncate">{sec.section}</span>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#7200D7] border border-[#EED9F0] ml-auto shrink-0">
+                                    {selectedInSec}/{sec.pages.length} {isOpen ? '▲' : '▼'}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void toggleMemberSectionAll(sec.pages)}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer shrink-0 ${
+                                    allInSec
+                                      ? 'bg-[#7200D7] text-white'
+                                      : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                                  }`}
+                                >
+                                  {allInSec ? 'Clear' : 'All'}
+                                </button>
+                              </div>
+                              {isOpen && (
+                                <div className="p-2.5 flex flex-wrap gap-1.5 border-t border-[#F4E6F8]">
+                                  {sec.pages.map((pg) => {
+                                    const hasAccess = currentAllowed.includes(pg);
+                                    return (
+                                      <button
+                                        key={pg}
+                                        type="button"
+                                        onClick={() => void toggleMemberPage(pg)}
+                                        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer ${
+                                          hasAccess
+                                            ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                                            : 'bg-[#FFF5FA] border border-[#EED9F0] text-[#52356B]'
+                                        }`}
+                                      >
+                                        {hasAccess ? '✓ ' : '+ '}
+                                        {pg}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               <div className="px-5 py-4 bg-[#FDF8FC] border-t border-[#F1DCF4] flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sid = viewingStaff.id;
-                    setViewingStaffId(null);
-                    setSelectedPermStaffId(sid);
-                    navigate('A68');
-                  }}
-                  className="px-4 py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold hover:bg-[#F7D1EA] cursor-pointer"
-                >
-                  Edit Permissions
-                </button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -2806,8 +2900,6 @@ export const AdminScreensPart2: React.FC = () => {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
-      { label: 'Permissions', screen: 'A68' },
-      { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
     const ALL_ADMIN_PAGES = [
@@ -3098,8 +3190,6 @@ export const AdminScreensPart2: React.FC = () => {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
-      { label: 'Permissions', screen: 'A68' },
-      { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
     const ALL_ADMIN_PAGES = ADMIN_PERMISSION_SECTIONS.flatMap((s) => s.pages);
@@ -3289,8 +3379,6 @@ export const AdminScreensPart2: React.FC = () => {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
-      { label: 'Permissions', screen: 'A68' },
-      { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
     const attendanceRows = adminUsers.map((u, idx) => {
@@ -3404,8 +3492,6 @@ export const AdminScreensPart2: React.FC = () => {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
-      { label: 'Permissions', screen: 'A68' },
-      { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
     const defaultSalaryFor = (role: string | undefined, idx: number) => {
