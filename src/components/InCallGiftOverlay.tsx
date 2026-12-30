@@ -44,44 +44,44 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
         onClick={onClose}
       >
         <div
-          className="rounded-t-3xl bg-[#1A0533]/80 backdrop-blur-xl border-t border-white/25 p-4 text-white space-y-3 shadow-2xl"
+          className="rounded-t-3xl bg-[#1A0533]/85 backdrop-blur-xl border-t border-white/25 px-3.5 py-3 text-white space-y-2.5 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#9B00D7] flex items-center justify-center">
-                <Gift className="w-4 h-4 text-white" />
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#9B00D7] flex items-center justify-center">
+                <Gift className="w-3.5 h-3.5 text-white" />
               </span>
               <div>
-                <div className="font-display font-bold text-sm">Received Gifts</div>
-                <div className="text-[11px] text-white/75">Total earned: ₹{totalInr.toLocaleString('en-IN')}</div>
+                <div className="font-display font-bold text-xs">Received Gifts</div>
+                <div className="text-[10.5px] text-white/75">Total earned: ₹{totalInr.toLocaleString('en-IN')}</div>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
               aria-label="Close gifts"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5">
+          <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {gifts.map((g) => {
               const count = receivedTxs.filter((tx) => tx.giftId === g.id || tx.giftName === g.name).length;
               return (
                 <div
                   key={g.id}
-                  className="rounded-2xl bg-white/10 border border-white/15 p-2.5 flex flex-col items-center text-center"
+                  className="shrink-0 w-[86px] rounded-xl bg-white/10 border border-white/15 px-2 py-2 flex flex-col items-center text-center"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center mb-1.5">
-                    <GiftIcon icon={g.icon} className="w-4 h-4" />
+                  <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center mb-1">
+                    <GiftIcon icon={g.icon} className="w-3.5 h-3.5" />
                   </div>
-                  <div className="text-[11px] font-bold truncate w-full">{g.name}</div>
+                  <div className="text-[10.5px] font-bold truncate w-full">{g.name}</div>
                   <div className="text-[10px] text-pink-200 font-semibold">₹{g.creatorRupees}</div>
                   {count > 0 && (
-                    <span className="mt-1 text-[9.5px] font-bold bg-[#F10082] text-white px-2 py-0.5 rounded-full">
+                    <span className="mt-1 text-[9px] font-bold bg-[#F10082] text-white px-1.5 py-0.5 rounded-full">
                       {count}×
                     </span>
                   )}
@@ -100,17 +100,17 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
       onClick={onClose}
     >
       <div
-        className="rounded-t-3xl bg-[#1A0533]/80 backdrop-blur-xl border-t border-white/25 p-4 text-white space-y-3 shadow-2xl"
+        className="rounded-t-3xl bg-[#1A0533]/85 backdrop-blur-xl border-t border-white/25 px-3.5 py-3 text-white space-y-2.5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#9B00D7] flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
+            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#9B00D7] flex items-center justify-center">
+              <Sparkles className="w-3.5 h-3.5 text-white" />
             </span>
             <div>
-              <div className="font-display font-bold text-sm">Send Gift to {receiverName || 'Creator'}</div>
-              <div className="text-[11px] text-white/80 tabular-nums">
+              <div className="font-display font-bold text-xs">Send Gift to {receiverName || 'Creator'}</div>
+              <div className="text-[10.5px] text-white/80 tabular-nums">
                 Balance: {coinBalance.toLocaleString('en-IN')} coins
               </div>
             </div>
@@ -118,14 +118,14 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
             aria-label="Close gifts"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-0.5">
+        <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {gifts.map((g) => {
             const active = (selectedGift?.id || '') === g.id;
             return (
@@ -133,17 +133,17 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
                 key={g.id}
                 type="button"
                 onClick={() => setSelectedGiftId(g.id)}
-                className={`rounded-2xl p-2.5 border text-center transition cursor-pointer ${
+                className={`shrink-0 w-[92px] rounded-xl px-2 py-2 border text-center transition cursor-pointer ${
                   active
-                    ? 'bg-[#F10082]/35 border-[#FF5CB8] ring-2 ring-[#FF5CB8]/50'
+                    ? 'bg-[#F10082]/35 border-[#FF5CB8] ring-1 ring-[#FF5CB8]/70'
                     : 'bg-white/10 border-white/15 hover:bg-white/15'
                 }`}
               >
-                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center mx-auto mb-1.5">
-                  <GiftIcon icon={g.icon} className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center mx-auto mb-1">
+                  <GiftIcon icon={g.icon} className="w-3.5 h-3.5" />
                 </div>
-                <div className="text-[11px] font-bold truncate">{g.name}</div>
-                <div className="text-[10px] text-amber-200 font-semibold">{g.coins} coins</div>
+                <div className="text-[10.5px] font-bold leading-tight truncate">{g.name}</div>
+                <div className="text-[10px] text-amber-200 font-semibold mt-0.5">{g.coins} coins</div>
               </button>
             );
           })}
@@ -178,7 +178,7 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
               setSending(false);
             }
           }}
-          className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white font-display font-bold text-sm shadow-lg cursor-pointer disabled:opacity-50"
+          className="mx-auto block w-auto min-w-[190px] max-w-[260px] px-5 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white font-display font-bold text-xs shadow-lg cursor-pointer disabled:opacity-50"
         >
           {sending
             ? 'Sending…'
