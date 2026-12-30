@@ -1617,7 +1617,9 @@ export const MaleScreensPart1: React.FC = () => {
   if (screenId === 'M16') {
     const conv =
       db?.conversations.find((c) => c.id === params.conversationId) ||
-      db?.conversations.find((c) => c.maleId === maleUser?.id);
+      (params.creatorId
+        ? db?.conversations.find((c) => c.maleId === maleUser?.id && c.femaleId === params.creatorId)
+        : db?.conversations.find((c) => c.maleId === maleUser?.id));
     const partner = db?.users.find((u) => u.id === (conv?.femaleId || params.creatorId)) || approvedCreators[0];
     const msgs = (db?.messages || []).filter((m) => m.conversationId === conv?.id);
     const chatRate = getRate('private_chat')?.maleCoinsPerMin ?? 5;
@@ -1722,8 +1724,17 @@ export const MaleScreensPart1: React.FC = () => {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!chatText.trim() || !conv) return;
-                await api(`/api/chats/${conv.id}/messages`, {
+                if (!chatText.trim()) return;
+                let targetConvId = conv?.id;
+                if (!targetConvId && partner?.id) {
+                  const started = await api<{ conversation: { id: string } }>('/api/chats/start', {
+                    method: 'POST',
+                    body: JSON.stringify({ femaleId: partner.id }),
+                  });
+                  targetConvId = started.conversation.id;
+                }
+                if (!targetConvId) return;
+                await api(`/api/chats/${targetConvId}/messages`, {
                   method: 'POST',
                   body: JSON.stringify({ text: chatText }),
                 });

@@ -481,6 +481,9 @@ export const FemaleScreensPart1: React.FC = () => {
     const missedRequests = (db?.requests || []).filter(
       (r) => r.femaleId === creator?.id && (r.status === 'Timed out' || r.status === 'Cancelled')
     );
+    const myConvs = [...(db?.conversations || []).filter((c) => c.femaleId === creator?.id)].sort(
+      (a, b) => (b.unreadFemale || 0) - (a.unreadFemale || 0)
+    );
     const videoCount = pendingRequests.filter((r) => r.serviceType.includes('video')).length;
     const audioCount = pendingRequests.filter((r) => r.serviceType.includes('audio')).length;
     const chatCount = pendingRequests.filter((r) => r.serviceType.includes('chat')).length;
@@ -559,7 +562,7 @@ export const FemaleScreensPart1: React.FC = () => {
               { id: 'missed' as const, label: `Missed (${missedRequests.length})`, icon: Bell },
               { id: 'video' as const, label: `Video (${videoCount})`, icon: Video },
               { id: 'audio' as const, label: `Audio (${audioCount})`, icon: Phone },
-              { id: 'chat' as const, label: `Chat (${chatCount})`, icon: MessageCircle },
+              { id: 'chat' as const, label: `Chat (${chatCount + myConvs.length})`, icon: MessageCircle },
             ].map((chip) => {
               const Icon = chip.icon;
               const active = reqFilter === chip.id;
@@ -755,11 +758,67 @@ export const FemaleScreensPart1: React.FC = () => {
                 </div>
               );
             })}
-            {visibleRequests.length === 0 && (
+            {visibleRequests.length === 0 && !((reqFilter === 'all' || reqFilter === 'chat') && myConvs.length > 0) && (
               <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
                 {reqFilter === 'missed'
                   ? 'No missed or unanswered calls right now.'
                   : 'No pending requests in this category right now.'}
+              </div>
+            )}
+
+            {(reqFilter === 'all' || reqFilter === 'chat') && myConvs.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between">
+                  <div className="font-display font-bold text-sm text-[#301050] flex items-center gap-1.5">
+                    <MessageCircle className="w-4 h-4 text-[#F10082]" />
+                    <span>Messages &amp; Active Chats ({myConvs.length})</span>
+                  </div>
+                </div>
+                {myConvs.map((conv) => {
+                  const sender = db?.users.find((u) => u.id === conv.maleId);
+                  const unread = conv.unreadFemale || 0;
+                  return (
+                    <div
+                      key={conv.id}
+                      onClick={() => {
+                        if (unread > 0) {
+                          void api(`/api/chats/${conv.id}/read`, { method: 'POST' }).catch(() => {});
+                        }
+                        navigate('F09', { conversationId: conv.id });
+                      }}
+                      className={`bg-white/95 rounded-[22px] p-3.5 border shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2.5 cursor-pointer transition hover:border-[#F10082] ${
+                        unread > 0 ? 'border-[#F10082] ring-1 ring-[#F10082]/20' : 'border-[#F1D5EA]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center shrink-0">
+                          {(sender?.displayName || 'M')[0]}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-display font-bold text-sm text-[#250842] truncate">
+                              {sender?.displayName || 'Male User'}
+                            </span>
+                            {unread > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shrink-0">
+                                {unread} new
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#6B5082] truncate mt-0.5">
+                            {conv.lastMessage || 'Tap to view conversation'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="text-[10px] text-[#765C89]">{conv.lastMessageAt}</span>
+                        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold">
+                          Reply
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

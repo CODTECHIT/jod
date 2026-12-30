@@ -1143,6 +1143,36 @@ async function startServer() {
   });
 
   // ============== CHATS ==============
+  app.post('/api/chats/start', requireAuth, (req: AuthedRequest, res) => {
+    const { femaleId } = req.body as { femaleId?: string };
+    const s = store.getState();
+    const sender = s.users.find((u) => u.id === req.auth!.userId);
+    const target = s.users.find((u) => u.id === femaleId);
+    if (!sender || !target) {
+      res.status(400).json({ error: 'Invalid chat participants' });
+      return;
+    }
+    const maleId = sender.role === 'male' ? sender.id : target.id;
+    const fId = sender.role === 'female' ? sender.id : target.id;
+    let conv = s.conversations.find((c) => c.maleId === maleId && c.femaleId === fId);
+    if (!conv) {
+      conv = {
+        id: `conv-${Date.now()}`,
+        maleId,
+        femaleId: fId,
+        status: 'Active',
+        mutedBy: [],
+        lastMessage: 'Conversation started',
+        lastMessageAt: 'Just now',
+        unreadMale: 0,
+        unreadFemale: 0,
+      };
+      s.conversations.unshift(conv);
+      store.commit('state:updated', { type: 'chat-started', conversationId: conv.id });
+    }
+    res.json({ conversation: conv });
+  });
+
   app.post('/api/chats/:conversationId/messages', requireAuth, (req: AuthedRequest, res) => {
     const { text, kind } = req.body as { text?: string; kind?: 'text' | 'photo' };
     const s = store.getState();
@@ -1164,8 +1194,25 @@ async function startServer() {
     s.messages.push(msg);
     conv.lastMessage = msg.text;
     conv.lastMessageAt = msg.createdAt;
-    if (sender.role === 'male') conv.unreadFemale += 1;
-    else conv.unreadMale += 1;
+    if (sender.role === 'male') {
+      conv.unreadFemale += 1;
+      conv.unreadMale = 0;
+      const female = s.users.find((u) => u.id === conv.femaleId);
+      if (female) {
+        s.notifications.unshift({
+          id: `n-${Date.now()}-${female.id}`,
+          userId: female.id,
+          title: 'New message',
+          body: `${sender.displayName}: ${msg.text}`,
+          timeLabel: 'Just now',
+          read: false,
+          targetScreen: 'F09',
+        });
+      }
+    } else {
+      conv.unreadMale += 1;
+      conv.unreadFemale = 0;
+    }
 
     // Deduct 1 free chat message or bill 10s of chat rate if male sends in paid chat
     if (sender.role === 'male') {
@@ -1178,6 +1225,19 @@ async function startServer() {
 
     store.commit('chat:message', { conversationId: conv.id, message: msg });
     res.json({ message: msg });
+  });
+
+  app.post('/api/chats/:conversationId/read', requireAuth, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const conv = s.conversations.find((c) => c.id === req.params.conversationId);
+    if (!conv) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    if (req.auth!.role === 'female') conv.unreadFemale = 0;
+    else if (req.auth!.role === 'male') conv.unreadMale = 0;
+    store.commit('state:updated', { type: 'chat-read', conversationId: conv.id });
+    res.json({ conversation: conv });
   });
 
   app.post('/api/chats/:conversationId/mute', requireAuth, (req: AuthedRequest, res) => {
