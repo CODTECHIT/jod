@@ -81,6 +81,47 @@ export const IncomingCallOverlay: React.FC = () => {
       )) ||
     undefined;
 
+  const ongoingChatSession = ongoingSession
+    ? undefined
+    : (portal === 'male' &&
+        maleUser &&
+        screenId !== 'M16' &&
+        (db?.sessions || []).find((s) => s.maleId === maleUser.id && s.status === 'Active' && s.serviceType === 'private_chat')) ||
+      (portal === 'female' &&
+        femaleUser &&
+        screenId !== 'F09' &&
+        (db?.sessions || []).find((s) => s.femaleId === femaleUser.id && s.status === 'Active' && s.serviceType === 'private_chat')) ||
+      undefined;
+
+  const ongoingLive = ongoingSession
+    ? undefined
+    : (portal === 'female' &&
+        femaleUser &&
+        screenId !== 'F18' &&
+        (db?.liveStreams || []).find((l) => l.hostId === femaleUser.id && l.status === 'Live')) ||
+      (portal === 'male' &&
+        maleUser &&
+        screenId !== 'M29' &&
+        (db?.liveStreams || []).find(
+          (l) => l.status === 'Live' && (l.viewers || []).some((v) => v.userId === maleUser.id && !(v as any).blocked && (v as any).active !== false)
+        )) ||
+      undefined;
+
+  const ongoingGroup =
+    ongoingSession || ongoingLive
+      ? undefined
+      : (portal === 'female' &&
+          femaleUser &&
+          screenId !== 'F27' &&
+          screenId !== 'F28' &&
+          (db?.groupRooms || []).find((g) => g.hostId === femaleUser.id && g.status === 'Active')) ||
+        (portal === 'male' &&
+          maleUser &&
+          screenId !== 'M33' &&
+          screenId !== 'M34' &&
+          (db?.groupRooms || []).find((g) => g.status === 'Active' && g.participants.some((p) => p.userId === maleUser.id))) ||
+        undefined;
+
   useEffect(() => {
     if (!pendingReq) return;
     let ctx: AudioContext | null = null;
@@ -341,6 +382,89 @@ export const IncomingCallOverlay: React.FC = () => {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!pendingReq && (ongoingLive || ongoingGroup || ongoingChatSession)) {
+    const isLive = Boolean(ongoingLive);
+    const isGroup = Boolean(ongoingGroup);
+    const label = isLive
+      ? `LIVE: ${ongoingLive!.title} • ${formatDuration(ongoingLive!.durationSeconds)}`
+      : isGroup
+        ? `${ongoingGroup!.roomType} Group: ${ongoingGroup!.name} (${ongoingGroup!.participants.length}/${ongoingGroup!.capacity})`
+        : `Chat with ${portal === 'male' ? ongoingChatSession!.femaleName : ongoingChatSession!.maleName} • ${formatDuration(ongoingChatSession!.durationSeconds)}`;
+
+    const handleOpen = () => {
+      if (isLive && ongoingLive) {
+        navigate(portal === 'female' ? 'F18' : 'M29', { liveId: ongoingLive.id });
+      } else if (isGroup && ongoingGroup) {
+        if (portal === 'female') {
+          navigate(ongoingGroup.roomType === 'Video' ? 'F28' : 'F27', { groupId: ongoingGroup.id });
+        } else {
+          navigate(ongoingGroup.roomType === 'Video' ? 'M34' : 'M33', { groupId: ongoingGroup.id });
+        }
+      } else if (ongoingChatSession) {
+        navigate(portal === 'male' ? 'M16' : 'F09', {
+          sessionId: ongoingChatSession.id,
+          creatorId: ongoingChatSession.femaleId,
+        });
+      }
+    };
+
+    const handleEndOrLeave = async () => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        if (isLive && ongoingLive) {
+          await api(`/api/live/${ongoingLive.id}/moderate`, {
+            method: 'POST',
+            body: JSON.stringify({ action: portal === 'female' ? 'end' : 'leave' }),
+          });
+        } else if (isGroup && ongoingGroup) {
+          await api(`/api/groups/${ongoingGroup.id}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ action: portal === 'female' ? 'end' : 'leave' }),
+          });
+        } else if (ongoingChatSession) {
+          await api(`/api/sessions/${ongoingChatSession.id}/end`, { method: 'POST' });
+        }
+      } catch (err: any) {
+        notify(err?.message || 'Unable to close session', 'error');
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    return (
+      <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[84] w-[calc(100%-24px)] max-w-[374px]">
+        <div className="rounded-2xl bg-[#1E0836]/95 backdrop-blur-md text-white px-3 py-2 shadow-[0_10px_24px_rgba(30,8,54,0.38)] border border-white/20 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleOpen}
+            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <span className={`w-2.5 h-2.5 rounded-full shrink-0 animate-pulse ${isLive ? 'bg-rose-500' : 'bg-emerald-400'}`} />
+            <span className="text-xs font-bold truncate">{label}</span>
+          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpen}
+              className="px-3 py-1 rounded-full jod-gradient text-white text-[11px] font-bold cursor-pointer"
+            >
+              Return
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleEndOrLeave()}
+              className="px-2.5 py-1 rounded-full bg-rose-500/90 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60"
+            >
+              {portal === 'female' ? 'End' : 'Leave'}
+            </button>
+          </div>
         </div>
       </div>
     );
