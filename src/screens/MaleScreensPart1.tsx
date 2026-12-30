@@ -108,7 +108,7 @@ export const MaleScreensPart1: React.FC = () => {
   );
 
   const onlineCreators = useMemo(
-    () => approvedCreators.filter((u) => u.availabilityStatus === 'Online' || u.availabilityStatus === 'Busy'),
+    () => approvedCreators.filter((u) => u.availabilityStatus === 'Online'),
     [approvedCreators]
   );
 
@@ -501,7 +501,7 @@ export const MaleScreensPart1: React.FC = () => {
                           c.availabilityStatus === 'Online'
                             ? 'bg-emerald-200'
                             : c.availabilityStatus === 'Busy'
-                              ? 'bg-amber-200 animate-pulse'
+                              ? 'bg-amber-200'
                               : 'bg-white/60'
                         }`}
                       />
@@ -712,7 +712,7 @@ export const MaleScreensPart1: React.FC = () => {
                           c.availabilityStatus === 'Online'
                             ? 'bg-emerald-200'
                             : c.availabilityStatus === 'Busy'
-                              ? 'bg-amber-200 animate-pulse'
+                              ? 'bg-amber-200'
                               : 'bg-white/60'
                         }`}
                       />
@@ -1015,61 +1015,59 @@ export const MaleScreensPart1: React.FC = () => {
             )}
           </div>
 
+          {/* Vibrant Connect Action Cards */}
           {selectedCreator.availabilityStatus === 'Busy' && (
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-              <span>{selectedCreator.displayName} is currently busy on another call, live stream, or session.</span>
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 font-semibold flex items-center justify-between gap-2">
+              <span>{selectedCreator.displayName} is currently busy on another call, live stream, or group room.</span>
             </div>
           )}
-
-          {/* Vibrant Connect Action Cards */}
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => {
                 if (selectedCreator.availabilityStatus === 'Busy') {
-                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
+                  notify(`${selectedCreator.displayName} is currently busy. Send a chat message or wait until she is free.`, 'info');
                   return;
                 }
                 navigate('M20', { creatorId: selectedCreator.id });
               }}
-              className={`rounded-2xl p-3 bg-gradient-to-br from-[#FF0F80] to-[#C600A8] text-white shadow-[0_8px_20px_rgba(241,0,130,0.3)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition ${
-                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
+              className={`rounded-2xl p-3 text-white shadow-[0_8px_20px_rgba(241,0,130,0.3)] flex flex-col items-center text-center gap-1 cursor-pointer transition ${
+                selectedCreator.availabilityStatus === 'Busy'
+                  ? 'bg-gray-400/90 opacity-75'
+                  : 'bg-gradient-to-br from-[#FF0F80] to-[#C600A8] hover:brightness-105 active:scale-[0.98]'
               }`}
             >
               <Video className="w-5 h-5" />
-              <div className="font-display font-bold text-xs">Video Call</div>
+              <div className="font-display font-bold text-xs">
+                {selectedCreator.availabilityStatus === 'Busy' ? 'Busy' : 'Video Call'}
+              </div>
               <div className="text-[10px] text-white/90 font-semibold">{videoRate} coins/min</div>
             </button>
             <button
               type="button"
               onClick={() => {
                 if (selectedCreator.availabilityStatus === 'Busy') {
-                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
+                  notify(`${selectedCreator.displayName} is currently busy. Send a chat message or wait until she is free.`, 'info');
                   return;
                 }
                 navigate('M19', { creatorId: selectedCreator.id });
               }}
-              className={`rounded-2xl p-3 bg-gradient-to-br from-[#7200D7] to-[#4A0096] text-white shadow-[0_8px_20px_rgba(114,0,215,0.28)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition ${
-                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
+              className={`rounded-2xl p-3 text-white shadow-[0_8px_20px_rgba(114,0,215,0.28)] flex flex-col items-center text-center gap-1 cursor-pointer transition ${
+                selectedCreator.availabilityStatus === 'Busy'
+                  ? 'bg-gray-400/90 opacity-75'
+                  : 'bg-gradient-to-br from-[#7200D7] to-[#4A0096] hover:brightness-105 active:scale-[0.98]'
               }`}
             >
               <Phone className="w-5 h-5" />
-              <div className="font-display font-bold text-xs">Audio Call</div>
+              <div className="font-display font-bold text-xs">
+                {selectedCreator.availabilityStatus === 'Busy' ? 'Busy' : 'Audio Call'}
+              </div>
               <div className="text-[10px] text-white/90 font-semibold">{audioRate} coins/min</div>
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (selectedCreator.availabilityStatus === 'Busy') {
-                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
-                  return;
-                }
-                sendConnectionRequest(selectedCreator.id, 'private_chat');
-              }}
-              className={`rounded-2xl p-3 bg-white border border-[#EED9F0] text-[#301050] shadow-xs flex flex-col items-center text-center gap-1 cursor-pointer hover:border-[#F10082] active:scale-[0.98] transition ${
-                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
-              }`}
+              onClick={() => sendConnectionRequest(selectedCreator.id, 'private_chat')}
+              className="rounded-2xl p-3 bg-white border border-[#EED9F0] text-[#301050] shadow-xs flex flex-col items-center text-center gap-1 cursor-pointer hover:border-[#F10082] active:scale-[0.98] transition"
             >
               <MessageCircle className="w-5 h-5 text-[#F10082]" />
               <div className="font-display font-bold text-xs">Private Chat</div>
@@ -1628,7 +1626,11 @@ export const MaleScreensPart1: React.FC = () => {
                             <div className="text-[11px] text-[#6B5082] flex items-center gap-1">
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
-                                  c.availabilityStatus === 'Online' ? 'bg-[#16A34A]' : 'bg-[#765C89]/50'
+                                  c.availabilityStatus === 'Online'
+                                    ? 'bg-[#16A34A]'
+                                    : c.availabilityStatus === 'Busy'
+                                      ? 'bg-amber-500'
+                                      : 'bg-[#765C89]/50'
                                 }`}
                               />
                               <span>{c.availabilityStatus}</span>
@@ -1726,17 +1728,37 @@ export const MaleScreensPart1: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate('M19', { creatorId: partner?.id })}
-                  className="p-2 rounded-full bg-[#FCE5F4] text-[#F10082] cursor-pointer"
-                  title="Audio call"
+                  onClick={() => {
+                    if (partner?.availabilityStatus === 'Busy') {
+                      notify(`${partner.displayName} is currently busy on another call, live stream, or group room.`, 'info');
+                      return;
+                    }
+                    navigate('M19', { creatorId: partner?.id });
+                  }}
+                  className={`p-2 rounded-full cursor-pointer ${
+                    partner?.availabilityStatus === 'Busy'
+                      ? 'bg-amber-50 text-amber-600'
+                      : 'bg-[#FCE5F4] text-[#F10082]'
+                  }`}
+                  title={partner?.availabilityStatus === 'Busy' ? 'Creator is busy' : 'Audio call'}
                 >
                   <Phone className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('M20', { creatorId: partner?.id })}
-                  className="p-2 rounded-full bg-[#FCE5F4] text-[#7200D7] cursor-pointer"
-                  title="Video call"
+                  onClick={() => {
+                    if (partner?.availabilityStatus === 'Busy') {
+                      notify(`${partner.displayName} is currently busy on another call, live stream, or group room.`, 'info');
+                      return;
+                    }
+                    navigate('M20', { creatorId: partner?.id });
+                  }}
+                  className={`p-2 rounded-full cursor-pointer ${
+                    partner?.availabilityStatus === 'Busy'
+                      ? 'bg-amber-50 text-amber-600'
+                      : 'bg-[#FCE5F4] text-[#7200D7]'
+                  }`}
+                  title={partner?.availabilityStatus === 'Busy' ? 'Creator is busy' : 'Video call'}
                 >
                   <Video className="w-4 h-4" />
                 </button>

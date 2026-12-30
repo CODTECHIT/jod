@@ -212,22 +212,6 @@ async function startServer() {
     });
   });
 
-  const syncCreatorAvailability = (s: ReturnType<typeof store.getState>, femaleId: string) => {
-    const u = s.users.find((x) => x.id === femaleId && x.role === 'female');
-    if (!u) return;
-    const isBusy =
-      s.sessions.some((ses) => ses.femaleId === u.id && ses.status === 'Active') ||
-      s.liveStreams.some((l) => l.hostId === u.id && l.status === 'Live') ||
-      s.groupRooms.some((g) => g.hostId === u.id && g.status === 'Active');
-    if (isBusy) {
-      u.availabilityStatus = 'Busy';
-    } else if (u.availability?.online) {
-      u.availabilityStatus = 'Online';
-    } else {
-      u.availabilityStatus = 'Offline';
-    }
-  };
-
   // Authoritative server-side per-second billing ticker for Active sessions & 30s request expiry
   setInterval(() => {
     const nowMs = Date.now();
@@ -778,6 +762,26 @@ async function startServer() {
     res.json({ user: store.sanitizeUser(user) });
   });
 
+  const isCreatorBusy = (s: ReturnType<typeof store.getState>, creatorId: string) =>
+    s.sessions.some(
+      (x) =>
+        x.femaleId === creatorId &&
+        x.status === 'Active' &&
+        (x.serviceType.includes('audio') || x.serviceType.includes('video'))
+    ) ||
+    s.liveStreams.some((l) => l.hostId === creatorId && l.status === 'Live') ||
+    s.groupRooms.some((g) => g.hostId === creatorId && g.status === 'Active');
+
+  const syncCreatorAvailability = (s: ReturnType<typeof store.getState>, creatorId: string) => {
+    const creator = s.users.find((u) => u.id === creatorId && u.role === 'female');
+    if (!creator) return;
+    if (isCreatorBusy(s, creatorId)) {
+      creator.availabilityStatus = 'Busy';
+    } else {
+      creator.availabilityStatus = creator.availability?.online ? 'Online' : 'Offline';
+    }
+  };
+
   app.patch('/api/users/availability', requireAuth, (req: AuthedRequest, res) => {
     const s = store.getState();
     const user = s.users.find((u) => u.id === req.auth!.userId);
@@ -791,11 +795,7 @@ async function startServer() {
     }
     const wasOnline = user.availabilityStatus === 'Online';
     user.availability = { ...user.availability, ...req.body };
-    if (user.role === 'female') {
-      syncCreatorAvailability(s, user.id);
-    } else {
-      user.availabilityStatus = user.availability.online ? 'Online' : 'Offline';
-    }
+    syncCreatorAvailability(s, user.id);
     if (user.role === 'female' && !wasOnline && user.availabilityStatus === 'Online') {
       const followers = s.users.filter((u) => u.role === 'male' && (u.favourites || []).includes(user.id));
       for (const follower of followers) {
@@ -1015,10 +1015,9 @@ async function startServer() {
       res.status(400).json({ error: 'This creator is not currently verified for paid sessions.' });
       return;
     }
-    syncCreatorAvailability(s, female.id);
-    if (female.availabilityStatus === 'Busy') {
+    if (serviceType !== 'private_chat' && isCreatorBusy(s, female.id)) {
       res.status(409).json({
-        error: `${female.displayName} is currently busy with another user. Please try again shortly.`,
+        error: `${female.displayName} is currently busy on another call, live stream, or group room.`,
         busy: true,
       });
       return;
@@ -1133,10 +1132,7 @@ async function startServer() {
     }
     connReq.status = 'Accepted';
     connReq.acceptedAt = formatDateTime();
-    const female = s.users.find((u) => u.id === connReq.femaleId);
-    if (female) {
-      female.availabilityStatus = 'Busy';
-    }
+    syncCreatorAvailability(s, connReq.femaleId);
     const prefix = connReq.serviceType.includes('video')
       ? 'VID'
       : connReq.serviceType.includes('audio')
@@ -1748,10 +1744,10 @@ async function startServer() {
     } else if (action === 'end') {
       live.status = 'Ended';
       live.endedAt = formatDateTime();
+      syncCreatorAvailability(s, live.hostId);
       live.viewers.forEach((v) => {
         (v as unknown as { active?: boolean }).active = false;
       });
-      syncCreatorAvailability(s, live.hostId);
       if (live.viewingEarningsInr > 0) {
         const host = s.users.find((u) => u.id === live.hostId);
         const elNum = store.nextId('el');
