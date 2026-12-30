@@ -625,6 +625,48 @@ export const WeeklyBarChart: React.FC<{
   );
 };
 
+export function formatNotificationTime(
+  n: { id: string; title: string; timeLabel?: string; createdAtMs?: number; liveId?: string },
+  liveStreams: Array<{ id: string; status: string; durationSeconds: number }> = []
+): string {
+  const idParts = (n.id || '').split('-');
+  const parsedIdMs = Number(idParts[1]);
+  const tsMs = n.createdAtMs || (Number.isFinite(parsedIdMs) && parsedIdMs > 1_000_000_000_000 ? parsedIdMs : 0);
+  const exactTime = tsMs
+    ? new Date(tsMs).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : n.timeLabel && n.timeLabel !== 'Just now'
+      ? n.timeLabel
+      : 'Earlier';
+  const ageSec = tsMs ? Math.max(0, Math.floor((Date.now() - tsMs) / 1000)) : 9999;
+
+  if (n.liveId || n.title.includes('is LIVE now!')) {
+    const live = n.liveId ? liveStreams.find((l) => l.id === n.liveId) : undefined;
+    if (live?.status === 'Live') {
+      const mins = Math.floor((live.durationSeconds || 0) / 60);
+      return mins < 1
+        ? `Live • Just now (${exactTime})`
+        : `Live ${mins}m • Started live at ${exactTime}`;
+    }
+    if (live?.status === 'Ended') {
+      return `Stream ended • Started live at ${exactTime}`;
+    }
+    return `Started live at ${exactTime}`;
+  }
+
+  if (n.title === 'Creator available now') {
+    return ageSec < 60 ? `Just now (${exactTime})` : `Available at ${exactTime}`;
+  }
+
+  if (ageSec < 60) {
+    return `Just now (${exactTime})`;
+  }
+  return n.timeLabel && n.timeLabel !== 'Just now' ? n.timeLabel : exactTime;
+}
+
 export const ToastStack: React.FC = () => {
   const { toasts } = useJod();
   if (!toasts.length) return null;

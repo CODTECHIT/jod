@@ -543,8 +543,12 @@ export interface UserNotification {
   title: string;
   body: string;
   timeLabel: string;
+  createdAtMs?: number;
   read: boolean;
   targetScreen?: string;
+  creatorId?: string;
+  liveId?: string;
+  conversationId?: string;
 }
 
 export interface AiAvatarStyle {

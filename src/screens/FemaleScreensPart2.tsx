@@ -31,6 +31,7 @@ import { formatInr, useJod } from '../client/JodContext';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import {
   CardRow,
+  formatNotificationTime,
   FemaleBottomNav,
   FormInput,
   GiftIcon,
@@ -1177,16 +1178,26 @@ export const FemaleScreensPart2: React.FC = () => {
                 You are all caught up.
               </div>
             ) : (
-              creatorNotifs.map((n) => (
-                <CardRow
-                  key={n.id}
-                  icon={<Bell className="w-4 h-4" />}
-                  title={n.title}
-                  subtitle={`${n.body} • ${n.timeLabel}`}
-                  badge={!n.read ? 'New' : undefined}
-                  onClick={() => n.targetScreen && navigate(n.targetScreen)}
-                />
-              ))
+              creatorNotifs.map((n) => {
+                const nAny = n as typeof n & { createdAtMs?: number; conversationId?: string; liveId?: string };
+                const timeText = formatNotificationTime(nAny, db?.liveStreams || []);
+                return (
+                  <CardRow
+                    key={n.id}
+                    icon={<Bell className="w-4 h-4" />}
+                    title={n.title}
+                    subtitle={`${timeText} • ${n.body}`}
+                    badge={!n.read ? 'New' : undefined}
+                    onClick={() =>
+                      n.targetScreen &&
+                      navigate(n.targetScreen, {
+                        ...(nAny.conversationId ? { conversationId: nAny.conversationId } : {}),
+                        ...(nAny.liveId ? { liveId: nAny.liveId } : {}),
+                      })
+                    }
+                  />
+                );
+              })
             )}
           </div>
           <PrimaryButton

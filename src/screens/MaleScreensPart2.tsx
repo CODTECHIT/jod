@@ -39,6 +39,7 @@ import {
 import { useJod } from '../client/JodContext';
 import {
   CardRow,
+  formatNotificationTime,
   FormInput,
   GiftIcon,
   KeyValueRow,
@@ -791,16 +792,27 @@ export const MaleScreensPart2: React.FC = () => {
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <h2 className="font-display font-bold text-xl text-[#301050]">Your notifications</h2>
-            {items.map((n) => (
-              <CardRow
-                key={n.id}
-                title={n.title}
-                subtitle={`${n.timeLabel} • ${n.body}`}
-                badge={!n.read ? 'New' : undefined}
-                icon="!"
-                onClick={() => n.targetScreen && navigate(n.targetScreen)}
-              />
-            ))}
+            {items.map((n) => {
+              const nAny = n as typeof n & { createdAtMs?: number; creatorId?: string; liveId?: string; conversationId?: string };
+              const timeText = formatNotificationTime(nAny, db?.liveStreams || []);
+              return (
+                <CardRow
+                  key={n.id}
+                  title={n.title}
+                  subtitle={`${timeText} • ${n.body}`}
+                  badge={!n.read ? 'New' : undefined}
+                  icon="!"
+                  onClick={() =>
+                    n.targetScreen &&
+                    navigate(n.targetScreen, {
+                      ...(nAny.creatorId ? { creatorId: nAny.creatorId } : {}),
+                      ...(nAny.liveId ? { liveId: nAny.liveId } : {}),
+                      ...(nAny.conversationId ? { conversationId: nAny.conversationId } : {}),
+                    })
+                  }
+                />
+              );
+            })}
           </div>
           <PrimaryButton
             onClick={async () => {
