@@ -1022,6 +1022,27 @@ async function startServer() {
       res.status(400).json({ error: 'This creator is not currently verified for paid sessions.' });
       return;
     }
+    if ((serviceType === 'video_call' || serviceType === 'random_video') && female.availability?.videoCalls === false) {
+      res.status(409).json({
+        error: `${female.displayName} is not available for video calls.`,
+        optedOut: 'video',
+      });
+      return;
+    }
+    if ((serviceType === 'audio_call' || serviceType === 'random_audio') && female.availability?.audioCalls === false) {
+      res.status(409).json({
+        error: `${female.displayName} is not available for audio calls.`,
+        optedOut: 'audio',
+      });
+      return;
+    }
+    if ((serviceType === 'private_chat' || serviceType === 'random_chat') && female.availability?.acceptChat === false) {
+      res.status(409).json({
+        error: `${female.displayName} is not available for chat.`,
+        optedOut: 'chat',
+      });
+      return;
+    }
     if (serviceType !== 'private_chat' && isCreatorBusy(s, female.id)) {
       res.status(409).json({
         error: `${female.displayName} is currently busy on another call, live stream, or group room.`,
@@ -1213,6 +1234,10 @@ async function startServer() {
     const target = s.users.find((u) => u.id === femaleId);
     if (!sender || !target) {
       res.status(400).json({ error: 'Invalid chat participants' });
+      return;
+    }
+    if (sender.role === 'male' && target.role === 'female' && target.availability?.acceptChat === false) {
+      res.status(409).json({ error: `${target.displayName} is not available for chat.` });
       return;
     }
     const maleId = sender.role === 'male' ? sender.id : target.id;
