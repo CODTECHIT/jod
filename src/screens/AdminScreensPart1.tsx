@@ -517,10 +517,13 @@ export const AdminScreensPart1: React.FC = () => {
               <div className="space-y-3.5">
                 <FormInput
                   label="Authentication code"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
                   placeholder="Enter 6-digit code"
                   value={forgotCode}
-                  onChange={(e) => setForgotCode(e.target.value)}
-                  helper="Code sent to email: 123456"
+                  onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  helper="Enter the 6-digit verification code sent to your email."
                 />
                 <PrimaryButton onClick={handleVerifyResetCode}>
                   Verify Code
