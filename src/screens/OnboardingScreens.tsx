@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, ShieldCheck, Upload } from 'lucide-react';
+import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, Mic, Radio, RotateCcw, ShieldCheck, Square, Upload } from 'lucide-react';
 import { useJod } from '../client/JodContext';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import { LanguagePickerGrid } from '../components/LanguagePickerGrid';
@@ -28,6 +28,8 @@ export const OnboardingScreens: React.FC = () => {
     api,
     notify,
     onboardingUser,
+    femaleUser,
+    getPortalToken,
     setActivePolicy,
     refreshState,
   } = useJod();
@@ -66,6 +68,16 @@ export const OnboardingScreens: React.FC = () => {
   const [selfieUrl, setSelfieUrl] = useState('');
   const [idUploaded, setIdUploaded] = useState(false);
   const [idDocUrl, setIdDocUrl] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [verifDob, setVerifDob] = useState('14 / 05 / 2000');
+  const [verifLangs, setVerifLangs] = useState<string[]>(['Telugu']);
+  const [panNumber, setPanNumber] = useState('');
+  const [voiceUrl, setVoiceUrl] = useState('');
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState('');
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
   const [bankHolder, setBankHolder] = useState('');
   const [bankAcc, setBankAcc] = useState('');
   const [bankConfirm, setBankConfirm] = useState('');
@@ -73,6 +85,43 @@ export const OnboardingScreens: React.FC = () => {
   const [bankUpi, setBankUpi] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const activeFemaleApplicant = onboardingUser?.role === 'female' ? onboardingUser : femaleUser;
+  const verifToken = getPortalToken('onboarding') || getPortalToken('female');
+  const withToken = (url?: string) => {
+    if (!url) return '';
+    if (url.includes('/api/media/view') && verifToken && !url.includes('token=')) {
+      return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(verifToken)}`;
+    }
+    return url;
+  };
+
+  useEffect(() => {
+    if (!activeFemaleApplicant) return;
+    if (!nickname) setNickname(activeFemaleApplicant.nickname || activeFemaleApplicant.displayName || '');
+    if (activeFemaleApplicant.dob) setVerifDob(activeFemaleApplicant.dob);
+    if (activeFemaleApplicant.languages?.length) setVerifLangs(activeFemaleApplicant.languages);
+    if (activeFemaleApplicant.selfieUrl && !selfieUrl) {
+      setSelfieUrl(activeFemaleApplicant.selfieUrl);
+      setSelfieCaptured(true);
+    }
+    if (activeFemaleApplicant.idDocumentUrl && !idDocUrl) {
+      setIdDocUrl(activeFemaleApplicant.idDocumentUrl);
+      setIdUploaded(true);
+    }
+    if (activeFemaleApplicant.voiceVerificationUrl && !voiceUrl) {
+      setVoiceUrl(activeFemaleApplicant.voiceVerificationUrl);
+    }
+    if (activeFemaleApplicant.panNumber && !panNumber) setPanNumber(activeFemaleApplicant.panNumber);
+    if (activeFemaleApplicant.bankAccountNumber && !bankAcc) setBankAcc(activeFemaleApplicant.bankAccountNumber);
+    if (activeFemaleApplicant.upiId && !bankUpi) setBankUpi(activeFemaleApplicant.upiId);
+  }, [activeFemaleApplicant?.id]);
+
+  useEffect(() => {
+    if (!isRecordingVoice) return;
+    const t = setInterval(() => setVoiceSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [isRecordingVoice]);
 
   useEffect(() => {
     setErrorMsg('');
@@ -419,12 +468,9 @@ export const OnboardingScreens: React.FC = () => {
               />
               <FormInput
                 label="Mobile"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                placeholder="10-digit mobile number"
+                placeholder="+91 98480 00000"
                 value={regMobile}
-                onChange={(e) => setRegMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => setRegMobile(e.target.value)}
               />
               <FormInput
                 label="Email"
@@ -1036,19 +1082,112 @@ export const OnboardingScreens: React.FC = () => {
     );
   }
 
-  // O13 • Selfie & identity check
+  // O13 • Female verification (Nick name, DOB, Languages, Selfie, Voice, KYC, PAN, Bank & UPI)
   if (screenId === 'O13') {
+    const resolvedNickname = nickname.trim() || displayName.trim() || activeFemaleApplicant?.displayName || 'Creator';
+    const voiceParagraph = `Hello JOD team, my name is ${resolvedNickname}. I am recording this voice note to verify my creator profile on JOD. I confirm that I am 18 years or older and this account belongs to me.`;
+
+    const startVoiceRecording = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+          notify('Microphone recording is not supported in this browser. You can upload a short audio clip instead.', 'error');
+          return;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceChunksRef.current = [];
+        const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : '';
+        const recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
+        setVoiceSeconds(0);
+        setIsRecordingVoice(true);
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) voiceChunksRef.current.push(ev.data);
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          setIsRecordingVoice(false);
+          const mimeType = recorder.mimeType || 'audio/webm';
+          const blob = new Blob(voiceChunksRef.current, { type: mimeType });
+          if (blob.size < 500) {
+            notify('Recording too short. Please read the full paragraph clearly.', 'error');
+            return;
+          }
+          const localUrl = URL.createObjectURL(blob);
+          setVoicePreviewUrl(localUrl);
+          const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+          const audioFile = new File([blob], `voice-verification.${ext}`, { type: mimeType });
+          try {
+            setBusy(true);
+            notify('Uploading voice verification...', 'info');
+            const uploadedUrl = await uploadMedia(audioFile, 'kyc', 'onboarding');
+            setVoiceUrl(uploadedUrl);
+            notify('Voice recording uploaded!', 'success');
+          } catch (err: any) {
+            notify(err?.message || 'Unable to upload voice recording', 'error');
+          } finally {
+            setBusy(false);
+          }
+        };
+
+        recorder.start();
+      } catch (err: any) {
+        setIsRecordingVoice(false);
+        notify(err?.message || 'Microphone permission denied. Please allow mic access to record.', 'error');
+      }
+    };
+
+    const stopVoiceRecording = () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+
     return (
       <MobileShell>
-        <MobileHeader title="Selfie & identity check" />
-        <div className="flex-1 flex flex-col justify-between p-5">
-          <div>
-            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">Verify your identity</h2>
+        <MobileHeader title="Female Verification" />
+        <div className="flex-1 flex flex-col justify-between p-5 space-y-5">
+          <div className="space-y-4">
+            <div>
+              <h2 className="font-display font-bold text-2xl text-[#301050] mb-1">Verify your creator profile</h2>
+              <p className="text-xs text-[#6B5082]">
+                Complete all details below. Our admin team verifies your selfie, voice recording, and KYC within 24–48 hours.
+              </p>
+            </div>
 
-            <label className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-8 px-4 flex flex-col items-center justify-center mb-4 hover:border-[#F10082] transition cursor-pointer">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-3 overflow-hidden">
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
+              <FormInput
+                label="Nick name"
+                placeholder="Enter your display / nick name"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+              />
+              <FormInput
+                label="Date of birth"
+                placeholder="DD / MM / YYYY"
+                value={verifDob}
+                onChange={(e) => setVerifDob(e.target.value)}
+                helper="Must be 18 or older."
+              />
+              <LanguagePickerGrid
+                selected={verifLangs}
+                onChange={setVerifLangs}
+                maxSelect={3}
+                title="Languages (up to 3)"
+                subtitle="Select the languages you will stream, call & chat in"
+                onLimitReached={() => notify('You can select up to 3 languages', 'info')}
+              />
+            </div>
+
+            {/* Take Selfie */}
+            <label className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-6 px-4 flex flex-col items-center justify-center hover:border-[#F10082] transition cursor-pointer">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-2.5 overflow-hidden">
                 {selfieUrl ? (
-                  <img src={selfieUrl} alt="Selfie" className="w-full h-full object-cover" />
+                  <img src={withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
                 ) : selfieCaptured ? (
                   <CheckCircle2 className="w-10 h-10 text-[#117349]" />
                 ) : (
@@ -1056,8 +1195,9 @@ export const OnboardingScreens: React.FC = () => {
                 )}
               </div>
               <span className="font-bold text-sm text-[#F10082]">
-                {selfieCaptured ? 'Selfie uploaded ✓' : 'Capture / upload selfie'}
+                {selfieUrl ? 'Selfie uploaded ✓ (Tap to retake)' : 'Take selfie'}
               </span>
+              <span className="text-[11px] text-[#6B5082] mt-0.5">Clear front-facing photo for admin verification</span>
               <input
                 type="file"
                 accept="image/*"
@@ -1082,18 +1222,88 @@ export const OnboardingScreens: React.FC = () => {
               />
             </label>
 
-            <div className="space-y-3">
-              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3">
-                <div className="text-xs font-bold text-[#250842]">Selfie</div>
-                <div className="text-xs text-[#6B5082] mt-0.5">
-                  {selfieCaptured ? 'Liveness selfie ready for admin review' : 'Capture clear selfie'}
+            {/* Voice Verification */}
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                  Voice Verification
                 </div>
+                {voiceUrl && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#117349] text-[11px] font-bold">
+                    Uploaded ✓
+                  </span>
+                )}
               </div>
-              <label className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+              <p className="text-xs text-[#6B5082]">Read this paragraph aloud while recording:</p>
+              <div className="rounded-xl bg-[#FFF5FC] border border-[#F2D3E9] p-3 text-xs font-semibold text-[#301050] leading-relaxed">
+                &ldquo;{voiceParagraph}&rdquo;
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!isRecordingVoice ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={startVoiceRecording}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full jod-gradient text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
+                  >
+                    {voiceUrl ? <RotateCcw className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                    <span>{voiceUrl ? 'Re-record Voice' : 'Record Voice'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopVoiceRecording}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-rose-600 text-white text-xs font-bold shadow-sm animate-pulse cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-white" />
+                    <span>Stop Recording ({voiceSeconds}s)</span>
+                  </button>
+                )}
+
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-[#EED9F0] text-xs font-bold text-[#7200D7] hover:bg-[#FFF5FA] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload Audio</span>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setBusy(true);
+                        setVoicePreviewUrl(URL.createObjectURL(file));
+                        notify('Uploading voice recording...', 'info');
+                        const url = await uploadMedia(file, 'kyc', 'onboarding');
+                        setVoiceUrl(url);
+                        notify('Voice recording uploaded!', 'success');
+                      } catch (err: any) {
+                        notify(err?.message || 'Unable to upload audio', 'error');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+
+              {(voicePreviewUrl || voiceUrl) && (
+                <audio controls src={voicePreviewUrl || withToken(voiceUrl)} className="w-full h-9 mt-1" />
+              )}
+            </div>
+
+            {/* KYC, PAN, Bank & UPI */}
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                KYC &amp; Payout Details
+              </div>
+
+              <label className="w-full text-left bg-[#FFF8FD] border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
                 <div>
-                  <div className="text-xs font-bold text-[#250842]">Identity document</div>
+                  <div className="text-xs font-bold text-[#250842]">KYC Identity Document</div>
                   <div className="text-xs text-[#6B5082] mt-0.5">
-                    {idUploaded ? 'Government ID uploaded ✓' : 'Upload Aadhaar / PAN / Passport'}
+                    {idUploaded || idDocUrl ? 'Government ID uploaded ✓' : 'Upload Aadhaar / PAN Card / Passport'}
                   </div>
                 </div>
                 <Upload className="w-4 h-4 text-[#7200D7]" />
@@ -1106,11 +1316,11 @@ export const OnboardingScreens: React.FC = () => {
                     if (!file) return;
                     try {
                       setBusy(true);
-                      notify('Uploading identity document...', 'info');
+                      notify('Uploading KYC document...', 'info');
                       const url = await uploadMedia(file, 'kyc', 'onboarding');
                       setIdDocUrl(url);
                       setIdUploaded(true);
-                      notify('Identity document uploaded!', 'success');
+                      notify('KYC document uploaded!', 'success');
                     } catch (err: any) {
                       notify(err?.message || 'Unable to upload document', 'error');
                     } finally {
@@ -1119,41 +1329,110 @@ export const OnboardingScreens: React.FC = () => {
                   }}
                 />
               </label>
-              <button
-                type="button"
-                onClick={() => openPolicyByKey('privacy')}
-                className="w-full text-left jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[#250842]">Privacy notice</div>
-                  <div className="text-xs text-[#6B5082] mt-0.5">Review data usage</div>
-                </div>
-                <ShieldCheck className="w-4 h-4 text-[#117349]" />
-              </button>
+
+              <FormInput
+                label="PAN Number"
+                placeholder="ABCDE1234F"
+                value={panNumber}
+                onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+              />
+              <FormInput
+                label="Bank Account Number"
+                placeholder="Enter bank account number"
+                value={bankAcc}
+                onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
+              />
+              <FormInput
+                label="IFSC Code"
+                placeholder="SBIN0001234"
+                value={bankIfsc}
+                onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
+              />
+              <FormInput
+                label="UPI ID"
+                placeholder="name@upi"
+                value={bankUpi}
+                onChange={(e) => setBankUpi(e.target.value)}
+              />
             </div>
+
+            {errorMsg && (
+              <div className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                {errorMsg}
+              </div>
+            )}
           </div>
 
-          <PrimaryButton
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await api('/api/auth/identity', {
-                  method: 'POST',
-                  portalOverride: 'onboarding',
-                  body: JSON.stringify({ selfieUrl, idDocumentUrl: idDocUrl }),
-                });
-                notify('Identity documents submitted for admin verification.', 'success');
-                navigate('O14');
-              } catch (err: any) {
-                notify(err.message, 'error');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Submit verification
-          </PrimaryButton>
+          <div className="space-y-2.5 pt-2">
+            <PrimaryButton
+              disabled={busy}
+              onClick={async () => {
+                setErrorMsg('');
+                if (!nickname.trim()) {
+                  setErrorMsg('Please enter your Nick name.');
+                  return;
+                }
+                if (!verifDob.trim()) {
+                  setErrorMsg('Please enter your Date of birth.');
+                  return;
+                }
+                if (!verifLangs.length) {
+                  setErrorMsg('Please select at least 1 language.');
+                  return;
+                }
+                if (!selfieUrl) {
+                  setErrorMsg('Please take/upload your selfie for verification.');
+                  return;
+                }
+                if (!voiceUrl) {
+                  setErrorMsg('Please record and upload your voice verification.');
+                  return;
+                }
+                if (!idDocUrl) {
+                  setErrorMsg('Please upload your KYC identity document.');
+                  return;
+                }
+                if (!panNumber.trim() || panNumber.trim().length < 10) {
+                  setErrorMsg('Please enter a valid 10-character PAN number.');
+                  return;
+                }
+                if (!bankAcc.trim() && !bankUpi.trim()) {
+                  setErrorMsg('Please enter your Bank account number or UPI ID.');
+                  return;
+                }
+                setBusy(true);
+                try {
+                  await api('/api/auth/identity', {
+                    method: 'POST',
+                    portalOverride: verifToken === getPortalToken('female') ? 'female' : 'onboarding',
+                    body: JSON.stringify({
+                      nickname: nickname.trim(),
+                      dob: verifDob.trim(),
+                      languages: normalizeLanguageList(verifLangs, 3),
+                      selfieUrl,
+                      idDocumentUrl: idDocUrl,
+                      voiceVerificationUrl: voiceUrl,
+                      voicePromptText: voiceParagraph,
+                      panNumber: panNumber.trim().toUpperCase(),
+                      bankAccountNumber: bankAcc.trim(),
+                      ifsc: bankIfsc.trim().toUpperCase() || 'SBIN0000001',
+                      upiId: bankUpi.trim(),
+                      accountHolder: activeFemaleApplicant?.name || nickname.trim(),
+                    }),
+                  });
+                  await refreshState();
+                  notify('Verification submitted! Your ID is under review (24–48 hours).', 'success');
+                  navigate('O15');
+                } catch (err: any) {
+                  setErrorMsg(err.message || 'Unable to submit verification');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Submitting...' : 'Submit for Verification'}
+            </PrimaryButton>
+          </div>
         </div>
       </MobileShell>
     );
@@ -1243,36 +1522,50 @@ export const OnboardingScreens: React.FC = () => {
     );
   }
 
-  // O15 • Female approval pending
+  // O15 • Female approval pending (Verification Gate)
   if (screenId === 'O15') {
-    const applicant = onboardingUser || db?.users.find((u) => u.id === 'u-f1102');
+    const applicant = activeFemaleApplicant || db?.users.find((u) => u.id === 'u-f1102');
     return (
       <MobileShell>
-        <MobileHeader title="Female approval pending" />
+        <MobileHeader title="Account Under Verification" />
         <div className="flex-1 flex flex-col justify-between p-5">
           <div>
-            <h2 className="font-display font-bold text-2xl text-[#301050]">Under review</h2>
+            <h2 className="font-display font-bold text-2xl text-[#301050]">Your ID is under verification</h2>
             <StatusCircle variant="success" />
             <div className="space-y-3 mt-2">
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
-                Your earning profile is being reviewed.
+                Please wait 24 to 48 hours while our admin team verifies your profile, selfie, voice recording, and KYC details. You cannot access the app until verification is approved.
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">Mobile & email</div>
-                <div className="text-xs text-[#117349] font-semibold mt-0.5">Verified</div>
+                <div className="font-bold text-sm text-[#250842]">Nick name &amp; DOB</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {applicant?.nickname || applicant?.displayName || '—'} • {applicant?.dob || '—'}
+                </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">Identity</div>
-                <div className="text-xs text-[#6B5082] mt-0.5">{applicant?.identityStatus || 'Pending'}</div>
+                <div className="font-bold text-sm text-[#250842]">Selfie &amp; Voice Verification</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  Selfie: {applicant?.selfieUrl ? 'Submitted' : 'Missing'} • Voice: {applicant?.voiceVerificationUrl ? 'Submitted' : 'Missing'}
+                </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">Profile</div>
-                <div className="text-xs text-[#6B5082] mt-0.5">{applicant?.verificationStatus || 'Pending'}</div>
+                <div className="font-bold text-sm text-[#250842]">KYC, PAN, Bank &amp; UPI</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {applicant?.panNumber ? `PAN: ${applicant.panNumber}` : 'KYC Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || 'Payout Pending'}
+                </div>
               </div>
             </div>
           </div>
 
           <div className="space-y-2.5 pt-4">
+            <button
+              type="button"
+              disabled
+              className="w-full py-3.5 rounded-full bg-[#EFE5F5] text-[#8E76A3] font-display font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+            >
+              <Radio className="w-4 h-4" />
+              <span>Go Online (Unlocks after verification)</span>
+            </button>
             <PrimaryButton
               onClick={async () => {
                 await refreshState();
@@ -1281,15 +1574,27 @@ export const OnboardingScreens: React.FC = () => {
                   notify('Congratulations! Your creator profile was approved.', 'success');
                   navigate('O17');
                 } else if (latest?.verificationStatus === 'Rejected') {
-                  notify('Admin requested document updates.', 'info');
+                  notify('Admin requested updates to your verification details.', 'info');
                   navigate('O16');
                 } else {
-                  notify('Still under review. Approve in Admin Console (A08/A09) to test live!', 'info');
+                  notify('Your account is still under verification (24–48 hours).', 'info');
                 }
               }}
             >
-              Check status
+              Check verification status
             </PrimaryButton>
+            <OutlineButton onClick={() => navigate('O13')}>Edit verification details</OutlineButton>
+            <button
+              type="button"
+              onClick={() => {
+                setPortalAuth('female', null, null);
+                setPortalAuth('onboarding', null, null);
+                navigate('O04', {}, 'onboarding');
+              }}
+              className="w-full text-center text-xs font-bold text-[#765C89] hover:text-[#F10082] py-1 cursor-pointer"
+            >
+              Sign out
+            </button>
           </div>
         </div>
       </MobileShell>
@@ -1360,16 +1665,43 @@ export const OnboardingScreens: React.FC = () => {
           </div>
         </div>
 
-        <PrimaryButton
-          onClick={() => {
-            if (onboardingUser && onboardingUser.role === 'female') {
-              promoteOnboardingAuth('female');
-            }
-            switchPortal('female', 'F01');
-          }}
-        >
-          Open earning dashboard
-        </PrimaryButton>
+        <div className="space-y-2.5">
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                if (onboardingUser && onboardingUser.role === 'female') {
+                  promoteOnboardingAuth('female');
+                }
+                await api('/api/users/availability', {
+                  method: 'PATCH',
+                  portalOverride: 'female',
+                  body: JSON.stringify({ online: true }),
+                });
+                notify('You are now Online!', 'success');
+                switchPortal('female', 'F01');
+              } catch (err: any) {
+                notify(err?.message || 'Unable to go online', 'error');
+                switchPortal('female', 'F01');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Go Online &amp; Open Dashboard
+          </PrimaryButton>
+          <OutlineButton
+            onClick={() => {
+              if (onboardingUser && onboardingUser.role === 'female') {
+                promoteOnboardingAuth('female');
+              }
+              switchPortal('female', 'F01');
+            }}
+          >
+            Open dashboard (stay Offline)
+          </OutlineButton>
+        </div>
       </div>
     </MobileShell>
   );

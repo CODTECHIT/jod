@@ -286,6 +286,43 @@ export const FemaleScreensPart1: React.FC = () => {
             </div>
           </div>
 
+          {/* Go Online / Availability Quick Bar */}
+          <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-[#301050]">
+                {creator?.availability?.online ? 'You are Online' : 'You are Offline'}
+              </div>
+              <div className="text-[11px] text-[#6B5082] truncate">
+                {creator?.availability?.online
+                  ? 'Visible to users for calls, chats & live'
+                  : 'Tap Go Online to start receiving calls & chats'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!creator) return;
+                const nextOnline = !creator.availability?.online;
+                try {
+                  await api('/api/users/availability', {
+                    method: 'PATCH',
+                    body: JSON.stringify({ online: nextOnline }),
+                  });
+                  notify(nextOnline ? 'You are now Online!' : 'You are now Offline', 'success');
+                } catch (err: any) {
+                  notify(err?.message || 'Unable to update online status', 'error');
+                }
+              }}
+              className={`shrink-0 px-4 py-2 rounded-full text-xs font-extrabold shadow-sm transition cursor-pointer ${
+                creator?.availability?.online
+                  ? 'bg-[#DCFCE7] text-[#117349] border border-[#86EFAC]'
+                  : 'jod-gradient text-white'
+              }`}
+            >
+              {creator?.availability?.online ? '● Online' : 'Go Online'}
+            </button>
+          </div>
+
           {/* Futuristic Holographic Available Earnings Card */}
           <div
             onClick={() => navigate('F39')}

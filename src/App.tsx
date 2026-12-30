@@ -254,6 +254,16 @@ const ScreenRouter: React.FC = () => {
       navigate('O01', {}, 'onboarding');
       return;
     }
+    if (screenId.startsWith('F') && femaleUser && femaleUser.verificationStatus !== 'Approved') {
+      const target =
+        femaleUser.verificationStatus === 'Rejected'
+          ? 'O16'
+          : !femaleUser.selfieUrl || !femaleUser.voiceVerificationUrl
+            ? 'O13'
+            : 'O15';
+      navigate(target, { role: 'female' }, 'onboarding');
+      return;
+    }
     if (screenId.startsWith('A') && screenId !== 'A00' && screenId !== 'A01' && screenId !== 'A02' && !getPortalToken('admin')) {
       navigate('A01', {}, 'admin');
     }
@@ -268,6 +278,7 @@ const ScreenRouter: React.FC = () => {
   }
   if (screenId.startsWith('F')) {
     if (!femaleUser || !getPortalToken('female')) return <OnboardingScreens />;
+    if (femaleUser.verificationStatus !== 'Approved') return <OnboardingScreens />;
     return num <= 35 ? <FemaleScreensPart1 /> : <FemaleScreensPart2 />;
   }
   if (screenId.startsWith('A')) {

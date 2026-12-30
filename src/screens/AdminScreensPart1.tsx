@@ -74,7 +74,52 @@ const GIFT_LINKS = [
 ];
 
 export const AdminScreensPart1: React.FC = () => {
-  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb, uploadMedia, adminUser } = useJod();
+  const { db, screenId, params, navigate, goBack, api, notify, setPortalAuth, downloadCsv, updateDb, uploadMedia, adminUser, getPortalToken } = useJod();
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const adminToken = getPortalToken('admin');
+  const withAdminMediaToken = (url?: string) => {
+    if (!url) return '';
+    if (url.includes('/api/media/view') && adminToken && !url.includes('token=')) {
+      return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(adminToken)}`;
+    }
+    return url;
+  };
+  const renderImageLightbox = () =>
+    previewImageUrl ? (
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+        onClick={() => setPreviewImageUrl(null)}
+      >
+        <div
+          className="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#EED9F0]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="bg-gradient-to-r from-[#FF0084] to-[#7200D7] px-5 py-3 flex items-center justify-between text-white">
+            <span className="text-sm font-extrabold">Verification Photo Preview</span>
+            <div className="flex items-center gap-2">
+              <a
+                href={previewImageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold text-white"
+              >
+                Open in New Tab
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewImageUrl(null)}
+                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-sm flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div className="p-4 bg-[#180726] flex items-center justify-center max-h-[75vh]">
+            <img src={previewImageUrl} alt="Verification preview" className="max-h-[70vh] w-auto object-contain rounded-xl" />
+          </div>
+        </div>
+      </div>
+    ) : null;
 
   // Add / Edit user & creator inline drawers
   const [showAddMale, setShowAddMale] = useState(false);
@@ -1149,6 +1194,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
           </div>
         )}
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }
@@ -1533,6 +1579,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
           </div>
         )}
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }
@@ -1679,12 +1726,12 @@ export const AdminScreensPart1: React.FC = () => {
 
               <div className="p-5 grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Application ID</div>
-                  <div className="text-[#250842] font-bold mt-0.5">APP-{reviewingApp.jodId.slice(-4)}</div>
+                  <div className="text-[#6B5082] font-semibold">Nick Name &amp; Full Name</div>
+                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.nickname || reviewingApp.displayName} ({reviewingApp.name})</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Full Name</div>
-                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.name} ({reviewingApp.jodId})</div>
+                  <div className="text-[#6B5082] font-semibold">Date of Birth &amp; Age</div>
+                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.dob || '—'} ({reviewingApp.age} yrs • 18+)</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Email</div>
@@ -1695,12 +1742,12 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.mobile || '—'}</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Age & City</div>
-                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.age} yrs (18+) • {reviewingApp.city || '—'}</div>
+                  <div className="text-[#6B5082] font-semibold">Languages</div>
+                  <div className="text-[#250842] font-bold mt-0.5">{(reviewingApp.languages || []).join(', ') || '—'}</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Submitted Date</div>
-                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.createdAt}</div>
+                  <div className="text-[#6B5082] font-semibold">PAN Number</div>
+                  <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.panNumber || 'Not submitted'}</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Identity KYC</div>
@@ -1711,18 +1758,63 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="mt-0.5"><StatusText status={reviewingApp.selfieStatus} /></div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Bank Account</div>
-                  <div className="mt-0.5"><StatusText status={reviewingBankVerified ? 'Verified' : 'Pending'} /></div>
+                  <div className="text-[#6B5082] font-semibold">Voice Verification</div>
+                  <div className="mt-0.5"><StatusText status={reviewingApp.voiceStatus || 'Pending'} /></div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Overall Status</div>
                   <div className="mt-0.5"><StatusText status={reviewingApp.verificationStatus} /></div>
                 </div>
-                <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Registered Bio &amp; Languages</div>
-                  <div className="text-[#250842] font-medium mt-0.5">
-                    {reviewingApp.bio || 'No bio'} • {(reviewingApp.languages || []).join(', ') || 'English, Hindi'}
-                  </div>
+                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="text-[#6B5082] font-semibold mb-1.5">Selfie Photo (Click to view)</div>
+                  {reviewingApp.selfieUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(withAdminMediaToken(reviewingApp.selfieUrl))}
+                      className="w-full text-left cursor-pointer group"
+                    >
+                      <img
+                        src={withAdminMediaToken(reviewingApp.selfieUrl)}
+                        alt="Selfie"
+                        className="w-full h-28 object-cover rounded-xl border border-[#EED9F0] group-hover:opacity-90"
+                      />
+                      <span className="inline-block mt-1 text-[11px] font-bold text-[#7200D7] underline">Open full image</span>
+                    </button>
+                  ) : (
+                    <div className="text-[#765C89]">No selfie uploaded</div>
+                  )}
+                </div>
+                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="text-[#6B5082] font-semibold mb-1.5">KYC Document (Click to view)</div>
+                  {reviewingApp.idDocumentUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(withAdminMediaToken(reviewingApp.idDocumentUrl))}
+                      className="w-full text-left cursor-pointer group"
+                    >
+                      <img
+                        src={withAdminMediaToken(reviewingApp.idDocumentUrl)}
+                        alt="KYC Document"
+                        className="w-full h-28 object-cover rounded-xl border border-[#EED9F0] group-hover:opacity-90"
+                      />
+                      <span className="inline-block mt-1 text-[11px] font-bold text-[#7200D7] underline">Open full image</span>
+                    </button>
+                  ) : (
+                    <div className="text-[#765C89]">No KYC document uploaded</div>
+                  )}
+                </div>
+                <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
+                  <div className="text-[#7200D7] font-semibold mb-1">Voice Verification Recording</div>
+                  {reviewingApp.voiceVerificationUrl ? (
+                    <>
+                      {reviewingApp.voicePromptText && (
+                        <div className="text-[11px] text-[#5E4E70] italic mb-1.5">&ldquo;{reviewingApp.voicePromptText}&rdquo;</div>
+                      )}
+                      <audio controls src={withAdminMediaToken(reviewingApp.voiceVerificationUrl)} className="w-full h-9" />
+                    </>
+                  ) : (
+                    <div className="text-[#765C89]">No voice recording uploaded yet</div>
+                  )}
                 </div>
                 {(() => {
                   const appBank = db.bankAccounts.find((b) => b.userId === reviewingApp.id && b.isPrimary) || db.bankAccounts.find((b) => b.userId === reviewingApp.id);
@@ -1730,9 +1822,9 @@ export const AdminScreensPart1: React.FC = () => {
                     <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
                       <div className="text-[#7200D7] font-semibold">Submitted Bank &amp; UPI Details</div>
                       <div className="text-[#250842] font-bold mt-0.5">
-                        {appBank
-                          ? `${appBank.accountHolder} • ${appBank.bankName} (${appBank.accountNumberMasked}) • IFSC: ${appBank.ifsc}${appBank.upiId ? ` • UPI: ${appBank.upiId}` : ''}`
-                          : 'No bank account submitted yet'}
+                        Bank Acc: {reviewingApp.bankAccountNumber || appBank?.accountNumberMasked || 'Not submitted'}
+                        {appBank?.ifsc ? ` • IFSC: ${appBank.ifsc}` : ''}
+                        {(reviewingApp.upiId || appBank?.upiId) ? ` • UPI: ${reviewingApp.upiId || appBank?.upiId}` : ''}
                       </div>
                     </div>
                   );
@@ -1759,7 +1851,7 @@ export const AdminScreensPart1: React.FC = () => {
                     try {
                       await api(`/api/admin/verification/${uid}`, {
                         method: 'POST',
-                        body: JSON.stringify({ decision: 'approve' }),
+                        body: JSON.stringify({ decision: 'Approved' }),
                       });
                       setReviewingAppId(null);
                       notify(`${name} approved for earning!`, 'success');
@@ -1779,7 +1871,7 @@ export const AdminScreensPart1: React.FC = () => {
                     try {
                       await api(`/api/admin/verification/${uid}`, {
                         method: 'POST',
-                        body: JSON.stringify({ decision: 'reject', reason: 'Rejected during queue review' }),
+                        body: JSON.stringify({ decision: 'Rejected', reason: 'Rejected during queue review' }),
                       });
                       setReviewingAppId(null);
                       notify(`${name} verification rejected`, 'info');
@@ -1802,6 +1894,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
           </div>
         )}
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }
@@ -1839,31 +1932,49 @@ export const AdminScreensPart1: React.FC = () => {
     };
 
     const cards = [
-      { label: 'Applicant', val: `${applicant.name} (${applicant.jodId})` },
-      { label: 'Age eligibility', val: `${applicant.age} yrs • 18+ confirmed` },
-      { label: 'Mobile', val: applicant.mobileVerified ? 'Verified' : 'Pending' },
-      { label: 'Email', val: applicant.emailVerified ? 'Verified' : 'Pending' },
-      { label: 'Selfie', val: applicant.selfieStatus },
-      { label: 'Identity', val: applicant.identityStatus },
+      { label: 'Nick Name', val: applicant.nickname || applicant.displayName },
+      { label: 'Full Name & ID', val: `${applicant.name} (${applicant.jodId})` },
+      { label: 'Date of Birth & Age', val: `${applicant.dob || '—'} (${applicant.age} yrs • 18+)` },
+      { label: 'Languages', val: (applicant.languages || []).join(', ') || '—' },
+      { label: 'Mobile', val: `${applicant.mobile || '—'} (${applicant.mobileVerified ? 'Verified' : 'Pending'})` },
+      { label: 'Email', val: `${applicant.email || '—'} (${applicant.emailVerified ? 'Verified' : 'Pending'})` },
+      { label: 'PAN Number', val: applicant.panNumber || 'Not submitted' },
+      { label: 'Bank Account Number', val: applicant.bankAccountNumber || applicantBank?.accountNumberMasked || 'Not submitted' },
+      { label: 'IFSC & Bank', val: applicantBank ? `${applicantBank.bankName} • ${applicantBank.ifsc}` : 'Not submitted' },
+      { label: 'UPI ID', val: applicant.upiId || applicantBank?.upiId || 'Not submitted' },
+      { label: 'Selfie / KYC / Voice', val: `${applicant.selfieStatus} / ${applicant.identityStatus} / ${applicant.voiceStatus || 'Pending'}` },
       { label: 'Bank Verification', val: hasBank ? 'Verified' : 'Pending' },
-      { label: 'Bank Account Holder', val: applicantBank?.accountHolder || 'Not submitted' },
-      { label: 'Bank & Account No.', val: applicantBank ? `${applicantBank.bankName} (${applicantBank.accountNumberMasked})` : 'Not submitted' },
-      { label: 'IFSC & UPI ID', val: applicantBank ? `${applicantBank.ifsc}${applicantBank.upiId ? ` • ${applicantBank.upiId}` : ''}` : 'Not submitted' },
     ];
 
     return (
       <AdminLayout
         section="Users"
         title="Verification review"
-        subtitle="Approve or reject earning activation"
+        subtitle="Listen to voice, inspect selfie & KYC photos, and approve or reject creator"
         primaryAction={{ label: 'Approve creator', onClick: () => void decide('Approved') }}
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
             <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
-              <div className="text-xs text-[#765C89] font-medium mb-2">Uploaded Selfie</div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-[#765C89] font-medium">Uploaded Selfie</span>
+                {applicant.selfieUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.selfieUrl))}
+                    className="text-xs font-bold text-[#7200D7] underline cursor-pointer"
+                  >
+                    Open full image
+                  </button>
+                )}
+              </div>
               {applicant.selfieUrl ? (
-                <img src={applicant.selfieUrl} alt="Applicant selfie" className="w-full h-44 object-cover rounded-xl border border-[#EED9F0]" />
+                <img
+                  src={withAdminMediaToken(applicant.selfieUrl)}
+                  alt="Applicant selfie"
+                  onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.selfieUrl))}
+                  className="w-full h-44 object-cover rounded-xl border border-[#EED9F0] cursor-pointer hover:opacity-90"
+                />
               ) : (
                 <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
                   No selfie uploaded yet
@@ -1871,13 +1982,42 @@ export const AdminScreensPart1: React.FC = () => {
               )}
             </div>
             <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
-              <div className="text-xs text-[#765C89] font-medium mb-2">Uploaded Identity Document</div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-[#765C89] font-medium">Uploaded KYC Document</span>
+                {applicant.idDocumentUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.idDocumentUrl))}
+                    className="text-xs font-bold text-[#7200D7] underline cursor-pointer"
+                  >
+                    Open full image
+                  </button>
+                )}
+              </div>
               {applicant.idDocumentUrl ? (
-                <img src={applicant.idDocumentUrl} alt="Applicant ID" className="w-full h-44 object-cover rounded-xl border border-[#EED9F0]" />
+                <img
+                  src={withAdminMediaToken(applicant.idDocumentUrl)}
+                  alt="Applicant ID"
+                  onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.idDocumentUrl))}
+                  className="w-full h-44 object-cover rounded-xl border border-[#EED9F0] cursor-pointer hover:opacity-90"
+                />
               ) : (
                 <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
                   No ID document uploaded yet
                 </div>
+              )}
+            </div>
+            <div className="md:col-span-2 bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] rounded-2xl p-4">
+              <div className="text-xs text-[#7200D7] font-bold mb-1">Voice Verification Recording (Verify Female Voice)</div>
+              {applicant.voiceVerificationUrl ? (
+                <div className="space-y-2">
+                  {applicant.voicePromptText && (
+                    <p className="text-xs text-[#5E4E70] italic">&ldquo;{applicant.voicePromptText}&rdquo;</p>
+                  )}
+                  <audio controls src={withAdminMediaToken(applicant.voiceVerificationUrl)} className="w-full h-10" />
+                </div>
+              ) : (
+                <div className="text-xs text-[#765C89]">No voice recording submitted yet</div>
               )}
             </div>
             {cards.map((c) => (
@@ -1911,6 +2051,7 @@ export const AdminScreensPart1: React.FC = () => {
             </OutlineButton>
           </div>
         </div>
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }
@@ -3288,6 +3429,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
           </div>
         )}
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }
@@ -3554,6 +3696,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
           </div>
         )}
+        {renderImageLightbox()}
       </AdminLayout>
     );
   }

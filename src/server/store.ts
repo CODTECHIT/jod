@@ -720,6 +720,12 @@ class JodPgStore {
       totalPaid: 0,
       todayEarnings: 0,
       blockedUserIds: [],
+      selfieUrl: undefined,
+      idDocumentUrl: undefined,
+      voiceVerificationUrl: undefined,
+      panNumber: undefined,
+      bankAccountNumber: undefined,
+      upiId: undefined,
     };
   }
 

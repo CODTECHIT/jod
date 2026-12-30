@@ -101,13 +101,20 @@ export interface UserAccount {
   favourites: string[];
 
   // Female fields
+  nickname?: string;
   verificationStatus: VerificationStatus;
   verificationRejectionReason?: string;
   verificationNextStep?: string;
   selfieStatus: 'Verified' | 'Pending' | 'Rejected';
   identityStatus: 'Verified' | 'Pending' | 'Rejected';
+  voiceStatus?: 'Verified' | 'Pending' | 'Rejected';
   selfieUrl?: string;
   idDocumentUrl?: string;
+  voiceVerificationUrl?: string;
+  voicePromptText?: string;
+  panNumber?: string;
+  bankAccountNumber?: string;
+  upiId?: string;
   customDesignation?: string;
   assignedShift?: string;
   allowedPages?: string[];

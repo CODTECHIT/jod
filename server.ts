@@ -51,8 +51,9 @@ async function checkOtp(key: string, code: string): Promise<boolean> {
 
 function extractAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
   const h = req.headers.authorization;
-  if (h && h.startsWith('Bearer ')) {
-    const token = h.slice(7).trim();
+  const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+  const token = h && h.startsWith('Bearer ') ? h.slice(7).trim() : queryToken;
+  if (token) {
     const payload = verifyToken(token);
     if (payload) req.auth = payload;
   }
@@ -738,11 +739,94 @@ async function startServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const { selfieUrl, idDocumentUrl } = req.body as { selfieUrl?: string; idDocumentUrl?: string };
+    const {
+      nickname,
+      dob,
+      languages,
+      selfieUrl,
+      idDocumentUrl,
+      voiceVerificationUrl,
+      voicePromptText,
+      panNumber,
+      bankAccountNumber,
+      ifsc,
+      upiId,
+      accountHolder,
+      bankName,
+    } = req.body as {
+      nickname?: string;
+      dob?: string;
+      languages?: string[];
+      selfieUrl?: string;
+      idDocumentUrl?: string;
+      voiceVerificationUrl?: string;
+      voicePromptText?: string;
+      panNumber?: string;
+      bankAccountNumber?: string;
+      ifsc?: string;
+      upiId?: string;
+      accountHolder?: string;
+      bankName?: string;
+    };
+
+    if (dob && dob.trim()) {
+      const computedAge = computeAgeFromDob(dob.trim());
+      if (computedAge < 18) {
+        res.status(400).json({ error: 'You must be 18 years or older.' });
+        return;
+      }
+      user.dob = dob.trim();
+      user.age = computedAge;
+    }
+    if (nickname && nickname.trim()) {
+      user.nickname = nickname.trim();
+      user.displayName = nickname.trim();
+    }
+    if (Array.isArray(languages)) {
+      const normalized = normalizeLanguageList(languages, 3);
+      if (normalized.length > 0) user.languages = normalized;
+    }
     if (selfieUrl) user.selfieUrl = selfieUrl;
     if (idDocumentUrl) user.idDocumentUrl = idDocumentUrl;
+    if (voiceVerificationUrl) {
+      user.voiceVerificationUrl = voiceVerificationUrl;
+      user.voiceStatus = 'Pending';
+    }
+    if (voicePromptText) user.voicePromptText = voicePromptText;
+    if (panNumber !== undefined) user.panNumber = panNumber.trim().toUpperCase();
+    if (bankAccountNumber !== undefined) user.bankAccountNumber = bankAccountNumber.trim();
+    if (upiId !== undefined) user.upiId = upiId.trim();
+
+    if ((bankAccountNumber && bankAccountNumber.trim()) || (upiId && upiId.trim())) {
+      const cleanAcc = (bankAccountNumber || '').trim();
+      const masked = cleanAcc.length >= 4 ? `XXXX XXXX ${cleanAcc.slice(-4)}` : cleanAcc || 'UPI Payout';
+      const existingBank = s.bankAccounts.find((b) => b.userId === user.id && b.isPrimary) || s.bankAccounts.find((b) => b.userId === user.id);
+      if (existingBank) {
+        if (accountHolder?.trim()) existingBank.accountHolder = accountHolder.trim();
+        if (bankName?.trim()) existingBank.bankName = bankName.trim();
+        if (cleanAcc) existingBank.accountNumberMasked = masked;
+        if (ifsc?.trim()) existingBank.ifsc = ifsc.trim().toUpperCase();
+        if (upiId?.trim()) existingBank.upiId = upiId.trim();
+        existingBank.verified = false;
+      } else {
+        s.bankAccounts.push({
+          id: `ba-${Date.now()}`,
+          userId: user.id,
+          accountHolder: accountHolder?.trim() || user.name || user.displayName,
+          bankName: bankName?.trim() || 'Primary Bank',
+          accountNumberMasked: masked,
+          ifsc: (ifsc || 'SBIN0000001').trim().toUpperCase(),
+          upiId: upiId?.trim() || undefined,
+          verified: false,
+          isPrimary: true,
+          createdAt: formatShortDate(),
+        });
+      }
+    }
+
     user.selfieStatus = 'Pending';
     user.identityStatus = 'Pending';
+    if (!user.voiceStatus) user.voiceStatus = 'Pending';
     user.verificationStatus = 'Pending';
     user.verificationRejectionReason = undefined;
     user.availabilityStatus = 'Offline';
@@ -2228,23 +2312,29 @@ async function startServer() {
       u.status = 'Active';
       u.selfieStatus = 'Verified';
       u.identityStatus = 'Verified';
+      u.voiceStatus = 'Verified';
       u.verificationRejectionReason = undefined;
+      for (const b of s.bankAccounts.filter((bk) => bk.userId === u.id)) {
+        b.verified = true;
+      }
       u.availabilityStatus = 'Offline'; // Starts Offline until creator enables!
       u.availability.online = false;
       s.notifications.unshift({
         id: `n-${Date.now()}`,
         userId: u.id,
         title: "You're approved!",
-        body: 'Your verified earning profile is active. Availability starts Offline.',
+        body: 'Your verified earning profile is active. Tap Go Online when ready.',
         timeLabel: formatDateTime(),
           createdAtMs: Date.now(),
         read: false,
-        targetScreen: 'F02',
+        targetScreen: 'F01',
       });
     } else {
       u.selfieStatus = 'Rejected';
-      u.verificationRejectionReason = reason?.trim() || 'Face not fully visible';
-      u.verificationNextStep = nextStep?.trim() || 'Retake selfie in good light';
+      u.identityStatus = 'Rejected';
+      u.voiceStatus = 'Rejected';
+      u.verificationRejectionReason = reason?.trim() || 'Verification details need correction';
+      u.verificationNextStep = nextStep?.trim() || 'Retake selfie / voice note and resubmit';
       u.availabilityStatus = 'Offline';
       u.availability.online = false;
     }
