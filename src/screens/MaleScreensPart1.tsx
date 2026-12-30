@@ -80,6 +80,8 @@ export const MaleScreensPart1: React.FC = () => {
   const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, rtc: maleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
   const [showLiveGifts, setShowLiveGifts] = useState(false);
+  const [showGroupGifts, setShowGroupGifts] = useState(false);
+  const [groupChatText, setGroupChatText] = useState('');
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
@@ -2777,13 +2779,17 @@ export const MaleScreensPart1: React.FC = () => {
                       onClick={() => navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id })}
                       className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <div className="w-11 h-11 rounded-2xl jod-gradient text-white flex items-center justify-center shrink-0">
-                        <Users className="w-5 h-5" />
+                      <div className="w-11 h-11 rounded-2xl jod-gradient text-white flex items-center justify-center shrink-0 overflow-hidden">
+                        {room.hostAvatar ? (
+                          <img src={room.hostAvatar} alt={room.hostName} className="w-full h-full object-cover" />
+                        ) : (
+                          <Users className="w-5 h-5" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="font-display font-bold text-sm text-[#301050] truncate">{room.name}</div>
-                        <div className="text-xs text-[#765C89] truncate">
-                          {room.roomType} • {room.participants.length}/{room.capacity} • {room.participantRateCoins} coins/min
+                        <div className="text-[11px] text-[#765C89] truncate">
+                          Host {room.hostName} • {room.language} • {room.roomType} • {room.participants.length}/{room.capacity}
                         </div>
                       </div>
                     </button>
@@ -2831,11 +2837,15 @@ export const MaleScreensPart1: React.FC = () => {
                   <CardRow
                     key={room.id}
                     title={room.name}
-                    subtitle={`${room.roomType} • ${room.participants.length}/${room.capacity} • ${room.participantRateCoins} coins/min`}
+                    subtitle={`Host ${room.hostName} • ${room.language} • ${room.roomType} • ${room.participants.length}/${room.capacity} • ${room.participantRateCoins} coins/min`}
                     icon={
-                      <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
-                        <Users className="w-5 h-5" />
-                      </div>
+                      room.hostAvatar ? (
+                        <img src={room.hostAvatar} alt={room.hostName} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
+                          <Users className="w-5 h-5" />
+                        </div>
+                      )
                     }
                     badge="Join"
                     showChevron={false}
@@ -2845,9 +2855,13 @@ export const MaleScreensPart1: React.FC = () => {
               )}
             </div>
           </div>
-          <PrimaryButton onClick={() => activeGroups[0] && navigate('M32', { groupId: activeGroups[0].id })}>
-            View rooms
-          </PrimaryButton>
+          <button
+            type="button"
+            onClick={() => navigate('M27')}
+            className="w-full py-2.5 rounded-full bg-white border border-[#EED9F0] text-[#7200D7] text-xs font-bold cursor-pointer"
+          >
+            Back to Live Streams
+          </button>
         </div>
       </MobileShell>
     );
@@ -2920,15 +2934,51 @@ export const MaleScreensPart1: React.FC = () => {
   if (screenId === 'M33' || screenId === 'M34') {
     const isVideo = screenId === 'M34';
     const room = db?.groupRooms.find((g) => g.id === params.groupId) || activeGroups[0];
+    const stageMembers = (room?.participants || []).filter((p) => p.role === 'Host' || p.role === 'Speaker');
+    const listeners = (room?.participants || []).filter((p) => p.role === 'Listener');
+    const myParticipant = (room?.participants || []).find((p) => p.userId === maleUser?.id);
+    const hasPendingReq = (room?.speakerRequests || []).some((r) => r.userId === maleUser?.id);
+    const roomMessages = room?.messages || [];
+
+    const sendGroupChat = async () => {
+      if (!room || !groupChatText.trim()) return;
+      const text = groupChatText.trim();
+      setGroupChatText('');
+      try {
+        await api(`/api/groups/${room.id}/action`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'chat', text }),
+        });
+      } catch (err: any) {
+        notify(err.message, 'error');
+      }
+    };
+
     return (
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
-        <MobileHeader title={isVideo ? 'Active video group' : 'Active audio group'} />
-        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+        <MobileHeader title={isVideo ? 'Active video group' : 'Party audio room'} />
+        <div className="p-4 flex-1 flex flex-col justify-between gap-3 relative">
           <div ref={maleLiveKit.audioContainerRef} className="hidden" />
-          <div className="space-y-4">
-            <h2 className="font-display font-bold text-xl text-[#301050]">{room?.name}</h2>
+          <div className="space-y-3">
+            <div className="bg-white border border-[#EED9F0] rounded-2xl p-3.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-base text-[#301050] truncate">{room?.name}</h2>
+                <div className="text-[11px] text-[#765C89] mt-0.5">
+                  Host {room?.hostName} • {room?.language} • {room?.participants.length}/{room?.capacity} • {room?.participantRateCoins} coins/min
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGroupGifts(true)}
+                className="shrink-0 px-3 py-1.5 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                <span>Gift</span>
+              </button>
+            </div>
+
             {isVideo && (
-              <div className="rounded-2xl overflow-hidden bg-[#230D41] h-44 relative flex items-center justify-center">
+              <div className="rounded-2xl overflow-hidden bg-[#230D41] h-40 relative flex items-center justify-center">
                 <video
                   ref={maleLiveKit.remoteVideoRef}
                   autoPlay
@@ -2942,62 +2992,114 @@ export const MaleScreensPart1: React.FC = () => {
                 )}
               </div>
             )}
-            <div className="bg-white border border-[#EED9F0] rounded-2xl p-4">
-              <div className="font-bold text-sm text-[#301050]">Host {room?.hostName}</div>
-              <div className="text-xs text-[#765C89] mt-0.5">
-                {room?.participants.length} participants • {room?.participantRateCoins} coins/min
+
+            {/* Stage Mic Seats */}
+            <div className="bg-gradient-to-br from-[#2B0C49] to-[#4A1272] rounded-2xl p-3.5 text-white">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-pink-200">
+                  Stage Mic Seats ({stageMembers.length})
+                </span>
+                <span className="text-[10px] text-white/75">
+                  {myParticipant?.role === 'Speaker' ? 'On Mic' : hasPendingReq ? 'Mic Requested' : 'Listening'}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2.5">
+                {stageMembers.map((p) => (
+                  <div key={p.userId} className="flex flex-col items-center gap-1">
+                    <div className="relative w-13 h-13 rounded-full bg-white/15 text-white font-display font-bold text-base flex items-center justify-center overflow-hidden border-2 border-[#FF4DA6]">
+                      {p.avatar ? (
+                        <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
+                      ) : (
+                        p.initial
+                      )}
+                      <span className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#1F0737] flex items-center justify-center">
+                        {p.muted ? <MicOff className="w-2.5 h-2.5 text-rose-400" /> : <Mic className="w-2.5 h-2.5 text-emerald-400" />}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-semibold truncate max-w-[64px]">{p.name}</div>
+                    <div className="text-[9px] text-pink-200">{p.role}</div>
+                  </div>
+                ))}
+                {myParticipant?.role === 'Listener' && (
+                  <button
+                    type="button"
+                    disabled={hasPendingReq}
+                    onClick={async () => {
+                      if (!room) return;
+                      await api(`/api/groups/${room.id}/action`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'request-speak' }),
+                      });
+                      notify('Speaker seat requested!', 'success');
+                    }}
+                    className="flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    <div className="w-13 h-13 rounded-full border-2 border-dashed border-white/45 bg-white/10 flex items-center justify-center">
+                      <Plus className="w-4 h-4 text-white/90" />
+                    </div>
+                    <div className="text-[10px] font-semibold text-white/90">
+                      {hasPendingReq ? 'Pending' : 'Take mic'}
+                    </div>
+                  </button>
+                )}
+              </div>
+              {listeners.length > 0 && (
+                <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                  <span className="text-[10px] text-white/70 shrink-0">Listeners ({listeners.length}):</span>
+                  {listeners.map((l) => (
+                    <span key={l.userId} className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-white/90 shrink-0">
+                      {l.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Live Room Chat */}
+            <div className="bg-white border border-[#EED9F0] rounded-2xl p-3 flex flex-col gap-2">
+              <div className="text-[11px] font-bold text-[#5E4773]">Room chat</div>
+              <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
+                {roomMessages.length === 0 ? (
+                  <div className="text-[11px] text-[#8E7AA0]">Say hello to the room!</div>
+                ) : (
+                  roomMessages.map((m) => (
+                    <div key={m.id} className="text-xs leading-snug bg-[#FAF1FC] rounded-xl px-2.5 py-1.5">
+                      <span className="font-bold text-[#7200D7]">{m.userName}: </span>
+                      <span className="text-[#301050]">{m.text}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={groupChatText}
+                  onChange={(e) => setGroupChatText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void sendGroupChat();
+                  }}
+                  placeholder="Chat in room..."
+                  className="flex-1 text-xs px-3 py-2 rounded-full bg-[#FAF1FC] border border-[#EED9F0] outline-none text-[#301050]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void sendGroupChat()}
+                  className="w-8 h-8 rounded-full jod-gradient text-white flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 py-2">
-              {(room?.participants || []).map((p) => (
-                <div key={p.userId} className="flex flex-col items-center gap-1.5">
-                  <div className="w-16 h-16 rounded-full bg-[#FCE5F4] text-[#7200D7] font-display font-bold text-lg flex items-center justify-center overflow-hidden border-2 border-[#EED9F0]">
-                    {p.avatar ? (
-                      <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
-                    ) : (
-                      p.initial
-                    )}
-                  </div>
-                  <div className="text-xs font-semibold text-[#301050] truncate max-w-[80px]">{p.name}</div>
-                  <div className="text-[10px] text-[#765C89]">{p.role}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {!isVideo ? (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!room) return;
-                    await api(`/api/groups/${room.id}/action`, {
-                      method: 'POST',
-                      body: JSON.stringify({ action: 'request-speak' }),
-                    });
-                    notify('Speaker request sent to host!', 'success');
-                  }}
-                  className="px-4 py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer hover:bg-[#f6d2ea]"
-                >
-                  Request to speak
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setCamOff(!camOff)}
-                  className="px-4 py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
-                >
-                  Camera &amp; mic controls ({camOff ? 'Cam off' : 'Active'})
-                </button>
-              )}
+            {isVideo && (
               <button
                 type="button"
-                onClick={() => navigate('M35', { creatorId: room?.hostId, groupId: room?.id, context: 'Group' })}
-                className="px-4 py-2 rounded-full bg-white border border-[#EED9F0] text-[#F10082] text-xs font-bold cursor-pointer"
+                onClick={() => setCamOff(!camOff)}
+                className="w-full py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
               >
-                Send gift
+                Camera &amp; mic controls ({camOff ? 'Cam off' : 'Active'})
               </button>
-            </div>
+            )}
           </div>
 
           <PrimaryButton
@@ -3013,6 +3115,18 @@ export const MaleScreensPart1: React.FC = () => {
           >
             Leave room
           </PrimaryButton>
+
+          {room && (
+            <InCallGiftOverlay
+              open={showGroupGifts}
+              onClose={() => setShowGroupGifts(false)}
+              mode="send"
+              receiverId={room.hostId}
+              receiverName={room.hostName}
+              context="Group"
+              groupId={room.id}
+            />
+          )}
         </div>
       </MobileShell>
     );

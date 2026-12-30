@@ -321,6 +321,13 @@ export interface GroupRoom {
     initial: string;
     requestedAt: string;
   }>;
+  messages?: Array<{
+    id: string;
+    userId: string;
+    userName: string;
+    text: string;
+    createdAt: string;
+  }>;
   reportedReason?: string;
   createdAt: string;
 }

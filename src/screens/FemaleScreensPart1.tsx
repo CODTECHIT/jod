@@ -85,6 +85,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const [groupLang, setGroupLang] = useState('Telugu');
   const [groupCap, setGroupCap] = useState('20');
   const [groupVis, setGroupVis] = useState<'Public' | 'Private'>('Public');
+  const [femaleGroupChatText, setFemaleGroupChatText] = useState('');
   const [txFilter, setTxFilter] = useState<'All' | 'Settled' | 'Pending'>('All');
 
   const creator = femaleUser;
@@ -2478,21 +2479,111 @@ export const FemaleScreensPart1: React.FC = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-4 py-2">
-              {(room?.participants || []).map((p) => (
-                <div key={p.userId} className="flex flex-col items-center gap-1.5">
-                  <div className="w-16 h-16 rounded-full bg-[#FCE5F4] text-[#7200D7] font-bold flex items-center justify-center overflow-hidden border-2 border-[#EED9F0]">
-                    {p.avatar ? (
-                      <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
-                    ) : (
-                      p.initial
+            {(() => {
+              const stageMembers = (room?.participants || []).filter((p) => p.role === 'Host' || p.role === 'Speaker');
+              const listeners = (room?.participants || []).filter((p) => p.role === 'Listener');
+              const roomMessages = room?.messages || [];
+              const sendHostChat = async () => {
+                if (!room || !femaleGroupChatText.trim()) return;
+                const text = femaleGroupChatText.trim();
+                setFemaleGroupChatText('');
+                try {
+                  await api(`/api/groups/${room.id}/action`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'chat', text }),
+                  });
+                } catch (err: any) {
+                  notify(err.message, 'error');
+                }
+              };
+              return (
+                <>
+                  <div className="bg-gradient-to-br from-[#2B0C49] to-[#4A1272] rounded-2xl p-3.5 text-white">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-pink-200">
+                        Stage Mic Seats ({stageMembers.length})
+                      </span>
+                      <span className="text-[10px] text-white/75">Tap speaker to mute/unmute</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2.5">
+                      {stageMembers.map((p) => (
+                        <button
+                          key={p.userId}
+                          type="button"
+                          onClick={async () => {
+                            if (!room || p.role === 'Host') return;
+                            await api(`/api/groups/${room.id}/action`, {
+                              method: 'POST',
+                              body: JSON.stringify({ action: 'mute', targetUserId: p.userId }),
+                            });
+                            notify(`${p.muted ? 'Unmuted' : 'Muted'} ${p.name}`, 'info');
+                          }}
+                          className="flex flex-col items-center gap-1 cursor-pointer"
+                        >
+                          <div className="relative w-13 h-13 rounded-full bg-white/15 text-white font-bold flex items-center justify-center overflow-hidden border-2 border-[#FF4DA6]">
+                            {p.avatar ? (
+                              <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
+                            ) : (
+                              p.initial
+                            )}
+                            <span className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#1F0737] flex items-center justify-center">
+                              {p.muted ? <MicOff className="w-2.5 h-2.5 text-rose-400" /> : <Mic className="w-2.5 h-2.5 text-emerald-400" />}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-semibold truncate max-w-[64px]">{p.name}</div>
+                          <div className="text-[9px] text-pink-200">{p.role}</div>
+                        </button>
+                      ))}
+                    </div>
+                    {listeners.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                        <span className="text-[10px] text-white/70 shrink-0">Listeners ({listeners.length}):</span>
+                        {listeners.map((l) => (
+                          <span key={l.userId} className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-white/90 shrink-0">
+                            {l.name}
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <div className="text-xs font-semibold text-[#301050] truncate max-w-[80px]">{p.name}</div>
-                  <div className="text-[10px] text-[#765C89]">{p.role}</div>
-                </div>
-              ))}
-            </div>
+
+                  <div className="bg-white border border-[#EED9F0] rounded-2xl p-3 flex flex-col gap-2">
+                    <div className="text-[11px] font-bold text-[#5E4773]">Room chat</div>
+                    <div className="max-h-28 overflow-y-auto space-y-1.5 pr-1">
+                      {roomMessages.length === 0 ? (
+                        <div className="text-[11px] text-[#8E7AA0]">Welcome your listeners!</div>
+                      ) : (
+                        roomMessages.map((m) => (
+                          <div key={m.id} className="text-xs leading-snug bg-[#FAF1FC] rounded-xl px-2.5 py-1.5">
+                            <span className="font-bold text-[#7200D7]">{m.userName}: </span>
+                            <span className="text-[#301050]">{m.text}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={femaleGroupChatText}
+                        onChange={(e) => setFemaleGroupChatText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') void sendHostChat();
+                        }}
+                        placeholder="Message room..."
+                        className="flex-1 text-xs px-3 py-2 rounded-full bg-[#FAF1FC] border border-[#EED9F0] outline-none text-[#301050]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void sendHostChat()}
+                        className="w-8 h-8 rounded-full jod-gradient text-white flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
 
             <div className="flex flex-wrap gap-2">
               <button

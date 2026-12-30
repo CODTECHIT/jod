@@ -11,6 +11,7 @@ interface InCallGiftOverlayProps {
   receiverName?: string;
   context?: 'Call' | 'Live' | 'Chat' | 'Group';
   liveId?: string;
+  groupId?: string;
 }
 
 export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
@@ -21,6 +22,7 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
   receiverName,
   context = 'Call',
   liveId,
+  groupId,
 }) => {
   const { db, maleUser, femaleUser, api, notify } = useJod();
   const [selectedGiftId, setSelectedGiftId] = useState<string>(db?.gifts[0]?.id || '');
@@ -165,6 +167,7 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
                   receiverId,
                   context,
                   ...(liveId ? { liveId } : {}),
+                  ...(groupId ? { groupId } : {}),
                 }),
               });
               notify(`${selectedGift.name} sent to ${receiverName || 'creator'}!`, 'success');

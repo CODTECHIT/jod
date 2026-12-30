@@ -1399,7 +1399,17 @@ async function startServer() {
     }
     if (groupId) {
       const grp = s.groupRooms.find((g) => g.id === groupId);
-      if (grp) grp.giftIncomeInr += gift.creatorRupees;
+      if (grp) {
+        grp.giftIncomeInr += gift.creatorRupees;
+        if (!grp.messages) grp.messages = [];
+        grp.messages.push({
+          id: `gm-gift-${Date.now()}`,
+          userId: sender.id,
+          userName: sender.displayName,
+          text: `sent ${gift.name} 🎁 (${gift.coins} coins)`,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+      }
     }
 
     s.notifications.unshift({
@@ -1790,6 +1800,7 @@ async function startServer() {
         },
       ],
       speakerRequests: [],
+      messages: [],
     };
     s.groupRooms.unshift(room);
     store.commit('group:updated', room);
@@ -1797,10 +1808,11 @@ async function startServer() {
   });
 
   app.post('/api/groups/:id/action', requireAuth, (req: AuthedRequest, res) => {
-    const { action, targetUserId, capacity } = req.body as {
-      action?: 'join' | 'leave' | 'request-speak' | 'approve-speaker' | 'decline-speaker' | 'mute' | 'remove' | 'toggle-lock' | 'end' | 'update-capacity';
+    const { action, targetUserId, capacity, text } = req.body as {
+      action?: 'join' | 'leave' | 'request-speak' | 'approve-speaker' | 'decline-speaker' | 'mute' | 'remove' | 'toggle-lock' | 'end' | 'update-capacity' | 'chat';
       targetUserId?: string;
       capacity?: number;
+      text?: string;
     };
     const s = store.getState();
     const room = s.groupRooms.find((g) => g.id === req.params.id);
@@ -1865,6 +1877,15 @@ async function startServer() {
       room.capacity = nextCap;
     } else if (action === 'end') {
       room.status = 'Ended';
+    } else if (action === 'chat' && text?.trim()) {
+      if (!room.messages) room.messages = [];
+      room.messages.push({
+        id: `gm-${Date.now()}`,
+        userId: actor.id,
+        userName: actor.displayName,
+        text: text.trim().slice(0, 300),
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
     }
 
     store.commit('group:updated', room);
