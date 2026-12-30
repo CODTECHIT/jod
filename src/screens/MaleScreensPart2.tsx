@@ -302,7 +302,10 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M40') {
-    const packs = (db?.coinPackages || []).filter((p) => p.status === 'Active');
+    const packs = (db?.coinPackages || [])
+      .filter((p) => p.status === 'Active')
+      .slice()
+      .sort((a, b) => (a.displayOrder - b.displayOrder) || (a.priceInr - b.priceInr));
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
         <MobileHeader title="Recharge packages" />

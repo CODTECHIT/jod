@@ -167,6 +167,8 @@ export interface CoinPackage {
   name: string;
   coins: number;
   bonusCoins: number;
+  bonusType?: 'coins' | 'percent';
+  bonusPercent?: number;
   priceInr: number;
   sku: string;
   startDate: string;

@@ -2302,26 +2302,61 @@ async function startServer() {
   });
 
   app.post('/api/admin/coin-packages', requireAdmin, (req: AuthedRequest, res) => {
-    const pkg = req.body;
+    const pkg = req.body as {
+      id?: string;
+      name?: string;
+      coins?: number;
+      bonusCoins?: number;
+      bonusType?: 'coins' | 'percent';
+      bonusPercent?: number;
+      priceInr?: number;
+      sku?: string;
+      startDate?: string;
+      displayOrder?: number;
+      status?: 'Active' | 'Inactive';
+    };
     const s = store.getState();
-    const existing = s.coinPackages.find((p) => p.id === pkg.id);
+    const coins = Math.max(1, Math.round(Number(pkg.coins) || 100));
+    const priceInr = Math.max(1, Math.round(Number(pkg.priceInr) || 99));
+    const bonusType: 'coins' | 'percent' = pkg.bonusType === 'percent' ? 'percent' : 'coins';
+    const bonusPercent = bonusType === 'percent' ? Math.max(0, Number(pkg.bonusPercent) || 0) : undefined;
+    const bonusCoins =
+      bonusType === 'percent'
+        ? Math.round((coins * (bonusPercent || 0)) / 100)
+        : Math.max(0, Math.round(Number(pkg.bonusCoins) || 0));
+
+    const existing = pkg.id ? s.coinPackages.find((p) => p.id === pkg.id) : undefined;
     if (existing) {
-      Object.assign(existing, pkg);
+      existing.name = pkg.name?.trim() || existing.name;
+      existing.coins = coins;
+      existing.bonusCoins = bonusCoins;
+      existing.bonusType = bonusType;
+      existing.bonusPercent = bonusPercent;
+      existing.priceInr = priceInr;
+      if (pkg.sku) existing.sku = pkg.sku;
+      if (pkg.startDate) existing.startDate = pkg.startDate;
+      if (typeof pkg.displayOrder === 'number' && Number.isFinite(pkg.displayOrder)) {
+        existing.displayOrder = pkg.displayOrder;
+      }
+      if (pkg.status) existing.status = pkg.status;
       store.addAudit(getAdminActor(req), 'Pricing', `Updated coin package ${existing.name}`);
     } else {
       s.coinPackages.push({
         id: `pkg-${Date.now()}`,
-        name: pkg.name || 'Custom Pack',
-        coins: Number(pkg.coins) || 500,
-        bonusCoins: Number(pkg.bonusCoins) || 0,
-        priceInr: Number(pkg.priceInr) || 399,
+        name: pkg.name?.trim() || `₹${priceInr} Pack`,
+        coins,
+        bonusCoins,
+        bonusType,
+        bonusPercent,
+        priceInr,
         sku: pkg.sku || `jod.pack.${Date.now()}`,
         startDate: pkg.startDate || formatShortDate(),
-        displayOrder: s.coinPackages.length + 1,
+        displayOrder: Number(pkg.displayOrder) || s.coinPackages.length + 1,
         status: pkg.status || 'Active',
       });
-      store.addAudit(getAdminActor(req), 'Pricing', `Created coin package ${pkg.name}`);
+      store.addAudit(getAdminActor(req), 'Pricing', `Created coin package ${pkg.name?.trim() || `₹${priceInr} Pack`}`);
     }
+    s.coinPackages.sort((a, b) => (a.displayOrder - b.displayOrder) || (a.priceInr - b.priceInr));
     store.commit('state:updated', { type: 'packages-updated' });
     res.json({ coinPackages: s.coinPackages });
   });

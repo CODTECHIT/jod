@@ -783,6 +783,7 @@ const ADMIN_NAV_GROUPS: Array<{
       { label: 'Female Earnings', section: 'Finance', screen: 'A40', icon: Wallet },
       { label: 'Withdrawal Requests', section: 'Finance', screen: 'A43', icon: Wallet },
       { label: 'Pricing & Commission', section: 'Pricing', screen: 'A13', icon: Sliders },
+      { label: 'Recharge Packages', section: 'Pricing', screen: 'A17', icon: Wallet },
       { label: 'Transactions', section: 'Finance', screen: 'A48', icon: Wallet },
     ],
   },

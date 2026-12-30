@@ -150,16 +150,18 @@ export const AdminScreensPart1: React.FC = () => {
   const [ovGlobal, setOvGlobal] = useState('₹8/min');
   const [ovRate, setOvRate] = useState('₹10/min');
 
-  // A18 coin package form
+  // A17 / A18 recharge package form
   const [pkgId, setPkgId] = useState<string | undefined>(params.pkg?.id);
-  const [pkgName, setPkgName] = useState(params.pkg?.name || 'Gold');
-  const [pkgCoins, setPkgCoins] = useState(String(params.pkg?.coins || 600));
-  const [pkgBonus, setPkgBonus] = useState(String(params.pkg?.bonusCoins || 50));
-  const [pkgPrice, setPkgPrice] = useState(String(params.pkg?.priceInr || 499));
-  const [pkgSku, setPkgSku] = useState(params.pkg?.sku || 'jod.gold');
-  const [pkgStart, setPkgStart] = useState(params.pkg?.startDate || '21 Dec');
+  const [pkgName, setPkgName] = useState(params.pkg?.name || '');
+  const [pkgCoins, setPkgCoins] = useState(String(params.pkg?.coins || 100));
+  const [pkgBonusType, setPkgBonusType] = useState<'percent' | 'coins'>(params.pkg?.bonusType || 'percent');
+  const [pkgBonusPercent, setPkgBonusPercent] = useState(String(params.pkg?.bonusPercent ?? 10));
+  const [pkgBonus, setPkgBonus] = useState(String(params.pkg?.bonusCoins ?? 10));
+  const [pkgPrice, setPkgPrice] = useState(String(params.pkg?.priceInr || 99));
+  const [pkgSku, setPkgSku] = useState(params.pkg?.sku || '');
+  const [pkgStart, setPkgStart] = useState(params.pkg?.startDate || 'Today');
   const [pkgStatus, setPkgStatus] = useState<'Active' | 'Inactive'>(params.pkg?.status || 'Active');
-  const [pkgOrder, setPkgOrder] = useState(String(params.pkg?.displayOrder || 3));
+  const [pkgOrder, setPkgOrder] = useState(String(params.pkg?.displayOrder || '1'));
 
   // A25 random matching settings
   const [rndChat, setRndChat] = useState('Enabled');
@@ -2438,24 +2440,183 @@ export const AdminScreensPart1: React.FC = () => {
     );
   }
 
-  // A17 • Coin packages
+  // A17 • Recharge packages
   if (screenId === 'A17') {
+    const baseCoinsNum = Math.max(0, Math.round(Number(pkgCoins) || 0));
+    const priceNum = Math.max(0, Math.round(Number(pkgPrice) || 0));
+    const pctNum = Math.max(0, Number(pkgBonusPercent) || 0);
+    const directBonusNum = Math.max(0, Math.round(Number(pkgBonus) || 0));
+    const resolvedBonus = pkgBonusType === 'percent' ? Math.round((baseCoinsNum * pctNum) / 100) : directBonusNum;
+    const totalCoinsPreview = baseCoinsNum + resolvedBonus;
+
+    const resetPkgForm = () => {
+      setPkgId(undefined);
+      setPkgName('');
+      setPkgPrice('99');
+      setPkgCoins('100');
+      setPkgBonusType('percent');
+      setPkgBonusPercent('10');
+      setPkgBonus('10');
+      setPkgStatus('Active');
+      setPkgOrder(String((db.coinPackages?.length || 0) + 1));
+    };
+
+    const publishPkg = async () => {
+      if (priceNum <= 0 || baseCoinsNum <= 0) {
+        notify('Price and Coins must be greater than 0.', 'error');
+        return;
+      }
+      await api('/api/admin/coin-packages', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: pkgId,
+          name: pkgName.trim() || `₹${priceNum} Pack`,
+          priceInr: priceNum,
+          coins: baseCoinsNum,
+          bonusType: pkgBonusType,
+          bonusPercent: pkgBonusType === 'percent' ? pctNum : undefined,
+          bonusCoins: resolvedBonus,
+          status: pkgStatus,
+          displayOrder: Number(pkgOrder) || db.coinPackages.length + 1,
+        }),
+      });
+      notify(`Recharge package ₹${priceNum} (${totalCoinsPreview} total coins) published!`, 'success');
+      resetPkgForm();
+    };
+
     return (
       <AdminLayout
         section="Pricing"
-        title="Coin packages"
-        subtitle="Configure male recharge products"
+        title="Recharge Packages"
+        subtitle="Create and publish male coin recharge packs with percentage or direct coin bonuses"
         subLinks={PRICING_LINKS}
-        primaryAction={{ label: 'Create package', onClick: () => navigate('A18', {}) }}
       >
+        <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-5 mb-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display font-bold text-base text-[#250842]">
+                {pkgId ? 'Edit Recharge Package' : 'Create & Publish New Recharge Package'}
+              </h3>
+              <p className="text-xs text-[#6B5082]">
+                Set price (₹), base coins, and choose either Bonus % or Direct Bonus Coins.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 bg-[#FAF1FC] p-1 rounded-full border border-[#EED9F0]">
+              <button
+                type="button"
+                onClick={() => setPkgBonusType('percent')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${
+                  pkgBonusType === 'percent'
+                    ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                    : 'text-[#52356B]'
+                }`}
+              >
+                Bonus in %
+              </button>
+              <button
+                type="button"
+                onClick={() => setPkgBonusType('coins')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${
+                  pkgBonusType === 'coins'
+                    ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                    : 'text-[#52356B]'
+                }`}
+              >
+                Direct Bonus Coins
+              </button>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <FormInput
+              label="Recharge Price (₹)"
+              type="number"
+              value={pkgPrice}
+              onChange={(e) => setPkgPrice(e.target.value)}
+              placeholder="99"
+            />
+            <FormInput
+              label="Base Coins"
+              type="number"
+              value={pkgCoins}
+              onChange={(e) => setPkgCoins(e.target.value)}
+              placeholder="100"
+            />
+            {pkgBonusType === 'percent' ? (
+              <FormInput
+                label="Extra Bonus (%)"
+                type="number"
+                value={pkgBonusPercent}
+                onChange={(e) => setPkgBonusPercent(e.target.value)}
+                placeholder="10"
+              />
+            ) : (
+              <FormInput
+                label="Extra Bonus (Coins)"
+                type="number"
+                value={pkgBonus}
+                onChange={(e) => setPkgBonus(e.target.value)}
+                placeholder="10"
+              />
+            )}
+            <FormInput
+              label="Package Name (optional)"
+              value={pkgName}
+              onChange={(e) => setPkgName(e.target.value)}
+              placeholder={`₹${priceNum || 99} Pack`}
+            />
+            <SelectInput
+              label="Status"
+              value={pkgStatus}
+              onChange={(e) => setPkgStatus(e.target.value as 'Active' | 'Inactive')}
+              options={['Active', 'Inactive']}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="px-4 py-2 rounded-2xl bg-[#FFF1F8] border border-[#F3CBE7] text-xs font-bold text-[#301050]">
+              Preview: <span className="text-[#7200D7]">₹{priceNum}</span> → {baseCoinsNum.toLocaleString('en-IN')} coins +{' '}
+              <span className="text-[#F10082]">
+                {resolvedBonus.toLocaleString('en-IN')} bonus coins
+                {pkgBonusType === 'percent' ? ` (${pctNum}%)` : ''}
+              </span>{' '}
+              = <span className="text-[#117349]">{totalCoinsPreview.toLocaleString('en-IN')} total coins</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {pkgId && (
+                <OutlineButton fullWidth={false} onClick={resetPkgForm} className="px-5">
+                  Cancel edit
+                </OutlineButton>
+              )}
+              <PrimaryButton fullWidth={false} onClick={() => void publishPkg()} className="px-6">
+                {pkgId ? 'Update Package' : 'Publish Package'}
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+
         <AdminDataTable
           rows={db.coinPackages}
           statusExtractor={(p) => p.status}
           columns={[
+            { key: 'price', label: 'Price (₹)', render: (p) => <span className="font-bold text-[#7200D7]">{formatInr(p.priceInr)}</span> },
             { key: 'name', label: 'Package', render: (p) => <span className="font-semibold">{p.name}</span> },
-            { key: 'coins', label: 'Coins', render: (p) => p.coins.toLocaleString('en-IN') },
-            { key: 'bonus', label: 'Bonus', render: (p) => `${p.bonusCoins} coins` },
-            { key: 'price', label: 'Price', render: (p) => formatInr(p.priceInr) },
+            { key: 'coins', label: 'Base Coins', render: (p) => p.coins.toLocaleString('en-IN') },
+            {
+              key: 'bonus',
+              label: 'Extra Bonus',
+              render: (p) => (
+                <span className="font-semibold text-[#F10082]">
+                  +{p.bonusCoins.toLocaleString('en-IN')} coins
+                  {p.bonusType === 'percent' && typeof p.bonusPercent === 'number' ? ` (${p.bonusPercent}%)` : ''}
+                </span>
+              ),
+            },
+            {
+              key: 'total',
+              label: 'Total Coins',
+              render: (p) => <span className="font-bold text-[#117349]">{(p.coins + p.bonusCoins).toLocaleString('en-IN')}</span>,
+            },
             { key: 'status', label: 'Status', render: (p) => <StatusText status={p.status} /> },
             {
               key: 'action',
@@ -2464,7 +2625,17 @@ export const AdminScreensPart1: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => navigate('A18', { pkg: p })}
+                    onClick={() => {
+                      setPkgId(p.id);
+                      setPkgName(p.name);
+                      setPkgPrice(String(p.priceInr));
+                      setPkgCoins(String(p.coins));
+                      setPkgBonusType(p.bonusType || 'coins');
+                      setPkgBonusPercent(String(p.bonusPercent ?? 0));
+                      setPkgBonus(String(p.bonusCoins));
+                      setPkgStatus(p.status);
+                      setPkgOrder(String(p.displayOrder));
+                    }}
                     className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer hover:brightness-95"
                   >
                     Edit
@@ -2492,16 +2663,21 @@ export const AdminScreensPart1: React.FC = () => {
     );
   }
 
-  // A18 • Create / edit coin package
+  // A18 • Create / edit coin package (fallback route)
   if (screenId === 'A18') {
+    const baseCoinsNum = Math.max(0, Math.round(Number(pkgCoins) || 0));
+    const pctNum = Math.max(0, Number(pkgBonusPercent) || 0);
+    const resolvedBonus = pkgBonusType === 'percent' ? Math.round((baseCoinsNum * pctNum) / 100) : Math.max(0, Math.round(Number(pkgBonus) || 0));
     const savePkg = async () => {
       await api('/api/admin/coin-packages', {
         method: 'POST',
         body: JSON.stringify({
           id: pkgId,
-          name: pkgName,
-          coins: Number(pkgCoins),
-          bonusCoins: Number(pkgBonus),
+          name: pkgName || `₹${pkgPrice} Pack`,
+          coins: baseCoinsNum,
+          bonusType: pkgBonusType,
+          bonusPercent: pkgBonusType === 'percent' ? pctNum : undefined,
+          bonusCoins: resolvedBonus,
           priceInr: Number(pkgPrice),
           sku: pkgSku,
           startDate: pkgStart,
@@ -2509,14 +2685,14 @@ export const AdminScreensPart1: React.FC = () => {
           displayOrder: Number(pkgOrder),
         }),
       });
-      notify(`Coin package "${pkgName}" saved.`, 'success');
+      notify(`Coin package "${pkgName || `₹${pkgPrice} Pack`}" saved.`, 'success');
       navigate('A17');
     };
 
     return (
       <AdminLayout
         section="Pricing"
-        title="Create / edit coin package"
+        title="Create / edit recharge package"
         subtitle="Manage coin pack and purchase value"
         subLinks={PRICING_LINKS}
         primaryAction={{ label: 'Save package', onClick: () => void savePkg() }}
@@ -2524,11 +2700,19 @@ export const AdminScreensPart1: React.FC = () => {
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
             <FormInput label="Package name" value={pkgName} onChange={(e) => setPkgName(e.target.value)} />
-            <FormInput label="Coin quantity" type="number" value={pkgCoins} onChange={(e) => setPkgCoins(e.target.value)} />
-            <FormInput label="Bonus coins" type="number" value={pkgBonus} onChange={(e) => setPkgBonus(e.target.value)} />
             <FormInput label="Selling price (₹)" type="number" value={pkgPrice} onChange={(e) => setPkgPrice(e.target.value)} />
-            <FormInput label="Store SKU" value={pkgSku} onChange={(e) => setPkgSku(e.target.value)} />
-            <FormInput label="Start date" value={pkgStart} onChange={(e) => setPkgStart(e.target.value)} />
+            <FormInput label="Base coins" type="number" value={pkgCoins} onChange={(e) => setPkgCoins(e.target.value)} />
+            <SelectInput
+              label="Bonus mode"
+              value={pkgBonusType}
+              onChange={(e) => setPkgBonusType(e.target.value as 'percent' | 'coins')}
+              options={['percent', 'coins']}
+            />
+            {pkgBonusType === 'percent' ? (
+              <FormInput label="Bonus (%)" type="number" value={pkgBonusPercent} onChange={(e) => setPkgBonusPercent(e.target.value)} />
+            ) : (
+              <FormInput label="Bonus coins" type="number" value={pkgBonus} onChange={(e) => setPkgBonus(e.target.value)} />
+            )}
             <SelectInput
               label="Status"
               value={pkgStatus}
