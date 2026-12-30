@@ -47,6 +47,14 @@ export const IncomingCallOverlay: React.FC = () => {
   };
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!availableNotif) return;
+    const timer = window.setTimeout(() => {
+      dismissBannerAlerts();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [availableNotif?.id]);
+
   const pendingReq =
     portal === 'female' &&
     femaleUser &&
