@@ -132,7 +132,8 @@ export const AdminScreensPart2: React.FC = () => {
   const [staffRole, setStaffRole] = useState<string>('Staff Manager');
   const [customDesignation, setCustomDesignation] = useState('');
   const [staffShift, setStaffShift] = useState('09:00 AM – 06:00 PM');
-  const [staffPages, setStaffPages] = useState<string[]>(['Dashboard', 'User Management', 'Customer Support']);
+  const [staffPages, setStaffPages] = useState<string[]>(['All Users', 'Male Profiles', 'Female Profiles']);
+  const [openAccessGroup, setOpenAccessGroup] = useState<string | null>('User Management');
   const [viewingStaffId, setViewingStaffId] = useState<string | null>(null);
   const [selectedPermStaffId, setSelectedPermStaffId] = useState<string>('');
   const [staffLogTab, setStaffLogTab] = useState<'attendance' | 'logs'>('attendance');
@@ -2799,21 +2800,32 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
-    const ALL_ADMIN_PAGES = [
-      'Dashboard',
-      'User Management',
-      'Audio / Video / Chats',
-      'Live & Groups',
-      'Virtual Gifts',
-      'Wallet & Revenue',
-      'Withdrawals & Earnings',
-      'Reports & Complaints',
-      'Customer Support',
-      'Banners & Notifications',
-      'Download Reports',
+    const STAFF_ACCESS_GROUPS = [
+      {
+        title: 'User Management',
+        pages: ['All Users', 'Male Profiles', 'Female Profiles', 'Profile Verifications'],
+      },
+      {
+        title: 'Service Management',
+        pages: ['Audio Calls', 'Video Calls', 'Chats', 'Live Streaming', 'Random Connect', 'Groups & Community', 'Virtual Gifts'],
+      },
+      {
+        title: 'Finance Management',
+        pages: ['Wallet Management', 'Revenue Management', 'Female Earnings', 'Withdrawal Requests', 'Pricing & Commission', 'Recharge Packages', 'Transactions'],
+      },
+      {
+        title: 'Platform Management',
+        pages: ['Banners & Offers', 'Notifications', 'Reports & Complaints', 'Customer Support', 'Download Reports', 'Staff Management', 'Settings'],
+      },
     ];
     const toggleStaffPage = (pg: string) => {
       setStaffPages((prev) => (prev.includes(pg) ? prev.filter((x) => x !== pg) : [...prev, pg]));
+    };
+    const toggleStaffGroup = (pages: string[]) => {
+      const allSelected = pages.every((p) => staffPages.includes(p));
+      setStaffPages((prev) =>
+        allSelected ? prev.filter((p) => !pages.includes(p)) : Array.from(new Set([...prev, ...pages]))
+      );
     };
 
     const inviteStaff = async () => {
@@ -2926,23 +2938,65 @@ export const AdminScreensPart2: React.FC = () => {
             <div className="text-xs font-bold text-[#301050] mb-2">
               Allowed Pages &amp; Data Access ({staffPages.length} selected)
             </div>
-            <div className="flex flex-wrap gap-2">
-              {ALL_ADMIN_PAGES.map((pg) => {
-                const active = staffPages.includes(pg);
+            <div className="grid md:grid-cols-2 gap-3">
+              {STAFF_ACCESS_GROUPS.map((grp) => {
+                const isOpen = openAccessGroup === grp.title;
+                const selectedInGroup = grp.pages.filter((p) => staffPages.includes(p)).length;
+                const allSelected = selectedInGroup === grp.pages.length;
                 return (
-                  <button
-                    key={pg}
-                    type="button"
-                    onClick={() => toggleStaffPage(pg)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
-                        : 'bg-white border border-[#EED9F0] text-[#52356B] hover:bg-[#FFF5FA]'
-                    }`}
-                  >
-                    {active ? '✓ ' : '+ '}
-                    {pg}
-                  </button>
+                  <div key={grp.title} className="rounded-2xl border border-[#EED9F0] bg-white overflow-hidden">
+                    <div className="px-3.5 py-2.5 bg-[#FFF6FB] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOpenAccessGroup(isOpen ? null : grp.title)}
+                        className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"
+                      >
+                        <span className="font-display font-bold text-xs text-[#250842] truncate">{grp.title}</span>
+                        <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#7200D7] shrink-0">
+                          {selectedInGroup}/{grp.pages.length}
+                        </span>
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleStaffGroup(grp.pages)}
+                          className="text-[10.5px] font-bold text-[#F10082] hover:underline cursor-pointer"
+                        >
+                          {allSelected ? 'Clear' : 'Select all'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOpenAccessGroup(isOpen ? null : grp.title)}
+                          className="w-6 h-6 rounded-full bg-white border border-[#EED9F0] text-[#52356B] text-xs font-bold flex items-center justify-center cursor-pointer"
+                          aria-label={`Toggle ${grp.title}`}
+                        >
+                          {isOpen ? '▴' : '▾'}
+                        </button>
+                      </div>
+                    </div>
+                    {isOpen && (
+                      <div className="p-3 flex flex-wrap gap-1.5 border-t border-[#F4E6F8]">
+                        {grp.pages.map((pg) => {
+                          const active = staffPages.includes(pg);
+                          return (
+                            <button
+                              key={pg}
+                              type="button"
+                              onClick={() => toggleStaffPage(pg)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                                active
+                                  ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                                  : 'bg-[#FAF1FC] border border-[#EED9F0] text-[#52356B] hover:bg-[#FCE5F4]'
+                              }`}
+                            >
+                              {active ? '✓ ' : '+ '}
+                              {pg}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -2970,30 +3024,52 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff logs & attendance', screen: 'A69' },
       { label: 'Staff salary', screen: 'A77' },
     ];
-    const ALL_ADMIN_PAGES = [
-      'Dashboard',
-      'User Management',
-      'Audio / Video / Chats',
-      'Live & Groups',
-      'Virtual Gifts',
-      'Wallet & Revenue',
-      'Withdrawals & Earnings',
-      'Reports & Complaints',
-      'Customer Support',
-      'Banners & Notifications',
-      'Download Reports',
+    const STAFF_ACCESS_GROUPS = [
+      {
+        title: 'User Management',
+        pages: ['All Users', 'Male Profiles', 'Female Profiles', 'Profile Verifications'],
+      },
+      {
+        title: 'Service Management',
+        pages: ['Audio Calls', 'Video Calls', 'Chats', 'Live Streaming', 'Random Connect', 'Groups & Community', 'Virtual Gifts'],
+      },
+      {
+        title: 'Finance Management',
+        pages: ['Wallet Management', 'Revenue Management', 'Female Earnings', 'Withdrawal Requests', 'Pricing & Commission', 'Recharge Packages', 'Transactions'],
+      },
+      {
+        title: 'Platform Management',
+        pages: ['Banners & Offers', 'Notifications', 'Reports & Complaints', 'Customer Support', 'Download Reports', 'Staff Management', 'Settings'],
+      },
     ];
+    const ALL_ADMIN_PAGES = STAFF_ACCESS_GROUPS.flatMap((g) => g.pages);
     const targetStaff =
       adminUsers.find((u) => u.id === selectedPermStaffId) || adminUsers[0];
     const currentAllowed: string[] =
       ((targetStaff as any)?.allowedPages as string[] | undefined) ||
-      (targetStaff?.adminRole === 'Super admin' ? ALL_ADMIN_PAGES : ['Dashboard', 'User Management', 'Customer Support']);
+      (targetStaff?.adminRole === 'Super admin' ? ALL_ADMIN_PAGES : ['All Users', 'Male Profiles', 'Female Profiles']);
 
     const toggleMemberPage = async (pg: string) => {
       if (!targetStaff) return;
       const next = currentAllowed.includes(pg)
         ? currentAllowed.filter((p) => p !== pg)
         : [...currentAllowed, pg];
+      try {
+        await api(`/api/admin/staff/${targetStaff.id}/permissions`, {
+          method: 'PUT',
+          body: JSON.stringify({ allowedPages: next }),
+        });
+      } catch (err: any) {
+        notify(err.message, 'error');
+      }
+    };
+
+    const toggleMemberGroup = async (pages: string[]) => {
+      if (!targetStaff) return;
+      const allSelected = pages.every((p) => currentAllowed.includes(p));
+      const next = allSelected
+        ? currentAllowed.filter((p) => !pages.includes(p))
+        : Array.from(new Set([...currentAllowed, ...pages]));
       try {
         await api(`/api/admin/staff/${targetStaff.id}/permissions`, {
           method: 'PUT',
@@ -3044,23 +3120,65 @@ export const AdminScreensPart2: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {ALL_ADMIN_PAGES.map((pg) => {
-                  const hasAccess = currentAllowed.includes(pg);
+              <div className="grid md:grid-cols-2 gap-3">
+                {STAFF_ACCESS_GROUPS.map((grp) => {
+                  const isOpen = openAccessGroup === grp.title;
+                  const selectedInGroup = grp.pages.filter((p) => currentAllowed.includes(p)).length;
+                  const allSelected = selectedInGroup === grp.pages.length;
                   return (
-                    <button
-                      key={pg}
-                      type="button"
-                      onClick={() => toggleMemberPage(pg)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                        hasAccess
-                          ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
-                          : 'bg-white border border-[#EED9F0] text-[#52356B] hover:bg-[#FFF5FA]'
-                      }`}
-                    >
-                      {hasAccess ? '✓ ' : '+ '}
-                      {pg}
-                    </button>
+                    <div key={grp.title} className="rounded-2xl border border-[#EED9F0] bg-white overflow-hidden">
+                      <div className="px-3.5 py-2.5 bg-[#FFF6FB] flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOpenAccessGroup(isOpen ? null : grp.title)}
+                          className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"
+                        >
+                          <span className="font-display font-bold text-xs text-[#250842] truncate">{grp.title}</span>
+                          <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#7200D7] shrink-0">
+                            {selectedInGroup}/{grp.pages.length}
+                          </span>
+                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void toggleMemberGroup(grp.pages)}
+                            className="text-[10.5px] font-bold text-[#F10082] hover:underline cursor-pointer"
+                          >
+                            {allSelected ? 'Clear' : 'Select all'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOpenAccessGroup(isOpen ? null : grp.title)}
+                            className="w-6 h-6 rounded-full bg-white border border-[#EED9F0] text-[#52356B] text-xs font-bold flex items-center justify-center cursor-pointer"
+                            aria-label={`Toggle ${grp.title}`}
+                          >
+                            {isOpen ? '▴' : '▾'}
+                          </button>
+                        </div>
+                      </div>
+                      {isOpen && (
+                        <div className="p-3 flex flex-wrap gap-1.5 border-t border-[#F4E6F8]">
+                          {grp.pages.map((pg) => {
+                            const hasAccess = currentAllowed.includes(pg);
+                            return (
+                              <button
+                                key={pg}
+                                type="button"
+                                onClick={() => void toggleMemberPage(pg)}
+                                className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                                  hasAccess
+                                    ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                                    : 'bg-[#FAF1FC] border border-[#EED9F0] text-[#52356B] hover:bg-[#FCE5F4]'
+                                }`}
+                              >
+                                {hasAccess ? '✓ ' : '+ '}
+                                {pg}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
