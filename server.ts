@@ -2956,6 +2956,10 @@ async function startServer() {
       res.status(404).json({ error: 'Staff member not found.' });
       return;
     }
+    if (staff.adminRole === 'Super admin') {
+      res.status(403).json({ error: 'Super admin always has full access to all Admin Panel pages.' });
+      return;
+    }
     const { allowedPages } = req.body as { allowedPages?: string[] };
     staff.allowedPages = Array.isArray(allowedPages) ? allowedPages : [];
     store.addAudit(getAdminActor(req), 'Settings', `Updated permissions for ${staff.displayName}`);

@@ -145,6 +145,8 @@ export const AdminScreensPart2: React.FC = () => {
     'Platform Management': false,
   });
   const [viewingStaffId, setViewingStaffId] = useState<string | null>(null);
+  const [draftStaffPages, setDraftStaffPages] = useState<string[]>([]);
+  const [savingStaffPerms, setSavingStaffPerms] = useState(false);
   const [selectedPermStaffId, setSelectedPermStaffId] = useState<string>('');
   const [staffLogTab, setStaffLogTab] = useState<'attendance' | 'logs'>('attendance');
   const [attendanceMap, setAttendanceMap] = useState<
@@ -2677,7 +2679,10 @@ export const AdminScreensPart2: React.FC = () => {
               render: (u) => (
                 <button
                   type="button"
-                  onClick={() => setViewingStaffId(u.id)}
+                  onClick={() => {
+                    setViewingStaffId(u.id);
+                    setDraftStaffPages(((u as any).allowedPages as string[] | undefined) || []);
+                  }}
                   className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer"
                 >
                   View
@@ -2731,13 +2736,7 @@ export const AdminScreensPart2: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Mobile</div>
                   <div className="text-[#250842] font-bold mt-0.5">{viewingStaff.mobile || '—'}</div>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Shift &amp; Attendance</div>
-                  <div className="text-[#250842] font-bold mt-0.5">
-                    {attendanceMap[viewingStaff.id]?.status || 'Present'} ({attendanceMap[viewingStaff.id]?.checkIn || '09:15 AM'})
-                  </div>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Account Status</div>
                   <div className="mt-0.5"><StatusText status={viewingStaff.status} /></div>
                 </div>
@@ -2746,140 +2745,151 @@ export const AdminScreensPart2: React.FC = () => {
                     <div className="text-[#7200D7] font-bold">Page &amp; Data Access Permissions</div>
                     <span className="text-[11px] font-bold text-[#52356B]">
                       {viewingStaff.adminRole === 'Super admin'
-                        ? 'All Access (Super Admin)'
-                        : `${(((viewingStaff as any).allowedPages as string[] | undefined) || []).length} selected`}
+                        ? 'Full Access (Locked)'
+                        : `${draftStaffPages.length} selected`}
                     </span>
                   </div>
-                  {(() => {
-                    const currentAllowed: string[] =
-                      ((viewingStaff as any).allowedPages as string[] | undefined) ||
-                      (viewingStaff.adminRole === 'Super admin'
-                        ? ADMIN_PERMISSION_SECTIONS.flatMap((s) => s.pages)
-                        : []);
-                    const toggleMemberPage = async (pg: string) => {
-                      const next = currentAllowed.includes(pg)
-                        ? currentAllowed.filter((p) => p !== pg)
-                        : [...currentAllowed, pg];
-                      try {
-                        await api(`/api/admin/staff/${viewingStaff.id}/permissions`, {
-                          method: 'PUT',
-                          body: JSON.stringify({ allowedPages: next }),
+                  {viewingStaff.adminRole === 'Super admin' ? (
+                    <div className="rounded-xl bg-white border border-[#EED9F0] px-3.5 py-3 text-xs font-semibold text-[#301050]">
+                      Super Admin has unrestricted full access to all Admin Panel sections and settings. Permissions cannot be modified.
+                    </div>
+                  ) : (
+                    (() => {
+                      const toggleMemberPage = (pg: string) => {
+                        setDraftStaffPages((prev) =>
+                          prev.includes(pg) ? prev.filter((p) => p !== pg) : [...prev, pg]
+                        );
+                      };
+                      const toggleMemberSectionAll = (pages: string[]) => {
+                        setDraftStaffPages((prev) => {
+                          const allSel = pages.every((p) => prev.includes(p));
+                          return allSel
+                            ? prev.filter((p) => !pages.includes(p))
+                            : Array.from(new Set([...prev, ...pages]));
                         });
-                        notify(`Updated permissions for ${viewingStaff.displayName}`, 'success');
-                      } catch (err: any) {
-                        notify(err.message, 'error');
-                      }
-                    };
-                    const toggleMemberSectionAll = async (pages: string[]) => {
-                      const allSel = pages.every((p) => currentAllowed.includes(p));
-                      const next = allSel
-                        ? currentAllowed.filter((p) => !pages.includes(p))
-                        : Array.from(new Set([...currentAllowed, ...pages]));
-                      try {
-                        await api(`/api/admin/staff/${viewingStaff.id}/permissions`, {
-                          method: 'PUT',
-                          body: JSON.stringify({ allowedPages: next }),
-                        });
-                        notify(`Updated permissions for ${viewingStaff.displayName}`, 'success');
-                      } catch (err: any) {
-                        notify(err.message, 'error');
-                      }
-                    };
-                    return (
-                      <div className="space-y-2">
-                        {ADMIN_PERMISSION_SECTIONS.map((sec, idx) => {
-                          const isOpen = Boolean(openPermSections[sec.section]);
-                          const selectedInSec = sec.pages.filter((p) => currentAllowed.includes(p)).length;
-                          const allInSec = selectedInSec === sec.pages.length;
-                          const accentGradients = [
-                            'from-[#FF0F80] to-[#C600A8]',
-                            'from-[#7200D7] to-[#4A0096]',
-                            'from-[#10B981] to-[#059669]',
-                            'from-[#F59E0B] to-[#D97706]',
-                          ];
-                          return (
-                            <div key={sec.section} className="rounded-xl border border-[#EED9F0] bg-white overflow-hidden">
-                              <div className="px-3 py-2 bg-[#FAF1FC] flex items-center justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setOpenPermSections((prev) => ({ ...prev, [sec.section]: !prev[sec.section] }))
-                                  }
-                                  className="flex items-center gap-2 text-left flex-1 cursor-pointer min-w-0"
-                                >
-                                  <span
-                                    className={`w-5 h-5 rounded-lg bg-gradient-to-br ${accentGradients[idx % accentGradients.length]} text-white font-bold text-[10px] flex items-center justify-center shrink-0`}
+                      };
+                      return (
+                        <div className="space-y-2">
+                          {ADMIN_PERMISSION_SECTIONS.map((sec, idx) => {
+                            const isOpen = Boolean(openPermSections[sec.section]);
+                            const selectedInSec = sec.pages.filter((p) => draftStaffPages.includes(p)).length;
+                            const allInSec = selectedInSec === sec.pages.length;
+                            const accentGradients = [
+                              'from-[#FF0F80] to-[#C600A8]',
+                              'from-[#7200D7] to-[#4A0096]',
+                              'from-[#10B981] to-[#059669]',
+                              'from-[#F59E0B] to-[#D97706]',
+                            ];
+                            return (
+                              <div key={sec.section} className="rounded-xl border border-[#EED9F0] bg-white overflow-hidden">
+                                <div className="px-3 py-2 bg-[#FAF1FC] flex items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenPermSections((prev) => ({ ...prev, [sec.section]: !prev[sec.section] }))
+                                    }
+                                    className="flex items-center gap-2 text-left flex-1 cursor-pointer min-w-0"
                                   >
-                                    {idx + 1}
-                                  </span>
-                                  <span className="font-bold text-[11.5px] text-[#250842] truncate">{sec.section}</span>
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#7200D7] border border-[#EED9F0] ml-auto shrink-0">
-                                    {selectedInSec}/{sec.pages.length} {isOpen ? '▲' : '▼'}
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void toggleMemberSectionAll(sec.pages)}
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer shrink-0 ${
-                                    allInSec
-                                      ? 'bg-[#7200D7] text-white'
-                                      : 'bg-white border border-[#EED9F0] text-[#52356B]'
-                                  }`}
-                                >
-                                  {allInSec ? 'Clear' : 'All'}
-                                </button>
-                              </div>
-                              {isOpen && (
-                                <div className="p-2.5 flex flex-wrap gap-1.5 border-t border-[#F4E6F8]">
-                                  {sec.pages.map((pg) => {
-                                    const hasAccess = currentAllowed.includes(pg);
-                                    return (
-                                      <button
-                                        key={pg}
-                                        type="button"
-                                        onClick={() => void toggleMemberPage(pg)}
-                                        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer ${
-                                          hasAccess
-                                            ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
-                                            : 'bg-[#FFF5FA] border border-[#EED9F0] text-[#52356B]'
-                                        }`}
-                                      >
-                                        {hasAccess ? '✓ ' : '+ '}
-                                        {pg}
-                                      </button>
-                                    );
-                                  })}
+                                    <span
+                                      className={`w-5 h-5 rounded-lg bg-gradient-to-br ${accentGradients[idx % accentGradients.length]} text-white font-bold text-[10px] flex items-center justify-center shrink-0`}
+                                    >
+                                      {idx + 1}
+                                    </span>
+                                    <span className="font-bold text-[11.5px] text-[#250842] truncate">{sec.section}</span>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#7200D7] border border-[#EED9F0] ml-auto shrink-0">
+                                      {selectedInSec}/{sec.pages.length} {isOpen ? '▲' : '▼'}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleMemberSectionAll(sec.pages)}
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer shrink-0 ${
+                                      allInSec
+                                        ? 'bg-[#7200D7] text-white'
+                                        : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                                    }`}
+                                  >
+                                    {allInSec ? 'Clear' : 'All'}
+                                  </button>
                                 </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
+                                {isOpen && (
+                                  <div className="p-2.5 flex flex-wrap gap-1.5 border-t border-[#F4E6F8]">
+                                    {sec.pages.map((pg) => {
+                                      const hasAccess = draftStaffPages.includes(pg);
+                                      return (
+                                        <button
+                                          key={pg}
+                                          type="button"
+                                          onClick={() => toggleMemberPage(pg)}
+                                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer ${
+                                            hasAccess
+                                              ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-xs'
+                                              : 'bg-[#FFF5FA] border border-[#EED9F0] text-[#52356B]'
+                                          }`}
+                                        >
+                                          {hasAccess ? '✓ ' : '+ '}
+                                          {pg}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()
+                  )}
                 </div>
               </div>
 
               <div className="px-5 py-4 bg-[#FDF8FC] border-t border-[#F1DCF4] flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const sid = viewingStaff.id;
-                    const nextStatus = viewingStaff.status === 'Active' ? 'Suspended' : 'Active';
-                    try {
-                      await api(`/api/admin/users/${sid}/suspend`, {
-                        method: 'POST',
-                        body: JSON.stringify({ suspended: nextStatus === 'Suspended' }),
-                      });
-                      notify(`${viewingStaff.displayName} set to ${nextStatus}`, 'info');
-                    } catch (err: any) {
-                      notify(err.message, 'error');
-                    }
-                  }}
-                  className="px-4 py-2 rounded-full bg-[#FAF1FC] text-[#4A0D7A] border border-[#EED9F0] text-xs font-bold cursor-pointer"
-                >
-                  {viewingStaff.status === 'Active' ? 'Suspend' : 'Activate'}
-                </button>
+                {viewingStaff.adminRole !== 'Super admin' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={savingStaffPerms}
+                      onClick={async () => {
+                        setSavingStaffPerms(true);
+                        try {
+                          await api(`/api/admin/staff/${viewingStaff.id}/permissions`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ allowedPages: draftStaffPages }),
+                          });
+                          notify(`Saved permissions for ${viewingStaff.displayName}`, 'success');
+                          setViewingStaffId(null);
+                        } catch (err: any) {
+                          notify(err.message, 'error');
+                        } finally {
+                          setSavingStaffPerms(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-full bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
+                    >
+                      {savingStaffPerms ? 'Saving...' : 'Save Permissions'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const sid = viewingStaff.id;
+                        const nextStatus = viewingStaff.status === 'Active' ? 'Suspended' : 'Active';
+                        try {
+                          await api(`/api/admin/users/${sid}/suspend`, {
+                            method: 'POST',
+                            body: JSON.stringify({ suspended: nextStatus === 'Suspended' }),
+                          });
+                          notify(`${viewingStaff.displayName} set to ${nextStatus}`, 'info');
+                        } catch (err: any) {
+                          notify(err.message, 'error');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-full bg-[#FAF1FC] text-[#4A0D7A] border border-[#EED9F0] text-xs font-bold cursor-pointer"
+                    >
+                      {viewingStaff.status === 'Active' ? 'Suspend' : 'Activate'}
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => setViewingStaffId(null)}
