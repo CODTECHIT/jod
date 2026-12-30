@@ -212,6 +212,22 @@ async function startServer() {
     });
   });
 
+  const syncCreatorAvailability = (s: ReturnType<typeof store.getState>, femaleId: string) => {
+    const u = s.users.find((x) => x.id === femaleId && x.role === 'female');
+    if (!u) return;
+    const isBusy =
+      s.sessions.some((ses) => ses.femaleId === u.id && ses.status === 'Active') ||
+      s.liveStreams.some((l) => l.hostId === u.id && l.status === 'Live') ||
+      s.groupRooms.some((g) => g.hostId === u.id && g.status === 'Active');
+    if (isBusy) {
+      u.availabilityStatus = 'Busy';
+    } else if (u.availability?.online) {
+      u.availabilityStatus = 'Online';
+    } else {
+      u.availabilityStatus = 'Offline';
+    }
+  };
+
   // Authoritative server-side per-second billing ticker for Active sessions & 30s request expiry
   setInterval(() => {
     const nowMs = Date.now();
@@ -775,7 +791,11 @@ async function startServer() {
     }
     const wasOnline = user.availabilityStatus === 'Online';
     user.availability = { ...user.availability, ...req.body };
-    user.availabilityStatus = user.availability.online ? 'Online' : 'Offline';
+    if (user.role === 'female') {
+      syncCreatorAvailability(s, user.id);
+    } else {
+      user.availabilityStatus = user.availability.online ? 'Online' : 'Offline';
+    }
     if (user.role === 'female' && !wasOnline && user.availabilityStatus === 'Online') {
       const followers = s.users.filter((u) => u.role === 'male' && (u.favourites || []).includes(user.id));
       for (const follower of followers) {
@@ -995,6 +1015,14 @@ async function startServer() {
       res.status(400).json({ error: 'This creator is not currently verified for paid sessions.' });
       return;
     }
+    syncCreatorAvailability(s, female.id);
+    if (female.availabilityStatus === 'Busy') {
+      res.status(409).json({
+        error: `${female.displayName} is currently busy with another user. Please try again shortly.`,
+        busy: true,
+      });
+      return;
+    }
     const rate = store.getRate(serviceType);
     const totalCoins = male.purchasedCoins + male.bonusCoins;
     const hasFree =
@@ -1168,10 +1196,7 @@ async function startServer() {
       return;
     }
     const s = store.getState();
-    const female = s.users.find((u) => u.id === session.femaleId);
-    if (female) {
-      female.availabilityStatus = female.availability?.online ? 'Online' : 'Offline';
-    }
+    syncCreatorAvailability(s, session.femaleId);
     await releaseCallLock(session.femaleId);
     store.commit('session:ended', session);
     res.json({ session });
@@ -1587,6 +1612,7 @@ async function startServer() {
       comments: [],
     };
     s.liveStreams.unshift(live);
+    syncCreatorAvailability(s, host.id);
     const liveFollowers = s.users.filter((u) => u.role === 'male' && (u.favourites || []).includes(host.id));
     for (const follower of liveFollowers) {
       s.notifications.unshift({
@@ -1725,6 +1751,7 @@ async function startServer() {
       live.viewers.forEach((v) => {
         (v as unknown as { active?: boolean }).active = false;
       });
+      syncCreatorAvailability(s, live.hostId);
       if (live.viewingEarningsInr > 0) {
         const host = s.users.find((u) => u.id === live.hostId);
         const elNum = store.nextId('el');
@@ -1803,6 +1830,7 @@ async function startServer() {
       messages: [],
     };
     s.groupRooms.unshift(room);
+    syncCreatorAvailability(s, host.id);
     store.commit('group:updated', room);
     res.json({ room });
   });
@@ -1877,6 +1905,7 @@ async function startServer() {
       room.capacity = nextCap;
     } else if (action === 'end') {
       room.status = 'Ended';
+      syncCreatorAvailability(s, room.hostId);
     } else if (action === 'chat' && text?.trim()) {
       if (!room.messages) room.messages = [];
       room.messages.push({

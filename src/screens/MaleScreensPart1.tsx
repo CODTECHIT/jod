@@ -487,8 +487,24 @@ export const MaleScreensPart1: React.FC = () => {
                       </div>
                     )}
                     <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#3B0036]/90 via-[#3B0036]/35 to-transparent" />
-                    <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#16A34A] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-200" />
+                    <div
+                      className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-white text-[9px] font-bold flex items-center gap-1 shadow-xs ${
+                        c.availabilityStatus === 'Online'
+                          ? 'bg-[#16A34A]'
+                          : c.availabilityStatus === 'Busy'
+                            ? 'bg-amber-500'
+                            : 'bg-[#6E6676]/85'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          c.availabilityStatus === 'Online'
+                            ? 'bg-emerald-200'
+                            : c.availabilityStatus === 'Busy'
+                              ? 'bg-amber-200 animate-pulse'
+                              : 'bg-white/60'
+                        }`}
+                      />
                       {c.availabilityStatus}
                     </div>
                     <div className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/45 backdrop-blur-xs text-white flex items-center justify-center shadow-xs">
@@ -684,10 +700,22 @@ export const MaleScreensPart1: React.FC = () => {
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
                     <span
                       className={`absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white flex items-center gap-1 shadow-xs ${
-                        c.availabilityStatus === 'Online' ? 'bg-[#16A34A]' : 'bg-[#6E6676]/85 backdrop-blur-xs'
+                        c.availabilityStatus === 'Online'
+                          ? 'bg-[#16A34A]'
+                          : c.availabilityStatus === 'Busy'
+                            ? 'bg-amber-500'
+                            : 'bg-[#6E6676]/85 backdrop-blur-xs'
                       }`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${c.availabilityStatus === 'Online' ? 'bg-emerald-200' : 'bg-white/60'}`} />
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          c.availabilityStatus === 'Online'
+                            ? 'bg-emerald-200'
+                            : c.availabilityStatus === 'Busy'
+                              ? 'bg-amber-200 animate-pulse'
+                              : 'bg-white/60'
+                        }`}
+                      />
                       {c.availabilityStatus}
                     </span>
                     <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/40 backdrop-blur-xs text-white flex items-center justify-center shadow-xs">
@@ -987,12 +1015,27 @@ export const MaleScreensPart1: React.FC = () => {
             )}
           </div>
 
+          {selectedCreator.availabilityStatus === 'Busy' && (
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <span>{selectedCreator.displayName} is currently busy on another call, live stream, or session.</span>
+            </div>
+          )}
+
           {/* Vibrant Connect Action Cards */}
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
-              onClick={() => navigate('M20', { creatorId: selectedCreator.id })}
-              className="rounded-2xl p-3 bg-gradient-to-br from-[#FF0F80] to-[#C600A8] text-white shadow-[0_8px_20px_rgba(241,0,130,0.3)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition"
+              onClick={() => {
+                if (selectedCreator.availabilityStatus === 'Busy') {
+                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
+                  return;
+                }
+                navigate('M20', { creatorId: selectedCreator.id });
+              }}
+              className={`rounded-2xl p-3 bg-gradient-to-br from-[#FF0F80] to-[#C600A8] text-white shadow-[0_8px_20px_rgba(241,0,130,0.3)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition ${
+                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
+              }`}
             >
               <Video className="w-5 h-5" />
               <div className="font-display font-bold text-xs">Video Call</div>
@@ -1000,8 +1043,16 @@ export const MaleScreensPart1: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('M19', { creatorId: selectedCreator.id })}
-              className="rounded-2xl p-3 bg-gradient-to-br from-[#7200D7] to-[#4A0096] text-white shadow-[0_8px_20px_rgba(114,0,215,0.28)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition"
+              onClick={() => {
+                if (selectedCreator.availabilityStatus === 'Busy') {
+                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
+                  return;
+                }
+                navigate('M19', { creatorId: selectedCreator.id });
+              }}
+              className={`rounded-2xl p-3 bg-gradient-to-br from-[#7200D7] to-[#4A0096] text-white shadow-[0_8px_20px_rgba(114,0,215,0.28)] flex flex-col items-center text-center gap-1 cursor-pointer hover:brightness-105 active:scale-[0.98] transition ${
+                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
+              }`}
             >
               <Phone className="w-5 h-5" />
               <div className="font-display font-bold text-xs">Audio Call</div>
@@ -1009,8 +1060,16 @@ export const MaleScreensPart1: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => sendConnectionRequest(selectedCreator.id, 'private_chat')}
-              className="rounded-2xl p-3 bg-white border border-[#EED9F0] text-[#301050] shadow-xs flex flex-col items-center text-center gap-1 cursor-pointer hover:border-[#F10082] active:scale-[0.98] transition"
+              onClick={() => {
+                if (selectedCreator.availabilityStatus === 'Busy') {
+                  notify(`${selectedCreator.displayName} is currently busy with another user.`, 'error');
+                  return;
+                }
+                sendConnectionRequest(selectedCreator.id, 'private_chat');
+              }}
+              className={`rounded-2xl p-3 bg-white border border-[#EED9F0] text-[#301050] shadow-xs flex flex-col items-center text-center gap-1 cursor-pointer hover:border-[#F10082] active:scale-[0.98] transition ${
+                selectedCreator.availabilityStatus === 'Busy' ? 'opacity-60' : ''
+              }`}
             >
               <MessageCircle className="w-5 h-5 text-[#F10082]" />
               <div className="font-display font-bold text-xs">Private Chat</div>

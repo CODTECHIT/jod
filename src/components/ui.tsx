@@ -197,10 +197,20 @@ export const MobileHeader: React.FC<{
               className={`px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
                 onlineStatus === 'Online'
                   ? 'bg-[#15994E] text-white'
-                  : 'bg-[#FCE5F4] text-[#765C89]'
+                  : onlineStatus === 'Busy'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-[#FCE5F4] text-[#765C89]'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full ${onlineStatus === 'Online' ? 'bg-emerald-300' : 'bg-[#765C89]/50'}`} />
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  onlineStatus === 'Online'
+                    ? 'bg-emerald-300'
+                    : onlineStatus === 'Busy'
+                      ? 'bg-amber-200 animate-pulse'
+                      : 'bg-[#765C89]/50'
+                }`}
+              />
               {onlineStatus}
             </button>
           )}
