@@ -43,13 +43,13 @@ export const OnboardingScreens: React.FC = () => {
   const [regName, setRegName] = useState('');
   const [regMobile, setRegMobile] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regDob, setRegDob] = useState('14 / 05 / 2000');
-  const [regCity, setRegCity] = useState('Hyderabad');
-  const [regLat, setRegLat] = useState<number | undefined>(17.385);
-  const [regLng, setRegLng] = useState<number | undefined>(78.4867);
-  const [regLocationLabel, setRegLocationLabel] = useState<string | undefined>('Hyderabad, Telangana, India');
-  const [regLangs, setRegLangs] = useState<string[]>(['Telugu']);
-  const [otpDigits, setOtpDigits] = useState<string[]>(['1', '2', '3', '4', '5', '6']);
+  const [regDob, setRegDob] = useState('');
+  const [regCity, setRegCity] = useState('');
+  const [regLat, setRegLat] = useState<number | undefined>(undefined);
+  const [regLng, setRegLng] = useState<number | undefined>(undefined);
+  const [regLocationLabel, setRegLocationLabel] = useState<string | undefined>(undefined);
+  const [regLangs, setRegLangs] = useState<string[]>([]);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [resendSec, setResendSec] = useState(28);
   const [resetOtp, setResetOtp] = useState('');
@@ -59,18 +59,18 @@ export const OnboardingScreens: React.FC = () => {
   const [showResetPass, setShowResetPass] = useState(false);
   const [userForgotStep, setUserForgotStep] = useState<'email' | 'code' | 'reset'>('email');
   const [forgotReturnScreen, setForgotReturnScreen] = useState<'O03' | 'O04'>('O03');
-  const [consents, setConsents] = useState({ age18: true, tos: true, privacy: true, guidelines: true });
+  const [consents, setConsents] = useState({ age18: false, tos: false, privacy: false, guidelines: false });
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
-  const [interests, setInterests] = useState('Music, Travel, Movies');
+  const [interests, setInterests] = useState('');
   const [regAvatarUrl, setRegAvatarUrl] = useState('');
   const [selfieCaptured, setSelfieCaptured] = useState(false);
   const [selfieUrl, setSelfieUrl] = useState('');
   const [idUploaded, setIdUploaded] = useState(false);
   const [idDocUrl, setIdDocUrl] = useState('');
   const [nickname, setNickname] = useState('');
-  const [verifDob, setVerifDob] = useState('14 / 05 / 2000');
-  const [verifLangs, setVerifLangs] = useState<string[]>(['Telugu']);
+  const [verifDob, setVerifDob] = useState('');
+  const [verifLangs, setVerifLangs] = useState<string[]>([]);
   const [panNumber, setPanNumber] = useState('');
   const [voiceUrl, setVoiceUrl] = useState('');
   const [voicePreviewUrl, setVoicePreviewUrl] = useState('');
@@ -143,10 +143,17 @@ export const OnboardingScreens: React.FC = () => {
     setBusy(true);
     setErrorMsg('');
     try {
-      const idVal =
-        identifier.trim() ||
-        emailInput.trim() ||
-        (role === 'male' ? 'rahul@jod.example' : 'ananya@jod.example');
+      const idVal = identifier.trim() || emailInput.trim();
+      if (!idVal) {
+        setErrorMsg('Please enter your registered email address or mobile number.');
+        setBusy(false);
+        return;
+      }
+      if (!password.trim()) {
+        setErrorMsg('Please enter your password.');
+        setBusy(false);
+        return;
+      }
       const res = await api<{ token: string; user: any }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ identifier: idVal, password, role }),
@@ -178,6 +185,26 @@ export const OnboardingScreens: React.FC = () => {
     setBusy(true);
     setErrorMsg('');
     try {
+      if (!regName.trim()) {
+        setErrorMsg('Please enter your full name.');
+        setBusy(false);
+        return;
+      }
+      if (!regMobile.trim()) {
+        setErrorMsg('Please enter your mobile number.');
+        setBusy(false);
+        return;
+      }
+      if (!regEmail.trim()) {
+        setErrorMsg('Please enter your email address.');
+        setBusy(false);
+        return;
+      }
+      if (!regDob.trim()) {
+        setErrorMsg('Please enter your date of birth.');
+        setBusy(false);
+        return;
+      }
       if (!password || password.trim().length < 6) {
         setErrorMsg('Please enter a password (at least 6 characters).');
         setBusy(false);
@@ -190,11 +217,11 @@ export const OnboardingScreens: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           role,
-          name: regName || (role === 'male' ? 'Siddharth Rao' : 'Kavya Reddy'),
-          mobile: regMobile || (role === 'male' ? '+91 98480 44123' : '+91 98480 88234'),
-          email: regEmail || `${role}.${Date.now().toString().slice(-4)}@jod.example`,
-          dob: regDob,
-          city: regCity,
+          name: regName.trim(),
+          mobile: regMobile.trim(),
+          email: regEmail.trim(),
+          dob: regDob.trim(),
+          city: regCity.trim(),
           latitude: regLat,
           longitude: regLng,
           locationLabel: regLocationLabel,
@@ -1488,6 +1515,10 @@ export const OnboardingScreens: React.FC = () => {
           <PrimaryButton
             disabled={busy}
             onClick={async () => {
+              if (!bankHolder.trim() || (!bankAcc.trim() && !bankUpi.trim())) {
+                setErrorMsg('Please enter account holder name and bank account or UPI ID.');
+                return;
+              }
               if (bankAcc && bankConfirm && bankAcc !== bankConfirm) {
                 setErrorMsg('Bank account numbers do not match.');
                 return;
@@ -1499,11 +1530,11 @@ export const OnboardingScreens: React.FC = () => {
                   method: 'POST',
                   portalOverride: 'onboarding',
                   body: JSON.stringify({
-                    accountHolder: bankHolder || onboardingUser?.name || 'Meera Nair',
-                    bankName: 'HDFC Bank',
-                    accountNumber: bankAcc || '501002348219',
-                    ifsc: bankIfsc || 'HDFC0001234',
-                    upiId: bankUpi || undefined,
+                    accountHolder: bankHolder.trim(),
+                    bankName: 'Primary Bank',
+                    accountNumber: bankAcc.trim(),
+                    ifsc: bankIfsc.trim().toUpperCase(),
+                    upiId: bankUpi.trim() || undefined,
                   }),
                 });
                 notify('Profile saved! Redirecting to Female Creator dashboard.', 'success');
@@ -1524,7 +1555,7 @@ export const OnboardingScreens: React.FC = () => {
 
   // O15 • Female approval pending (Verification Gate)
   if (screenId === 'O15') {
-    const applicant = activeFemaleApplicant || db?.users.find((u) => u.id === 'u-f1102');
+    const applicant = activeFemaleApplicant;
     return (
       <MobileShell>
         <MobileHeader title="Account Under Verification" />

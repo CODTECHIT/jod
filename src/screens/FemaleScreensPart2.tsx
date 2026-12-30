@@ -731,7 +731,7 @@ export const FemaleScreensPart2: React.FC = () => {
     const unreadNotifs =
       (db.notifications || []).filter((n) => n.userId === femaleUser.id && !n.read).length || 2;
     const avatarSrc = femaleUser.avatarUrl || femaleUser.photos?.[0] || '';
-    const walletBal = femaleUser.availableEarnings ?? 12450;
+    const walletBal = femaleUser.availableEarnings ?? 0;
     const isVerified = femaleUser.verificationStatus === 'Approved';
 
     const menuItems: Array<{
@@ -909,36 +909,45 @@ export const FemaleScreensPart2: React.FC = () => {
             </div>
 
             {/* 4-Column Floating Stats Card */}
-            <div className="relative z-10 -mt-6 mx-3.5 rounded-[20px] bg-white/95 border border-[#F0DCF5] shadow-[0_10px_24px_rgba(114,0,215,0.12)] py-3 px-2 grid grid-cols-4 divide-x divide-[#F1E2F6]">
-              <div className="flex flex-col items-center text-center px-1">
-                <Video size={17} className="text-[#9333EA] fill-[#9333EA] mb-1" />
-                <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
-                  1.2K
+            {(() => {
+              const followerCount = (db.users || []).filter(
+                (u) => u.role === 'male' && (u.favourites || []).includes(femaleUser.id)
+              ).length;
+              const sessionsCount = (db.sessions || []).filter((s) => s.femaleId === femaleUser.id).length;
+              const giftsCount = (db.giftTransactions || []).filter((g) => g.receiverId === femaleUser.id).length;
+              return (
+                <div className="relative z-10 -mt-6 mx-3.5 rounded-[20px] bg-white/95 border border-[#F0DCF5] shadow-[0_10px_24px_rgba(114,0,215,0.12)] py-3 px-2 grid grid-cols-4 divide-x divide-[#F1E2F6]">
+                  <div className="flex flex-col items-center text-center px-1">
+                    <Video size={17} className="text-[#9333EA] fill-[#9333EA] mb-1" />
+                    <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
+                      {followerCount}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-[#6B5082]">Followers</div>
+                  </div>
+                  <div className="flex flex-col items-center text-center px-1">
+                    <Users size={17} className="text-[#7C3AED] fill-[#7C3AED] mb-1" />
+                    <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
+                      {sessionsCount}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-[#6B5082]">Sessions</div>
+                  </div>
+                  <div className="flex flex-col items-center text-center px-1">
+                    <Heart size={17} className="text-[#FF1E8A] fill-[#FF1E8A] mb-1" />
+                    <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
+                      {giftsCount}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-[#6B5082]">Gifts</div>
+                  </div>
+                  <div className="flex flex-col items-center text-center px-1">
+                    <Star size={17} className="text-[#F59E0B] fill-[#F59E0B] mb-1" />
+                    <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
+                      {(femaleUser.rating ?? 0).toFixed(1)}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-[#6B5082]">Rating</div>
+                  </div>
                 </div>
-                <div className="text-[10.5px] font-medium text-[#6B5082]">Followers</div>
-              </div>
-              <div className="flex flex-col items-center text-center px-1">
-                <Users size={17} className="text-[#7C3AED] fill-[#7C3AED] mb-1" />
-                <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
-                  320
-                </div>
-                <div className="text-[10.5px] font-medium text-[#6B5082]">Following</div>
-              </div>
-              <div className="flex flex-col items-center text-center px-1">
-                <Heart size={17} className="text-[#FF1E8A] fill-[#FF1E8A] mb-1" />
-                <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
-                  8.9K
-                </div>
-                <div className="text-[10.5px] font-medium text-[#6B5082]">Likes</div>
-              </div>
-              <div className="flex flex-col items-center text-center px-1">
-                <Star size={17} className="text-[#F59E0B] fill-[#F59E0B] mb-1" />
-                <div className="font-display font-extrabold text-[15px] leading-tight text-[#1E0836] tabular-nums">
-                  {femaleUser.rating.toFixed(1)}
-                </div>
-                <div className="text-[10.5px] font-medium text-[#6B5082]">Rating</div>
-              </div>
-            </div>
+              );
+            })()}
             {/* Payout Duration Note Card */}
             <div className="mx-3.5 mt-3 rounded-[18px] bg-white/95 border border-[#EFE0F5] px-3.5 py-3 text-[#1E0836] shadow-[0_6px_16px_rgba(48,16,80,0.05)]">
               <div className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-[11px] font-extrabold mb-2 shadow-xs">
@@ -1694,7 +1703,7 @@ export const FemaleScreensPart2: React.FC = () => {
               const res = await api('/api/reports', {
                 method: 'POST',
                 body: JSON.stringify({
-                  targetId: params.targetId || 'u-m1042',
+                  targetId: params.targetId || db.users.find((u) => u.role === 'male')?.id || '',
                   reason: reportReason,
                   description: reportDesc || reportReason,
                   evidence: reportEvidence,

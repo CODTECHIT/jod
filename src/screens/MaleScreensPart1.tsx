@@ -1203,7 +1203,7 @@ export const MaleScreensPart1: React.FC = () => {
               />
             )}
             <div className="font-display font-bold text-lg text-[#301050]">
-              {creator?.displayName || 'Ananya'}
+              {creator?.displayName || 'Creator'}
             </div>
             <div className="flex justify-center gap-2 py-2">
               {[1, 2, 3, 4, 5].map((n) => (
@@ -2074,7 +2074,7 @@ export const MaleScreensPart1: React.FC = () => {
         <div className="flex-1 flex flex-col justify-between items-center p-6 text-center">
           <div className="pt-8">
             <h2 className="font-display font-bold text-2xl text-white">
-              {isTimedOut ? 'No answer' : `Calling ${creator?.displayName || 'Ananya'}...`}
+              {isTimedOut ? 'No answer' : `Calling ${creator?.displayName || 'Creator'}...`}
             </h2>
           </div>
           <div>
@@ -2164,7 +2164,7 @@ export const MaleScreensPart1: React.FC = () => {
         <div className="relative flex-1 flex flex-col justify-between items-center p-5 text-center">
           <div className="pt-2 flex flex-col items-center gap-1">
             <h2 className="font-display font-bold text-xl text-white">
-              {creator?.displayName || 'Ananya'}
+              {creator?.displayName || 'Creator'}
             </h2>
             <div className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-bold text-white tabular-nums">
               {formatDuration(ses?.durationSeconds || 0)} • {Math.round(ses?.coinsDeducted || 0)} coins
@@ -2851,7 +2851,7 @@ export const MaleScreensPart1: React.FC = () => {
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div>
             <h2 className="font-display font-bold text-xl text-[#301050] mb-4">
-              Send a gift to {live?.hostName || 'Ananya'}
+              Send a gift to {live?.hostName || 'Creator'}
             </h2>
             <div className="grid grid-cols-3 gap-2.5">
               {gifts.map((g) => (

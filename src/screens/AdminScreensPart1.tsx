@@ -152,11 +152,11 @@ export const AdminScreensPart1: React.FC = () => {
   const [viewingGroupId, setViewingGroupId] = useState<string | null>(null);
 
   // A01 / A02 auth
-  const [adminEmail, setAdminEmail] = useState('admin@jod.example');
-  const [adminPass, setAdminPass] = useState('Jod@2026');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPass, setAdminPass] = useState('');
   const [showAdminPass, setShowAdminPass] = useState(false);
   const [forgotStep, setForgotStep] = useState<'email' | 'code' | 'reset'>('email');
-  const [forgotEmail, setForgotEmail] = useState('admin@jod.example');
+  const [forgotEmail, setForgotEmail] = useState('');
   const [forgotCode, setForgotCode] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [confirmAdminPass, setConfirmAdminPass] = useState('');
@@ -167,7 +167,7 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A10 featured modal/inline form
   const [showFeaturedForm, setShowFeaturedForm] = useState(false);
-  const [featUserId, setFeatUserId] = useState('u-f1042');
+  const [featUserId, setFeatUserId] = useState('');
   const [featPlacement, setFeatPlacement] = useState('Home hero');
   const [featPriority, setFeatPriority] = useState<'High' | 'Normal' | 'Low'>('High');
 

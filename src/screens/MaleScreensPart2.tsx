@@ -225,7 +225,7 @@ export const MaleScreensPart2: React.FC = () => {
             <h2 className="font-display font-bold text-xl text-[#301050]">Gift delivered!</h2>
             <StatusCircle variant="success" />
             <div className="space-y-3">
-              <CardRow title="To" subtitle={params.creatorName || 'Ananya'} showChevron={false} />
+              <CardRow title="To" subtitle={params.creatorName || 'Creator'} showChevron={false} />
               <CardRow title="Gift" subtitle={params.giftName || 'Rose'} showChevron={false} />
               <CardRow title="Coins deducted" subtitle={String(params.coins || 10)} showChevron={false} />
             </div>

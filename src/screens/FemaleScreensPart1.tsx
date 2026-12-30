@@ -262,7 +262,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 Good Morning,
               </div>
               <h2 className="font-display font-extrabold text-[28px] text-[#301050] leading-tight flex items-center gap-1.5">
-                <span>{creator?.displayName || 'Ananya'}</span>
+                <span>{creator?.displayName || 'Creator'}</span>
                 <span className="text-2xl">🌸</span>
               </h2>
               <p className="text-[11.5px] text-[#5E4E70] font-medium mt-0.5">
@@ -273,7 +273,7 @@ export const FemaleScreensPart1: React.FC = () => {
               <div className="w-[86px] h-[86px] rounded-full p-[3px] bg-gradient-to-tr from-[#FF0F80] to-[#7200D7] shadow-[0_8px_24px_rgba(241,0,130,0.28)]">
                 <img
                   src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
-                  alt={creator?.displayName || 'Ananya'}
+                  alt={creator?.displayName || 'Creator'}
                   className="w-full h-full rounded-full object-cover border-2 border-white"
                 />
               </div>
@@ -565,7 +565,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 <div className="w-[74px] h-[74px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 to-[#FF8CE0] shadow-lg">
                   <img
                     src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
-                    alt={creator?.displayName || 'Ananya'}
+                    alt={creator?.displayName || 'Creator'}
                     className="w-full h-full rounded-full object-cover"
                   />
                 </div>
@@ -904,11 +904,15 @@ export const FemaleScreensPart1: React.FC = () => {
       ) ||
       pendingRequests[0];
 
+    const chatRateInr = db?.serviceRates.find((r) => r.id === 'private_chat')?.femaleRupeesPerMin ?? 2;
+    const audioRateInr = db?.serviceRates.find((r) => r.id === 'audio_call')?.femaleRupeesPerMin ?? 4;
+    const videoRateInr = db?.serviceRates.find((r) => r.id === 'video_call')?.femaleRupeesPerMin ?? 8;
+    const randRateInr = db?.serviceRates.find((r) => r.id === 'random_audio')?.femaleRupeesPerMin ?? audioRateInr;
     const headerMap = {
-      F04: { title: 'Incoming chat request', heading: `${req?.maleName || 'Rahul'} wants to chat`, accept: 'Accept chat', type: 'Private chat', rate: '₹2/min' },
-      F05: { title: 'Incoming audio request', heading: `${req?.maleName || 'Arjun'} is calling`, accept: 'Accept call', type: 'Audio call', rate: '₹4/min' },
-      F06: { title: 'Incoming video request', heading: `${req?.maleName || 'Rahul'} wants video`, accept: 'Accept video call', type: 'Video call', rate: '₹8/min' },
-      F07: { title: 'Random request', heading: 'New random connection', accept: 'Accept request', type: 'Random audio', rate: '₹4/min' },
+      F04: { title: 'Incoming chat request', heading: `${req?.maleName || 'User'} wants to chat`, accept: 'Accept chat', type: 'Private chat', rate: `₹${chatRateInr}/min` },
+      F05: { title: 'Incoming audio request', heading: `${req?.maleName || 'User'} is calling`, accept: 'Accept call', type: 'Audio call', rate: `₹${audioRateInr}/min` },
+      F06: { title: 'Incoming video request', heading: `${req?.maleName || 'User'} wants video`, accept: 'Accept video call', type: 'Video call', rate: `₹${videoRateInr}/min` },
+      F07: { title: 'Random request', heading: 'New random connection', accept: 'Accept request', type: 'Random audio', rate: `₹${randRateInr}/min` },
     }[screenId];
 
     return (
@@ -965,7 +969,7 @@ export const FemaleScreensPart1: React.FC = () => {
             <h2 className="font-display font-bold text-xl text-[#301050]">Request declined</h2>
             <StatusCircle variant="danger" />
             <div className="space-y-3">
-              <CardRow title="Caller" subtitle={req?.maleName || 'Rahul'} showChevron={false} />
+              <CardRow title="Caller" subtitle={req?.maleName || 'User'} showChevron={false} />
               <CardRow
                 title="Type"
                 subtitle={req?.serviceType?.replace('_', ' ') || 'Video'}
@@ -1016,7 +1020,7 @@ export const FemaleScreensPart1: React.FC = () => {
         <div className="p-4 flex-1 flex flex-col justify-between gap-3">
           <div>
             <h2 className="font-display font-bold text-lg text-[#301050] mb-2">
-              {partner?.displayName || 'Rahul'} • Active chat
+              {partner?.displayName || 'User'} • Active chat
             </h2>
             <div className="bg-white border border-[#EED9F0] rounded-2xl p-3 flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
@@ -1118,7 +1122,7 @@ export const FemaleScreensPart1: React.FC = () => {
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <h2 className="font-display font-bold text-xl text-[#301050]">{meta.heading}</h2>
-            <KeyValueRow label="User" value={ses?.maleName || 'Rahul'} />
+            <KeyValueRow label="User" value={ses?.maleName || 'User'} />
             <KeyValueRow
               label={screenId === 'F10' ? 'Billable duration' : 'Duration'}
               value={formatDuration(ses?.durationSeconds || 480)}
@@ -1485,7 +1489,7 @@ export const FemaleScreensPart1: React.FC = () => {
               <div className="w-[84px] h-[84px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 to-[#FF8CE0] shadow-lg">
                 <img
                   src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
-                  alt={creator?.displayName || 'Ananya'}
+                  alt={creator?.displayName || 'Creator'}
                   className="w-full h-full rounded-full object-cover"
                 />
               </div>
@@ -2196,7 +2200,7 @@ export const FemaleScreensPart1: React.FC = () => {
             <h2 className="font-display font-bold text-xl text-[#301050]">New gift received!</h2>
             <StatusCircle variant="success" />
             <div className="space-y-3">
-              <CardRow title="From" subtitle={latestGift?.senderName || 'Rahul'} showChevron={false} />
+              <CardRow title="From" subtitle={latestGift?.senderName || 'User'} showChevron={false} />
               <CardRow title="Gift" subtitle={latestGift?.giftName || 'Diamond'} showChevron={false} />
               <CardRow title="Gift value" subtitle={`${latestGift?.coins || 100} coins`} showChevron={false} />
               <CardRow title="Estimated earnings" subtitle={`₹${latestGift?.creatorRupees || 40}`} showChevron={false} />
@@ -3124,7 +3128,7 @@ export const FemaleScreensPart1: React.FC = () => {
               <div className="w-[72px] h-[72px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 via-[#FF99D6] to-[#FF0F80] shadow-lg">
                 <img
                   src={avatarSrc}
-                  alt={creator?.name || 'Ananya'}
+                  alt={creator?.name || 'Creator'}
                   className="w-full h-full rounded-full object-cover"
                 />
               </div>
@@ -3555,7 +3559,7 @@ export const FemaleScreensPart1: React.FC = () => {
               Transaction {entry?.code || 'JOD-E1042'}
             </h2>
             <KeyValueRow label="Service" value={entry?.service || 'Video call'} />
-            <KeyValueRow label="User" value={entry?.counterpartyName || 'Rahul'} />
+            <KeyValueRow label="User" value={entry?.counterpartyName || 'User'} />
             <KeyValueRow label="Billable time" value={`${entry?.billableMinutes || 10} min`} />
             <KeyValueRow label="Admin rate" value={entry?.rateLabel || '₹8/min'} />
             <KeyValueRow label="Earning" value={`₹${entry?.amountInr || 80}`} />

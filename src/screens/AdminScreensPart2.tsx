@@ -65,12 +65,14 @@ export const AdminScreensPart2: React.FC = () => {
   const { db, screenId, params, navigate, api, notify, downloadCsv, updateDb, uploadMedia } = useJod();
 
   // A51 • Wallet Management & Coin Ledger
-  const [adjUserId, setAdjUserId] = useState('u-m1042');
-  const [adjDelta, setAdjDelta] = useState('100');
-  const [adjReason, setAdjReason] = useState('Promotional adjustment');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const monthStartIso = `${todayIso.slice(0, 8)}01`;
+  const [adjUserId, setAdjUserId] = useState('');
+  const [adjDelta, setAdjDelta] = useState('');
+  const [adjReason, setAdjReason] = useState('');
   const [reportPeriod, setReportPeriod] = useState<'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'This Year' | 'Custom'>('This Month');
-  const [customFromDate, setCustomFromDate] = useState('2026-12-01');
-  const [customToDate, setCustomToDate] = useState('2026-12-25');
+  const [customFromDate, setCustomFromDate] = useState(monthStartIso);
+  const [customToDate, setCustomToDate] = useState(todayIso);
   const [allUsersTab, setAllUsersTab] = useState<'all' | 'today'>('all');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [walletFilter, setWalletFilter] = useState<'all' | 'today' | 'recharged' | 'spent'>('all');
@@ -116,13 +118,13 @@ export const AdminScreensPart2: React.FC = () => {
   const [bnImage, setBnImage] = useState<string>('');
 
   // A64 compose notification
-  const [ncTitle, setNcTitle] = useState('New reward available');
-  const [ncMsg, setNcMsg] = useState('Claim your free talk time');
+  const [ncTitle, setNcTitle] = useState('');
+  const [ncMsg, setNcMsg] = useState('');
   const [ncAud, setNcAud] = useState('Male');
   const [ncChannel, setNcChannel] = useState<'Push' | 'In-app' | 'Push + in-app'>('Push + in-app');
   const [ncRedirect, setNcRedirect] = useState('Rewards');
   const [ncSchedule, setNcSchedule] = useState('Send now');
-  const [ncCustomDate, setNcCustomDate] = useState('2026-12-26');
+  const [ncCustomDate, setNcCustomDate] = useState(todayIso);
   const [ncCustomTime, setNcCustomTime] = useState('12:00');
   const [ncCustomText, setNcCustomText] = useState('');
 
