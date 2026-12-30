@@ -967,6 +967,14 @@ export const MaleScreensPart2: React.FC = () => {
       : maleUser?.avatarUrl
         ? [maleUser.avatarUrl]
         : [];
+    const saveMalePhotos = async (nextPhotos: string[], msg: string) => {
+      await api('/api/users/profile', {
+        method: 'PATCH',
+        portalOverride: 'male',
+        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] || '' }),
+      });
+      notify(msg, 'success');
+    };
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
         <MobileHeader title="Manage photos" />
@@ -975,15 +983,64 @@ export const MaleScreensPart2: React.FC = () => {
             <h2 className="font-display font-bold text-xl text-[#301050] mb-3">Your profile photos</h2>
             <div className="grid grid-cols-2 gap-3">
               {malePhotos.map((img, idx) => (
-                <div key={`${img}-${idx}`} className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)]">
+                <div key={`${img}-${idx}`} className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)] flex flex-col">
                   <img src={img} alt={`Photo ${idx + 1}`} className="w-full h-28 object-cover" />
-                  <div className="p-2.5">
-                    <div className="font-display font-bold text-xs text-[#250842]">{idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}</div>
-                    <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Current' : 'Visible'}</div>
+                  <div className="p-2.5 space-y-2">
+                    <div>
+                      <div className="font-display font-bold text-xs text-[#250842]">
+                        {idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}
+                      </div>
+                      <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Shown on profile' : 'Visible'}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1">
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = [img, ...malePhotos.filter((_, i) => i !== idx)];
+                            await saveMalePhotos(next, 'Primary photo updated!');
+                          }}
+                          className="px-2 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
+                        >
+                          Set Primary
+                        </button>
+                      )}
+                      <label className="px-2 py-1 rounded-full bg-[#F3E8FF] text-[#7200D7] text-[10px] font-bold cursor-pointer">
+                        Change
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              notify('Uploading new photo...', 'info');
+                              const url = await uploadMedia(file, 'avatars', 'male');
+                              const next = malePhotos.map((p, i) => (i === idx ? url : p));
+                              await saveMalePhotos(next, 'Photo changed!');
+                            } catch (err: any) {
+                              notify(err?.message || 'Unable to change photo', 'error');
+                            }
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const next = malePhotos.filter((_, i) => i !== idx);
+                          await saveMalePhotos(next, 'Photo removed');
+                        }}
+                        className="px-2 py-1 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
-              <label className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center p-4 gap-2 cursor-pointer hover:border-[#F10082] transition min-h-[140px]">
+              <label className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center p-4 gap-2 cursor-pointer hover:border-[#F10082] transition min-h-[160px]">
                 <Upload className="w-6 h-6 text-[#F10082]" />
                 <div className="font-bold text-xs text-[#301050]">Add photo</div>
                 <div className="text-[11px] text-[#765C89]">Upload</div>
@@ -993,17 +1050,13 @@ export const MaleScreensPart2: React.FC = () => {
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
+                    e.target.value = '';
                     if (!file) return;
                     try {
                       notify('Uploading photo...', 'info');
                       const url = await uploadMedia(file, 'avatars', 'male');
                       const nextPhotos = [...malePhotos, url];
-                      await api('/api/users/profile', {
-                        method: 'PATCH',
-                        portalOverride: 'male',
-                        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] }),
-                      });
-                      notify('Photo uploaded and saved!', 'success');
+                      await saveMalePhotos(nextPhotos, 'Photo uploaded and saved!');
                     } catch (err: any) {
                       notify(err?.message || 'Unable to upload photo', 'error');
                     }

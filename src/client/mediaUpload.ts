@@ -26,7 +26,7 @@ export async function uploadMediaFile(
 
   if (!signRes.ok) {
     const err = await signRes.json().catch(() => ({}));
-    throw new Error(err.error || 'Unable to prepare media upload. Please try again.');
+    throw new Error(err.error || `Unable to prepare media upload (${signRes.status}). Please try again.`);
   }
 
   const { uploadUrl, objectKey, assetUrl } = (await signRes.json()) as {

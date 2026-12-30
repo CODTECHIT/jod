@@ -1359,6 +1359,15 @@ export const FemaleScreensPart2: React.FC = () => {
   // F57 • Manage photos
   if (screenId === 'F57') {
     const photos = localPhotos.length ? localPhotos : femaleUser.photos?.length ? femaleUser.photos : [femaleUser.avatarUrl].filter(Boolean);
+    const saveFemalePhotos = async (nextPhotos: string[], msg: string) => {
+      setLocalPhotos(nextPhotos);
+      await api('/api/users/profile', {
+        method: 'PATCH',
+        portalOverride: 'female',
+        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] || '' }),
+      });
+      notify(msg, 'success');
+    };
 
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
@@ -1370,14 +1379,64 @@ export const FemaleScreensPart2: React.FC = () => {
               {photos.slice(0, 6).map((url, idx) => (
                 <div
                   key={`${url}-${idx}`}
-                  className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)]"
+                  className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)] flex flex-col"
                 >
                   <img src={url} alt={`Photo ${idx + 1}`} className="w-full h-32 object-cover" />
-                  <div className="p-2">
-                    <div className="font-display font-bold text-xs text-[#250842]">
-                      {idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}
+                  <div className="p-2.5 space-y-2">
+                    <div>
+                      <div className="font-display font-bold text-xs text-[#250842]">
+                        {idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}
+                      </div>
+                      <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Shown on profile' : 'Visible'}</div>
                     </div>
-                    <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Current' : 'Visible'}</div>
+                    <div className="flex flex-wrap items-center justify-center gap-1">
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = [url, ...photos.filter((_, i) => i !== idx)];
+                            await saveFemalePhotos(next, 'Primary photo updated!');
+                          }}
+                          className="px-2 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
+                        >
+                          Set Primary
+                        </button>
+                      )}
+                      <label className="px-2 py-1 rounded-full bg-[#F3E8FF] text-[#7200D7] text-[10px] font-bold cursor-pointer">
+                        Change
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              setBusy(true);
+                              notify('Uploading new photo...', 'info');
+                              const newUrl = await uploadMedia(file, 'avatars', 'female');
+                              const next = photos.map((p, i) => (i === idx ? newUrl : p));
+                              await saveFemalePhotos(next, 'Photo changed!');
+                            } catch (err: any) {
+                              notify(err?.message || 'Unable to change photo', 'error');
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const next = photos.filter((_, i) => i !== idx);
+                          await saveFemalePhotos(next, 'Photo removed');
+                        }}
+                        className="px-2 py-1 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1391,19 +1450,14 @@ export const FemaleScreensPart2: React.FC = () => {
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
+                    e.target.value = '';
                     if (!file) return;
                     try {
                       setBusy(true);
                       notify('Uploading photo...', 'info');
                       const url = await uploadMedia(file, 'avatars', 'female');
                       const nextPhotos = [...photos, url];
-                      setLocalPhotos(nextPhotos);
-                      await api('/api/users/profile', {
-                        method: 'PATCH',
-                        portalOverride: 'female',
-                        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] }),
-                      });
-                      notify('Photo uploaded and saved!', 'success');
+                      await saveFemalePhotos(nextPhotos, 'Photo uploaded and saved!');
                     } catch (err: any) {
                       notify(err?.message || 'Unable to upload photo', 'error');
                     } finally {
