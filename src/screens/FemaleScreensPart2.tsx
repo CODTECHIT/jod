@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Phone,
   User,
   UserCheck,
   Users,
@@ -782,6 +783,13 @@ export const FemaleScreensPart2: React.FC = () => {
         icon: <Users size={18} className="text-white" />,
         iconBg: 'from-[#A855F7] to-[#7200D7]',
         onClick: () => navigate('F19'),
+      },
+      {
+        title: 'Call & Chat History',
+        subtitle: 'View video, audio, chat & missed calls',
+        icon: <Phone size={18} className="text-white" />,
+        iconBg: 'from-[#EC4899] to-[#9B00D7]',
+        onClick: () => navigate('F15'),
       },
       {
         title: 'Leaderboard',

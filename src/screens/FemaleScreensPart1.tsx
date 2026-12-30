@@ -67,6 +67,8 @@ export const FemaleScreensPart1: React.FC = () => {
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
+  const [notifiedReqIds, setNotifiedReqIds] = useState<string[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
 
@@ -550,7 +552,7 @@ export const FemaleScreensPart1: React.FC = () => {
           </div>
 
           <div className="px-3.5 space-y-3">
-          {/* 5 Filter Chips */}
+          {/* Filter Chips + 1-Tap History */}
           <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
             {[
               { id: 'all' as const, label: `All (${pendingRequests.length})`, icon: null },
@@ -577,6 +579,14 @@ export const FemaleScreensPart1: React.FC = () => {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => navigate('F15')}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-[#FCE5F4] border border-[#E5C9E8] text-[#7200D7] hover:bg-[#f7d4ec]"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>History</span>
+            </button>
           </div>
 
           {/* Request Cards */}
@@ -646,29 +656,45 @@ export const FemaleScreensPart1: React.FC = () => {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {r.status === 'Timed out' || r.status === 'Cancelled' ? (
-                      <button
-                        type="button"
-                        disabled={notifyingReqId === r.id}
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          setNotifyingReqId(r.id);
-                          try {
-                            await api('/api/users/notify-available', {
-                              method: 'POST',
-                              body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
-                            });
-                            notify(`Notified ${r.maleName} that you are available now`, 'success');
-                          } catch (err: any) {
-                            notify(err?.message || 'Unable to send notification', 'error');
-                          } finally {
-                            setNotifyingReqId(null);
-                          }
-                        }}
-                        className="px-3 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-[0_4px_12px_rgba(241,0,130,0.32)] cursor-pointer disabled:opacity-60 flex items-center gap-1"
-                      >
-                        <Bell className="w-3.5 h-3.5" />
-                        <span>{notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}</span>
-                      </button>
+                      (() => {
+                        const isNotified =
+                          notifiedReqIds.includes(r.id) ||
+                          Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
+                        if (isNotified) {
+                          return (
+                            <span className="px-3 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Notified</span>
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            disabled={notifyingReqId === r.id}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setNotifyingReqId(r.id);
+                              try {
+                                await api('/api/users/notify-available', {
+                                  method: 'POST',
+                                  body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
+                                });
+                                setNotifiedReqIds((prev) => (prev.includes(r.id) ? prev : [...prev, r.id]));
+                                notify(`Notified ${r.maleName} that you are available now`, 'success');
+                              } catch (err: any) {
+                                notify(err?.message || 'Unable to send notification', 'error');
+                              } finally {
+                                setNotifyingReqId(null);
+                              }
+                            }}
+                            className="px-3 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-[0_4px_12px_rgba(241,0,130,0.32)] cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                          >
+                            <Bell className="w-3.5 h-3.5" />
+                            <span>{notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}</span>
+                          </button>
+                        );
+                      })()
                     ) : (
                       <>
                     <button
@@ -1223,47 +1249,91 @@ export const FemaleScreensPart1: React.FC = () => {
     const missedCalls = (db?.requests || []).filter(
       (r) => r.femaleId === creator?.id && (r.status === 'Timed out' || r.status === 'Cancelled')
     );
+    const filteredCalls = calls.filter((c) => {
+      if (historyFilter === 'missed') return false;
+      if (historyFilter === 'video') return c.serviceType.includes('video');
+      if (historyFilter === 'audio') return c.serviceType.includes('audio');
+      if (historyFilter === 'chat') return c.serviceType.includes('chat');
+      return true;
+    });
+    const showMissed = historyFilter === 'all' || historyFilter === 'missed';
+
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
-        <MobileHeader title="Female call history" />
+        <MobileHeader title="Call & chat history" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <h2 className="font-display font-bold text-xl text-[#301050]">Communication history</h2>
-            {missedCalls.map((r) => (
-              <div
-                key={r.id}
-                className="jod-gloss-card border border-[#F3D1E6] rounded-2xl p-3.5 flex items-center justify-between gap-2.5"
-              >
-                <div className="min-w-0">
-                  <div className="font-display font-bold text-sm text-[#301050] truncate">{r.maleName}</div>
-                  <div className="text-xs text-[#9D174D] font-semibold">
-                    Missed ({r.status}) • {r.serviceType.includes('video') ? 'Video' : r.serviceType.includes('audio') ? 'Audio' : 'Chat'}
-                  </div>
-                </div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(
+                [
+                  ['all', `All (${calls.length + missedCalls.length})`],
+                  ['video', 'Video'],
+                  ['audio', 'Audio'],
+                  ['chat', 'Chats'],
+                  ['missed', `Missed (${missedCalls.length})`],
+                ] as const
+              ).map(([id, label]) => (
                 <button
+                  key={id}
                   type="button"
-                  disabled={notifyingReqId === r.id}
-                  onClick={async () => {
-                    setNotifyingReqId(r.id);
-                    try {
-                      await api('/api/users/notify-available', {
-                        method: 'POST',
-                        body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
-                      });
-                      notify(`Notified ${r.maleName} that you are available now`, 'success');
-                    } catch (err: any) {
-                      notify(err?.message || 'Unable to send notification', 'error');
-                    } finally {
-                      setNotifyingReqId(null);
-                    }
-                  }}
-                  className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow cursor-pointer disabled:opacity-60"
+                  onClick={() => setHistoryFilter(id)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 cursor-pointer ${
+                    historyFilter === id ? 'jod-gradient text-white' : 'bg-white border border-[#EED9F0] text-[#5E4E70]'
+                  }`}
                 >
-                  {notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}
+                  {label}
                 </button>
-              </div>
-            ))}
-            {calls.map((c) => (
+              ))}
+            </div>
+            {showMissed &&
+              missedCalls.map((r) => {
+                const isNotified =
+                  notifiedReqIds.includes(r.id) ||
+                  Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
+                return (
+                  <div
+                    key={r.id}
+                    className="jod-gloss-card border border-[#F3D1E6] rounded-2xl p-3.5 flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm text-[#301050] truncate">{r.maleName}</div>
+                      <div className="text-xs text-[#9D174D] font-semibold">
+                        Missed ({r.status}) • {r.serviceType.includes('video') ? 'Video' : r.serviceType.includes('audio') ? 'Audio' : 'Chat'}
+                      </div>
+                    </div>
+                    {isNotified ? (
+                      <span className="shrink-0 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" /> Notified
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={notifyingReqId === r.id}
+                        onClick={async () => {
+                          setNotifyingReqId(r.id);
+                          try {
+                            await api('/api/users/notify-available', {
+                              method: 'POST',
+                              body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
+                            });
+                            setNotifiedReqIds((prev) => (prev.includes(r.id) ? prev : [...prev, r.id]));
+                            notify(`Notified ${r.maleName} that you are available now`, 'success');
+                          } catch (err: any) {
+                            notify(err?.message || 'Unable to send notification', 'error');
+                          } finally {
+                            setNotifyingReqId(null);
+                          }
+                        }}
+                        className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow cursor-pointer disabled:opacity-60"
+                      >
+                        {notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            {filteredCalls.map((c) => (
               <CardRow
                 key={c.id}
                 title={c.maleName}
@@ -1279,8 +1349,13 @@ export const FemaleScreensPart1: React.FC = () => {
                 onClick={() => navigate(c.serviceType.includes('video') ? 'F14' : 'F12', { sessionId: c.id })}
               />
             ))}
+            {filteredCalls.length === 0 && (!showMissed || missedCalls.length === 0) && (
+              <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
+                No {historyFilter === 'all' ? '' : `${historyFilter} `}history yet.
+              </div>
+            )}
           </div>
-          <PrimaryButton onClick={() => navigate('F34')}>Filter history</PrimaryButton>
+          <PrimaryButton onClick={() => navigate('F03')}>Back to Requests</PrimaryButton>
         </div>
       </MobileShell>
     );
