@@ -2656,6 +2656,7 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
+      { label: 'Activity logs', screen: 'A69' },
     ];
     const viewingStaff = viewingStaffId
       ? adminUsers.find((u) => u.id === viewingStaffId) ?? null
@@ -2914,6 +2915,7 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
+      { label: 'Activity logs', screen: 'A69' },
     ];
     const ALL_ADMIN_PAGES = [
       'Dashboard',
@@ -3204,6 +3206,7 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
+      { label: 'Activity logs', screen: 'A69' },
     ];
     const ALL_ADMIN_PAGES = ADMIN_PERMISSION_SECTIONS.flatMap((s) => s.pages);
     const targetStaff =
@@ -3387,115 +3390,40 @@ export const AdminScreensPart2: React.FC = () => {
     );
   }
 
-  // A69 • Staff logs & attendance
+  // A69 • Activity logs
   if (screenId === 'A69') {
     const STAFF_LINKS = [
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
+      { label: 'Activity logs', screen: 'A69' },
     ];
-    const attendanceRows = adminUsers.map((u, idx) => {
-      const rec = attendanceMap[u.id] || {
-        shift: idx % 2 === 0 ? '09:00 AM – 06:00 PM' : '02:00 PM – 11:00 PM',
-        checkIn: idx === 0 ? '09:02 AM' : idx === 1 ? '09:14 AM' : '02:05 PM',
-        checkOut: idx === 0 ? 'Active' : '—',
-        status: (idx < 3 ? 'On Shift' : 'Present') as 'Present' | 'On Shift' | 'Half Day' | 'On Leave',
-      };
-      return {
-        id: u.id,
-        name: u.displayName,
-        designation: (u as any).customDesignation || u.adminRole || 'Staff Manager',
-        ...rec,
-      };
-    });
-
-    const cycleAttendance = (id: string, cur: typeof attendanceRows[number]) => {
-      const order: Array<'On Shift' | 'Present' | 'Half Day' | 'On Leave'> = ['On Shift', 'Present', 'Half Day', 'On Leave'];
-      const next = order[(order.indexOf(cur.status) + 1) % order.length];
-      setAttendanceMap((prev) => ({
-        ...prev,
-        [id]: {
-          shift: cur.shift,
-          checkIn: next === 'On Leave' ? '—' : cur.checkIn === '—' ? '09:05 AM' : cur.checkIn,
-          checkOut: next === 'Present' ? '06:00 PM' : '—',
-          status: next,
-        },
-      }));
-      notify(`${cur.name} attendance updated to ${next}`, 'info');
-    };
 
     return (
       <AdminLayout
         section="Settings"
-        title="Staff logs & attendance"
-        subtitle="Track daily staff attendance, shifts, and activity logs"
+        title="Activity logs"
+        subtitle="Track admin & staff logins and every change made in the admin panel"
         subLinks={STAFF_LINKS}
       >
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <button
-            type="button"
-            onClick={() => setStaffLogTab('attendance')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              staffLogTab === 'attendance'
-                ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(255,0,132,0.28)]'
-                : 'bg-white text-[#52356B] border border-[#EED9F0] hover:bg-[#FFF5FA]'
-            }`}
-          >
-            Staff Attendance ({attendanceRows.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStaffLogTab('logs')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              staffLogTab === 'logs'
-                ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(255,0,132,0.28)]'
-                : 'bg-white text-[#52356B] border border-[#EED9F0] hover:bg-[#FFF5FA]'
-            }`}
-          >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white text-xs font-bold shadow-[0_6px_16px_rgba(255,0,132,0.28)]">
             Activity Logs ({db.auditLogs.length})
-          </button>
+          </div>
         </div>
 
-        {staffLogTab === 'attendance' ? (
-          <AdminDataTable
-            rows={attendanceRows}
-            statusExtractor={(a) => a.status}
-            columns={[
-              { key: 'name', label: 'Staff Member', render: (a) => <span className="font-bold text-[#250842]">{a.name}</span> },
-              { key: 'desig', label: 'Designation', render: (a) => a.designation },
-              { key: 'shift', label: 'Shift', render: (a) => a.shift },
-              { key: 'in', label: 'Check In', render: (a) => a.checkIn },
-              { key: 'out', label: 'Check Out', render: (a) => a.checkOut },
-              { key: 'status', label: 'Attendance', render: (a) => <StatusText status={a.status} /> },
-              {
-                key: 'action',
-                label: 'Action',
-                render: (a) => (
-                  <button
-                    type="button"
-                    onClick={() => cycleAttendance(a.id, a)}
-                    className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
-                  >
-                    Update Status
-                  </button>
-                ),
-              },
-            ]}
-          />
-        ) : (
-          <AdminDataTable
-            rows={db.auditLogs}
-            statusExtractor={(a) => a.result}
-            columns={[
-              { key: 'code', label: 'Event', render: (a) => <span className="font-semibold">{a.code}</span> },
-              { key: 'admin', label: 'Staff Member', render: (a) => a.adminName },
-              { key: 'mod', label: 'Module', render: (a) => a.module },
-              { key: 'act', label: 'Action', render: (a) => a.action },
-              { key: 'ts', label: 'Timestamp', render: (a) => a.timestamp },
-              { key: 'res', label: 'Result', render: (a) => <StatusText status={a.result} /> },
-            ]}
-          />
-        )}
+        <AdminDataTable
+          rows={db.auditLogs}
+          statusExtractor={(a) => a.result}
+          columns={[
+            { key: 'code', label: 'Event', render: (a) => <span className="font-semibold">{a.code}</span> },
+            { key: 'admin', label: 'Staff Member', render: (a) => <span className="font-bold text-[#250842]">{a.adminName}</span> },
+            { key: 'mod', label: 'Module', render: (a) => a.module },
+            { key: 'act', label: 'Action', render: (a) => a.action },
+            { key: 'ts', label: 'Timestamp', render: (a) => a.timestamp },
+            { key: 'res', label: 'Result', render: (a) => <StatusText status={a.result} /> },
+          ]}
+        />
       </AdminLayout>
     );
   }
@@ -3506,6 +3434,7 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Staff accounts', screen: 'A66' },
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
+      { label: 'Activity logs', screen: 'A69' },
     ];
     const defaultSalaryFor = (role: string | undefined) => {
       const base =

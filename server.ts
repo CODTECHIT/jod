@@ -712,6 +712,9 @@ async function startServer() {
       return;
     }
     user.passwordHash = hashPassword(newPassword);
+    if (user.role === 'admin') {
+      store.addAudit(user.displayName, 'Settings', 'Admin/staff password reset via Email OTP', 'Success');
+    }
     store.commit('state:updated', { type: 'password-reset' });
     res.json({ ok: true, message: 'Password updated successfully.' });
   });
