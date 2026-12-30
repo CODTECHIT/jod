@@ -2902,10 +2902,11 @@ export const AdminScreensPart2: React.FC = () => {
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6 space-y-5">
           <div className="grid md:grid-cols-2 gap-4">
             <FormInput label="Full name" placeholder="Enter staff name" value={staffName} onChange={(e) => setStaffName(e.target.value)} />
-            <FormInput label="Email" type="email" placeholder="staff@jod.example" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
+            <FormInput label="Email" type="email" autoComplete="off" placeholder="staff@jod.example" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
             <FormInput
               label="Password"
               type="password"
+              autoComplete="new-password"
               placeholder="Minimum 6 characters"
               value={staffPassword}
               onChange={(e) => setStaffPassword(e.target.value)}

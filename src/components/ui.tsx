@@ -7,6 +7,8 @@ import {
   Compass,
   Crown,
   Diamond,
+  Eye,
+  EyeOff,
   FileBarChart,
   Flower2,
   Gift,
@@ -389,27 +391,45 @@ export const FormInput: React.FC<
 > = ({ label, helper, className = '', onChange, ...rest }) => {
   const isStrictMobileField =
     rest.type === 'tel' || (/\b(mobile|phone)\b/i.test(label) && !/email/i.test(label));
+  const isPasswordField = rest.type === 'password';
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <label className="block">
       <span className="block text-xs font-bold text-[#301050] mb-1.5">{label}</span>
-      <input
-        {...rest}
-        {...(isStrictMobileField
-          ? {
-              type: 'tel',
-              inputMode: 'numeric',
-              maxLength: 10,
+      <div className="relative">
+        <input
+          {...rest}
+          {...(isStrictMobileField
+            ? {
+                type: 'tel',
+                inputMode: 'numeric',
+                maxLength: 10,
+              }
+            : isPasswordField
+              ? {
+                  type: showPassword ? 'text' : 'password',
+                }
+              : {})}
+          onChange={(e) => {
+            if (isStrictMobileField) {
+              e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
             }
-          : {})}
-        onChange={(e) => {
-          if (isStrictMobileField) {
-            e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
-          }
-          onChange?.(e);
-        }}
-        className={`w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050] placeholder:text-[#765C89]/70 shadow-[0_2px_8px_rgba(48,16,80,0.03)] focus:outline-none focus:border-[#F10082] focus:ring-2 focus:ring-[#F10082]/15 transition ${className}`}
-      />
+            onChange?.(e);
+          }}
+          className={`w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 ${isPasswordField ? 'pr-11' : ''} text-sm text-[#301050] placeholder:text-[#765C89]/70 shadow-[0_2px_8px_rgba(48,16,80,0.03)] focus:outline-none focus:border-[#F10082] focus:ring-2 focus:ring-[#F10082]/15 transition ${className}`}
+        />
+        {isPasswordField && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#765C89] hover:text-[#301050] cursor-pointer"
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        )}
+      </div>
       {helper && <span className="block text-[11px] text-[#765C89] mt-1">{helper}</span>}
     </label>
   );
