@@ -1790,7 +1790,7 @@ export function createSeedState(defaultPass = 'demo-pass'): DatabaseState {
       { id: 'pol-privacy', title: 'Privacy policy', subtitle: 'Data handling & call privacy', status: 'Published', updatedAt: '21 Dec', content: 'Private call recording is permanently disabled. Identity documents submitted by creators are encrypted and used exclusively for verification and payout compliance.' },
       { id: 'pol-community', title: 'Community guidelines', subtitle: 'Safety & zero-harassment rules', status: 'Published', updatedAt: '21 Dec', content: 'Harassment, impersonation, non-consensual behaviour, or off-platform solicitation results in immediate suspension. AI avatars must always carry the AI-generated label.' },
       { id: 'pol-refund', title: 'Refund policy', subtitle: 'Coin purchases & dispute reviews', status: 'Draft', updatedAt: '20 Dec', content: 'Failed store transactions are automatically refunded. Duplicate charges can be reviewed by Finance through Support within 7 days of purchase.' },
-      { id: 'pol-earning', title: 'Earning terms', subtitle: 'Female creator payouts & commission', status: 'Published', updatedAt: '21 Dec', content: 'Approved female creators earn 40% share on eligible connected time and gifts. Minimum withdrawal is ₹500 with ₹0 transfer fee to verified bank or UPI accounts.' },
+      { id: 'pol-earning', title: 'Earning terms', subtitle: 'Female creator payouts & commission', status: 'Published', updatedAt: '21 Dec', content: 'Approved female creators earn 40% share on eligible connected time and gifts. Minimum withdrawal is ₹100 with ₹0 transfer fee to verified bank or UPI accounts.' },
     ],
     securitySettings: {
       otpVerification: true,

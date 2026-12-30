@@ -315,7 +315,7 @@ export const FemaleScreensPart2: React.FC = () => {
             <CardRow
               icon={<Shield className="w-4 h-4" />}
               title="Minimum withdrawal"
-              subtitle="₹500 • ₹0 transfer fee"
+              subtitle="₹100 • ₹0 transfer fee"
               onClick={() => navigate('F40')}
             />
           </div>
@@ -464,8 +464,8 @@ export const FemaleScreensPart2: React.FC = () => {
 
     const handleReview = () => {
       const amt = Number(withdrawAmount);
-      if (!Number.isFinite(amt) || amt < 500) {
-        notify('Minimum withdrawal amount is ₹500.', 'error');
+      if (!Number.isFinite(amt) || amt < 100) {
+        notify('Minimum withdrawal amount is ₹100.', 'error');
         return;
       }
       if (amt > femaleUser.availableEarnings) {
@@ -494,11 +494,11 @@ export const FemaleScreensPart2: React.FC = () => {
             <FormInput
               label="Amount (₹)"
               type="number"
-              min={500}
+              min={100}
               max={Math.floor(femaleUser.availableEarnings)}
               value={withdrawAmount}
               onChange={(e) => setWithdrawAmount(e.target.value)}
-              placeholder="5000"
+              placeholder="100"
             />
             <label className="block">
               <span className="block text-xs font-bold text-[#301050] mb-1.5">Payout method</span>
@@ -514,7 +514,7 @@ export const FemaleScreensPart2: React.FC = () => {
                 ))}
               </select>
             </label>
-            <FormInput label="Minimum" value="₹500" readOnly />
+            <FormInput label="Minimum" value="₹100" readOnly />
             <FormInput label="Transfer fee" value="₹0" readOnly />
           </div>
           <PrimaryButton onClick={handleReview}>Review withdrawal</PrimaryButton>

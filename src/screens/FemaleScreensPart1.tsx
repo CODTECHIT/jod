@@ -3301,7 +3301,7 @@ export const FemaleScreensPart1: React.FC = () => {
 
             {/* Quick Amount Pills */}
             <div className="grid grid-cols-5 gap-1.5">
-              {[500, 1000, 2500, 5000, 10000].map((amt) => {
+              {[100, 500, 1000, 2500, 5000].map((amt) => {
                 const active = Number(withdrawAmount) === amt;
                 return (
                   <button

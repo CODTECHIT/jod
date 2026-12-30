@@ -1965,8 +1965,8 @@ async function startServer() {
       return;
     }
     const amt = Number(amountInr || 0);
-    if (amt < 500) {
-      res.status(400).json({ error: 'Minimum withdrawal amount is ₹500.' });
+    if (amt < 100) {
+      res.status(400).json({ error: 'Minimum withdrawal amount is ₹100.' });
       return;
     }
     if (amt > creator.availableEarnings) {
