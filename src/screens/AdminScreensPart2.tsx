@@ -2880,7 +2880,15 @@ export const AdminScreensPart2: React.FC = () => {
           <div className="grid md:grid-cols-2 gap-4">
             <FormInput label="Full name" placeholder="Enter staff name" value={staffName} onChange={(e) => setStaffName(e.target.value)} />
             <FormInput label="Email" placeholder="staff@jod.example" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
-            <FormInput label="Mobile" placeholder="+91 9876543210" value={staffMobile} onChange={(e) => setStaffMobile(e.target.value)} />
+            <FormInput
+              label="Mobile"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
+              value={staffMobile}
+              onChange={(e) => setStaffMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            />
             <SelectInput
               label="Designation"
               value={staffRole}

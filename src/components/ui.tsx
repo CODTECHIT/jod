@@ -386,16 +386,34 @@ export const StatusCircle: React.FC<{ variant: 'success' | 'danger' | 'pending' 
 
 export const FormInput: React.FC<
   React.InputHTMLAttributes<HTMLInputElement> & { label: string; helper?: string }
-> = ({ label, helper, className = '', ...rest }) => (
-  <label className="block">
-    <span className="block text-xs font-bold text-[#301050] mb-1.5">{label}</span>
-    <input
-      {...rest}
-      className={`w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050] placeholder:text-[#765C89]/70 shadow-[0_2px_8px_rgba(48,16,80,0.03)] focus:outline-none focus:border-[#F10082] focus:ring-2 focus:ring-[#F10082]/15 transition ${className}`}
-    />
-    {helper && <span className="block text-[11px] text-[#765C89] mt-1">{helper}</span>}
-  </label>
-);
+> = ({ label, helper, className = '', onChange, ...rest }) => {
+  const isStrictMobileField =
+    rest.type === 'tel' || (/\b(mobile|phone)\b/i.test(label) && !/email/i.test(label));
+
+  return (
+    <label className="block">
+      <span className="block text-xs font-bold text-[#301050] mb-1.5">{label}</span>
+      <input
+        {...rest}
+        {...(isStrictMobileField
+          ? {
+              type: 'tel',
+              inputMode: 'numeric',
+              maxLength: 10,
+            }
+          : {})}
+        onChange={(e) => {
+          if (isStrictMobileField) {
+            e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+          }
+          onChange?.(e);
+        }}
+        className={`w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050] placeholder:text-[#765C89]/70 shadow-[0_2px_8px_rgba(48,16,80,0.03)] focus:outline-none focus:border-[#F10082] focus:ring-2 focus:ring-[#F10082]/15 transition ${className}`}
+      />
+      {helper && <span className="block text-[11px] text-[#765C89] mt-1">{helper}</span>}
+    </label>
+  );
+};
 
 export const SelectInput: React.FC<
   React.SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: string[] }

@@ -419,9 +419,12 @@ export const OnboardingScreens: React.FC = () => {
               />
               <FormInput
                 label="Mobile"
-                placeholder="+91 98480 00000"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
                 value={regMobile}
-                onChange={(e) => setRegMobile(e.target.value)}
+                onChange={(e) => setRegMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
               />
               <FormInput
                 label="Email"

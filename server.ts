@@ -537,6 +537,11 @@ async function startServer() {
       res.status(400).json({ error: 'All required fields must be completed.' });
       return;
     }
+    const mobileDigits = mobile.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (mobileDigits.length !== 10) {
+      res.status(400).json({ error: 'Mobile number must be exactly 10 digits.' });
+      return;
+    }
     const age = computeAgeFromDob(dob);
     const minAge = store.getState().appSettings.minAge || 18;
     if (age < minAge) {
@@ -554,7 +559,7 @@ async function startServer() {
       name: name.trim(),
       displayName: name.trim().split(' ')[0],
       email: email.trim().toLowerCase(),
-      mobile: mobile.trim().startsWith('+91') ? mobile.trim() : `+91 ${mobile.trim()}`,
+      mobile: `+91 ${mobileDigits}`,
       passwordHash: hashPassword(password || 'Jod@2026'),
       dob: dob.trim(),
       age,
@@ -2691,6 +2696,11 @@ async function startServer() {
       res.status(400).json({ error: 'Name and email are required.' });
       return;
     }
+    const staffDigits = (mobile || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (mobile?.trim() && staffDigits.length !== 10) {
+      res.status(400).json({ error: 'Mobile number must be exactly 10 digits.' });
+      return;
+    }
     const s = store.getState();
     const num = store.nextId('user');
     const staff: UserAccount = {
@@ -2700,7 +2710,7 @@ async function startServer() {
       name: name.trim(),
       displayName: name.trim(),
       email: email.trim().toLowerCase(),
-      mobile: mobile?.trim() || '+91 90000 00099',
+      mobile: staffDigits.length === 10 ? `+91 ${staffDigits}` : '+91 90000 00099',
       adminRole: role || 'Moderator',
       customDesignation: customDesignation?.trim() || role || 'Moderator',
       assignedShift: assignedShift || '09:00 AM – 06:00 PM',
