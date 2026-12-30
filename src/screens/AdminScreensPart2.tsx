@@ -131,6 +131,9 @@ export const AdminScreensPart2: React.FC = () => {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffMobile, setStaffMobile] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
+  const [staffOtp, setStaffOtp] = useState('');
+  const [staffOtpSent, setStaffOtpSent] = useState(false);
+  const [sendingStaffOtp, setSendingStaffOtp] = useState(false);
   const [staffRole, setStaffRole] = useState<string>('Staff Manager');
   const [customDesignation, setCustomDesignation] = useState('');
   const [staffShift, setStaffShift] = useState('09:00 AM – 06:00 PM');
@@ -2865,6 +2868,7 @@ export const AdminScreensPart2: React.FC = () => {
             email: staffEmail,
             mobile: staffMobile,
             password: staffPassword.trim(),
+            otp: staffOtp.trim() || undefined,
             role: mappedRole,
             customDesignation: finalDesignation,
             assignedShift: staffShift,
@@ -2887,8 +2891,10 @@ export const AdminScreensPart2: React.FC = () => {
       setStaffEmail('');
       setStaffMobile('');
       setStaffPassword('');
+      setStaffOtp('');
+      setStaffOtpSent(false);
       setCustomDesignation('');
-      notify(`Staff account created for "${staffName}"! Email OTP sent for verification.`, 'success');
+      notify(`Staff account created for "${staffName}"!`, 'success');
       navigate('A66');
     };
 
@@ -2949,7 +2955,46 @@ export const AdminScreensPart2: React.FC = () => {
               onChange={(e) => setStaffShift(e.target.value)}
               options={['09:00 AM – 06:00 PM', '02:00 PM – 11:00 PM', '10:00 PM – 07:00 AM', 'Flexible']}
             />
-            <FormInput label="Verification & Security" value="Email OTP Required" readOnly />
+            <div>
+              <span className="block text-xs font-bold text-[#301050] mb-1.5">Email OTP Verification</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit Email OTP"
+                  value={staffOtp}
+                  onChange={(e) => setStaffOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="flex-1 bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050] placeholder:text-[#765C89]/70 shadow-[0_2px_8px_rgba(48,16,80,0.03)] focus:outline-none focus:border-[#F10082] focus:ring-2 focus:ring-[#F10082]/15 transition"
+                />
+                <button
+                  type="button"
+                  disabled={sendingStaffOtp}
+                  onClick={async () => {
+                    if (!staffEmail.trim() || !staffEmail.includes('@')) {
+                      notify('Enter a valid staff email first.', 'error');
+                      return;
+                    }
+                    setSendingStaffOtp(true);
+                    try {
+                      await api('/api/admin/staff/send-otp', {
+                        method: 'POST',
+                        body: JSON.stringify({ email: staffEmail.trim() }),
+                      });
+                      setStaffOtpSent(true);
+                      notify(`OTP sent to ${staffEmail.trim()}`, 'success');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to send OTP', 'error');
+                    } finally {
+                      setSendingStaffOtp(false);
+                    }
+                  }}
+                  className="px-4 py-3 rounded-2xl bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
+                >
+                  {sendingStaffOtp ? 'Sending...' : staffOtpSent ? 'Resend OTP' : 'Send OTP'}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-3">

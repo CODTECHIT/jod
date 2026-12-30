@@ -2682,12 +2682,29 @@ async function startServer() {
     res.json({ user: store.sanitizeUser(newUser) });
   });
 
+  app.post('/api/admin/staff/send-otp', requireAdmin, async (req: AuthedRequest, res) => {
+    const { email } = req.body as { email?: string };
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      res.status(400).json({ error: 'Enter a valid staff email address first.' });
+      return;
+    }
+    const s = store.getState();
+    if (s.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+    await generateOtp(`staff-create:${cleanEmail}`, cleanEmail, 'verification');
+    res.json({ ok: true, message: `Verification OTP sent to ${cleanEmail}` });
+  });
+
   app.post('/api/admin/staff', requireAdmin, async (req: AuthedRequest, res) => {
-    const { name, email, mobile, password, role, customDesignation, assignedShift, allowedPages } = req.body as {
+    const { name, email, mobile, password, otp, role, customDesignation, assignedShift, allowedPages } = req.body as {
       name?: string;
       email?: string;
       mobile?: string;
       password?: string;
+      otp?: string;
       role?: UserAccount['adminRole'];
       customDesignation?: string;
       assignedShift?: string;
@@ -2712,6 +2729,15 @@ async function startServer() {
       res.status(409).json({ error: 'An account with this email already exists.' });
       return;
     }
+    let emailVerified = false;
+    if (otp?.trim()) {
+      const otpOk = await checkOtp(`staff-create:${cleanEmail}`, otp.trim());
+      if (!otpOk) {
+        res.status(400).json({ error: 'Invalid or expired Email OTP. Click Send OTP and enter the 6-digit code.' });
+        return;
+      }
+      emailVerified = true;
+    }
     const num = store.nextId('user');
     const staff: UserAccount = {
       ...s.users.find((u) => u.role === 'admin')!,
@@ -2722,7 +2748,7 @@ async function startServer() {
       email: cleanEmail,
       mobile: staffDigits.length === 10 ? `+91 ${staffDigits}` : '+91 90000 00099',
       passwordHash: hashPassword(password.trim()),
-      emailVerified: false,
+      emailVerified,
       adminRole: role || 'Moderator',
       customDesignation: customDesignation?.trim() || role || 'Moderator',
       assignedShift: assignedShift || '09:00 AM – 06:00 PM',
@@ -2732,7 +2758,9 @@ async function startServer() {
       createdAt: formatShortDate(),
     };
     s.users.push(staff);
-    await generateOtp(`email:${staff.id}`, staff.email, 'verification');
+    if (!emailVerified) {
+      await generateOtp(`email:${staff.id}`, staff.email, 'verification');
+    }
     store.addAudit(getAdminActor(req), 'Settings', `Created staff account ${staff.name} (${staff.adminRole})`);
     store.commit('state:updated', { type: 'staff-added' });
     res.json({ staff: store.sanitizeUser(staff) });
