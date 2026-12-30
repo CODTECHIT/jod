@@ -2767,37 +2767,66 @@ async function startServer() {
   });
 
   app.post('/api/admin/staff-salaries', requireAdmin, (req: AuthedRequest, res) => {
-    const { staffId, base, bonus, deduction, mode, status, paidDate } = req.body as {
+    const { staffId, month, base, bonus, deduction, mode, status, paidDate, settlementDay } = req.body as {
       staffId?: string;
+      month?: string;
       base?: number;
       bonus?: number;
       deduction?: number;
       mode?: string;
       status?: 'Paid' | 'Pending';
       paidDate?: string;
+      settlementDay?: number;
     };
+    const s = store.getState();
+    if (typeof settlementDay === 'number' && settlementDay >= 1 && settlementDay <= 28) {
+      s.payrollSettlementDay = Math.round(settlementDay);
+      store.addAudit(getAdminActor(req), 'Staff Salary', `Updated monthly payroll settlement day to ${s.payrollSettlementDay}`);
+      store.commit('state:updated', { type: 'payroll-day-updated' });
+      if (!staffId) {
+        res.json({ ok: true, payrollSettlementDay: s.payrollSettlementDay });
+        return;
+      }
+    }
     if (!staffId) {
       res.status(400).json({ error: 'staffId is required' });
       return;
     }
-    const s = store.getState();
     if (!s.staffSalaries) s.staffSalaries = [];
-    const existing = s.staffSalaries.find((x) => x.staffId === staffId);
+    const targetMonth = (month || new Date().toISOString().slice(0, 7)).trim();
+    const staffUser = s.users.find((u) => u.id === staffId);
+    const existing = s.staffSalaries.find(
+      (x) => x.staffId === staffId && (x.month || targetMonth) === targetMonth
+    );
+    const baseNum = Number(base ?? existing?.base ?? 30000);
+    const bonusNum = Number(bonus ?? existing?.bonus ?? 0);
+    const dedNum = Number(deduction ?? existing?.deduction ?? 0);
+    const netPayable = Math.max(0, baseNum + bonusNum - dedNum);
     const record = {
-      id: staffId,
+      id: existing?.id || `sal-${staffId}-${targetMonth}`,
       staffId,
-      base: Number(base ?? existing?.base ?? 30000),
-      bonus: Number(bonus ?? existing?.bonus ?? 0),
-      deduction: Number(deduction ?? existing?.deduction ?? 0),
+      staffName: staffUser?.displayName || existing?.staffName || 'Staff',
+      designation: (staffUser as any)?.customDesignation || staffUser?.adminRole || existing?.designation || 'Staff',
+      month: targetMonth,
+      base: baseNum,
+      bonus: bonusNum,
+      deduction: dedNum,
+      netPayable,
       mode: mode || existing?.mode || 'Bank Transfer',
       status: status || existing?.status || 'Pending',
       paidDate: paidDate || existing?.paidDate || '—',
     };
     if (existing) Object.assign(existing, record);
-    else s.staffSalaries.push(record);
-    store.addAudit(getAdminActor(req), 'Finance', `Updated staff salary for ${staffId} (${record.status})`);
+    else s.staffSalaries.unshift(record);
+    store.addAudit(
+      getAdminActor(req),
+      'Finance',
+      record.status === 'Paid'
+        ? `Paid ₹${netPayable.toLocaleString('en-IN')} to ${record.staffName} for ${targetMonth} (${record.paidDate})`
+        : `Updated staff salary for ${record.staffName} (${record.status})`
+    );
     store.commit('state:updated', { type: 'staff-salary-updated' });
-    res.json({ salary: record });
+    res.json({ salary: record, staffSalaries: s.staffSalaries, payrollSettlementDay: s.payrollSettlementDay });
   });
 
   app.put('/api/admin/settings/:section', requireAdmin, (req: AuthedRequest, res) => {

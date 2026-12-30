@@ -156,6 +156,9 @@ export const AdminScreensPart2: React.FC = () => {
     Record<string, { base: number; bonus: number; deduction: number; mode: string; status: 'Paid' | 'Pending'; paidDate: string }>
   >({});
   const [editingSalaryId, setEditingSalaryId] = useState<string | null>(null);
+  const [salaryMonth, setSalaryMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
+  const [settlementDateInput, setSettlementDateInput] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [settlementDay, setSettlementDay] = useState<string>(() => String(db?.payrollSettlementDay || 1));
 
   // A68 permissions
   const [permRows, setPermRows] = useState<RolePermissionRow[]>([]);
@@ -3504,7 +3507,7 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'Add staff', screen: 'A67' },
       { label: 'Staff salary', screen: 'A77' },
     ];
-    const defaultSalaryFor = (role: string | undefined, idx: number) => {
+    const defaultSalaryFor = (role: string | undefined) => {
       const base =
         role === 'Super admin'
           ? 65000
@@ -3515,17 +3518,20 @@ export const AdminScreensPart2: React.FC = () => {
               : 30000;
       return {
         base,
-        bonus: idx === 0 ? 5000 : 2000,
+        bonus: 0,
         deduction: 0,
         mode: 'Bank Transfer',
-        status: (idx === 0 ? 'Paid' : 'Pending') as 'Paid' | 'Pending',
-        paidDate: idx === 0 ? '01 Dec' : '—',
+        status: 'Pending' as 'Paid' | 'Pending',
+        paidDate: '—',
       };
     };
 
-    const salaryRows = adminUsers.map((u, idx) => {
-      const persisted = (db.staffSalaries || []).find((x) => x.staffId === u.id);
-      const s = salaryMap[u.id] || persisted || defaultSalaryFor(u.adminRole, idx);
+    const salaryRows = adminUsers.map((u) => {
+      const persisted = (db.staffSalaries || []).find(
+        (x) => x.staffId === u.id && (x.month || salaryMonth) === salaryMonth
+      );
+      const localKey = `${u.id}:${salaryMonth}`;
+      const s = salaryMap[localKey] || persisted || defaultSalaryFor(u.adminRole);
       const net = Math.max(0, s.base + s.bonus - s.deduction);
       return {
         id: u.id,
@@ -3536,10 +3542,14 @@ export const AdminScreensPart2: React.FC = () => {
       };
     });
 
+    const activeStaffCount = adminUsers.filter((u) => u.status === 'Active').length;
     const totalPayroll = salaryRows.reduce((sum, r) => sum + r.net, 0);
     const paidPayroll = salaryRows.filter((r) => r.status === 'Paid').reduce((sum, r) => sum + r.net, 0);
     const pendingPayroll = totalPayroll - paidPayroll;
     const editingRow = editingSalaryId ? salaryRows.find((r) => r.id === editingSalaryId) ?? null : null;
+    const monthHistory = (db.staffSalaries || []).filter(
+      (x) => x.status === 'Paid' && (x.month || salaryMonth) === salaryMonth
+    );
 
     const updateSalaryField = (
       id: string,
@@ -3555,13 +3565,14 @@ export const AdminScreensPart2: React.FC = () => {
         paidDate: cur.paidDate,
         ...patch,
       };
+      const localKey = `${id}:${salaryMonth}`;
       setSalaryMap((prev) => ({
         ...prev,
-        [id]: next,
+        [localKey]: next,
       }));
       void api('/api/admin/staff-salaries', {
         method: 'POST',
-        body: JSON.stringify({ staffId: id, ...next }),
+        body: JSON.stringify({ staffId: id, month: salaryMonth, ...next }),
       });
     };
 
@@ -3569,15 +3580,61 @@ export const AdminScreensPart2: React.FC = () => {
       <AdminLayout
         section="Settings"
         title="Staff salary"
-        subtitle="Manage monthly staff salaries, bonuses, deductions, and payouts"
+        subtitle="Manage monthly staff payroll, settlement date, and monthly payout history"
         subLinks={STAFF_LINKS}
       >
+        {/* Month Selector & Settlement Day Bar */}
+        <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="block text-xs font-bold text-[#301050] mb-1">Payroll Month</span>
+              <input
+                type="month"
+                value={salaryMonth}
+                onChange={(e) => setSalaryMonth(e.target.value)}
+                className="bg-white border border-[#EED9F0] rounded-2xl px-3.5 py-2 text-xs font-bold text-[#301050]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-xs font-bold text-[#301050] mb-1">Monthly Settlement Day (1–28)</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  value={settlementDay}
+                  onChange={(e) => setSettlementDay(e.target.value)}
+                  className="w-20 bg-white border border-[#EED9F0] rounded-2xl px-3 py-2 text-xs font-bold text-[#301050]"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const dayNum = Math.min(28, Math.max(1, Math.round(Number(settlementDay) || 1)));
+                    setSettlementDay(String(dayNum));
+                    await api('/api/admin/staff-salaries', {
+                      method: 'POST',
+                      body: JSON.stringify({ settlementDay: dayNum }),
+                    });
+                    notify(`Monthly settlement day set to ${dayNum} of every month.`, 'success');
+                  }}
+                  className="px-3.5 py-2 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer hover:brightness-95"
+                >
+                  Save Day
+                </button>
+              </div>
+            </label>
+          </div>
+          <div className="text-xs text-[#6B5082] font-semibold">
+            Next settlement: <strong className="text-[#301050]">{settlementDay} of each month</strong>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           {[
             { label: 'Total Monthly Payroll', value: formatInr(totalPayroll) },
             { label: 'Paid This Month', value: formatInr(paidPayroll) },
             { label: 'Pending Payroll', value: formatInr(pendingPayroll) },
-            { label: 'Active Staff', value: String(salaryRows.length) },
+            { label: 'Active Staff', value: String(activeStaffCount) },
           ].map((stat) => (
             <div key={stat.label} className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5 shadow-xs">
               <div className="text-xs text-[#6B5082] font-semibold">{stat.label}</div>
@@ -3596,6 +3653,7 @@ export const AdminScreensPart2: React.FC = () => {
             { key: 'desig', label: 'Designation', render: (r) => r.designation },
             { key: 'base', label: 'Base Salary', render: (r) => <span className="tabular-nums">{formatInr(r.base)}</span> },
             { key: 'net', label: 'Net Payable', render: (r) => <span className="font-bold tabular-nums text-[#250842]">{formatInr(r.net)}</span> },
+            { key: 'paid', label: 'Paid Date', render: (r) => r.paidDate || '—' },
             { key: 'status', label: 'Status', render: (r) => <StatusText status={r.status} /> },
             {
               key: 'action',
@@ -3603,7 +3661,10 @@ export const AdminScreensPart2: React.FC = () => {
               render: (r) => (
                 <button
                   type="button"
-                  onClick={() => setEditingSalaryId(r.id)}
+                  onClick={() => {
+                    setEditingSalaryId(r.id);
+                    setSettlementDateInput(new Date().toISOString().slice(0, 10));
+                  }}
                   className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer"
                 >
                   Manage
@@ -3612,6 +3673,36 @@ export const AdminScreensPart2: React.FC = () => {
             },
           ]}
         />
+
+        {/* Monthly Payout History */}
+        <div className="mt-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display font-bold text-sm text-[#250842]">
+              Monthly Payout History ({salaryMonth})
+            </h3>
+            <span className="text-xs font-semibold text-[#6B5082]">
+              {monthHistory.length} settled payout{monthHistory.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          {monthHistory.length === 0 ? (
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-5 text-center text-xs text-[#765C89]">
+              No salary payouts settled for {salaryMonth} yet.
+            </div>
+          ) : (
+            <AdminDataTable
+              rows={monthHistory}
+              statusExtractor={(h) => h.status}
+              columns={[
+                { key: 'name', label: 'Staff Member', render: (h) => <span className="font-bold text-[#250842]">{h.staffName || h.staffId}</span> },
+                { key: 'desig', label: 'Designation', render: (h) => h.designation || 'Staff' },
+                { key: 'month', label: 'Month', render: (h) => h.month || salaryMonth },
+                { key: 'amt', label: 'Amount Paid', render: (h) => <span className="font-bold text-[#117349] tabular-nums">{formatInr(h.netPayable ?? (h.base + h.bonus - h.deduction))}</span> },
+                { key: 'mode', label: 'Mode', render: (h) => h.mode },
+                { key: 'date', label: 'Paid Date', render: (h) => h.paidDate },
+              ]}
+            />
+          )}
+        </div>
 
         {editingRow && (
           <div
@@ -3625,7 +3716,7 @@ export const AdminScreensPart2: React.FC = () => {
               <div className="bg-gradient-to-r from-[#FF0084] to-[#7200D7] px-5 py-4 flex items-center justify-between text-white">
                 <div>
                   <h3 className="text-base font-extrabold leading-tight">{editingRow.name}</h3>
-                  <p className="text-xs text-white/85">{editingRow.designation} • Net Payable: {formatInr(editingRow.net)}</p>
+                  <p className="text-xs text-white/85">{editingRow.designation} • {salaryMonth} • Net Payable: {formatInr(editingRow.net)}</p>
                 </div>
                 <button
                   type="button"
@@ -3661,6 +3752,14 @@ export const AdminScreensPart2: React.FC = () => {
                   onChange={(e) => updateSalaryField(editingRow.id, editingRow, { mode: e.target.value })}
                   options={['Bank Transfer', 'UPI', 'NEFT / IMPS']}
                 />
+                <div className="col-span-2">
+                  <FormInput
+                    label="Settlement Date"
+                    type="date"
+                    value={settlementDateInput}
+                    onChange={(e) => setSettlementDateInput(e.target.value)}
+                  />
+                </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] flex items-center justify-between">
                   <div>
                     <div className="text-[#7200D7] font-semibold">Net Payable Salary</div>
@@ -3674,23 +3773,11 @@ export const AdminScreensPart2: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    updateSalaryField(editingRow.id, editingRow, { status: 'Paid', paidDate: 'Today' });
-                    updateDb((prev) => ({
-                      ...prev,
-                      auditLogs: [
-                        {
-                          id: `al-sal-${Date.now()}`,
-                          code: `SAL-${Math.floor(1000 + Math.random() * 8999)}`,
-                          adminName: 'Super Admin',
-                          module: 'Staff Salary',
-                          action: `Paid ${formatInr(editingRow.net)} salary to ${editingRow.name} via ${editingRow.mode}`,
-                          timestamp: 'Just now',
-                          result: 'Success',
-                        },
-                        ...prev.auditLogs,
-                      ],
-                    }));
-                    notify(`Marked ${editingRow.name} salary (${formatInr(editingRow.net)}) as Paid`, 'success');
+                    updateSalaryField(editingRow.id, editingRow, {
+                      status: 'Paid',
+                      paidDate: settlementDateInput || new Date().toISOString().slice(0, 10),
+                    });
+                    notify(`Marked ${editingRow.name} salary (${formatInr(editingRow.net)}) as Paid for ${salaryMonth}`, 'success');
                     setEditingSalaryId(null);
                   }}
                   className="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"

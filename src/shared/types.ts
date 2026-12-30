@@ -656,9 +656,13 @@ export interface SecuritySettingsConfig {
 export interface StaffSalaryRecord {
   id: string;
   staffId: string;
+  staffName?: string;
+  designation?: string;
+  month?: string;
   base: number;
   bonus: number;
   deduction: number;
+  netPayable?: number;
   mode: string;
   status: 'Paid' | 'Pending';
   paidDate: string;
@@ -705,5 +709,6 @@ export interface DatabaseState {
   policies: PolicyDocument[];
   securitySettings: SecuritySettingsConfig;
   staffSalaries?: StaffSalaryRecord[];
+  payrollSettlementDay?: number;
   counters: Record<string, number>;
 }
