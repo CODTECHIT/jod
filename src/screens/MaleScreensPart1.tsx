@@ -2748,27 +2748,102 @@ export const MaleScreensPart1: React.FC = () => {
   }
 
   if (screenId === 'M31') {
+    const joinedRooms = activeGroups.filter((room) =>
+      room.participants.some((p) => p.userId === maleUser?.id)
+    );
+    const availableRooms = activeGroups.filter(
+      (room) => !room.participants.some((p) => p.userId === maleUser?.id)
+    );
     return (
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
         <MobileHeader title="Group room directory" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Join a group room</h2>
-            {activeGroups.map((room) => (
-              <CardRow
-                key={room.id}
-                title={room.name}
-                subtitle={`${room.roomType} • ${room.participants.length}/${room.capacity}`}
-                icon={
-                  <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
-                    <Users className="w-5 h-5" />
+          <div className="space-y-4">
+            {joinedRooms.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display font-bold text-lg text-[#301050]">Your joined rooms</h2>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {joinedRooms.length} active
+                  </span>
+                </div>
+                {joinedRooms.map((room) => (
+                  <div
+                    key={room.id}
+                    className="jod-gloss-card border border-emerald-200 rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id })}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-2xl jod-gradient text-white flex items-center justify-center shrink-0">
+                        <Users className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-[#301050] truncate">{room.name}</div>
+                        <div className="text-xs text-[#765C89] truncate">
+                          {room.roomType} • {room.participants.length}/{room.capacity} • {room.participantRateCoins} coins/min
+                        </div>
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id })}
+                        className="px-3 py-1.5 rounded-full jod-gradient text-white text-xs font-bold cursor-pointer"
+                      >
+                        Enter
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api(`/api/groups/${room.id}/action`, {
+                              method: 'POST',
+                              body: JSON.stringify({ action: 'leave' }),
+                            });
+                            notify(`Left ${room.name}`, 'info');
+                          } catch (err: any) {
+                            notify(err.message, 'error');
+                          }
+                        }}
+                        className="px-2.5 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                      >
+                        Leave
+                      </button>
+                    </div>
                   </div>
-                }
-                badge="Join"
-                showChevron={false}
-                onClick={() => navigate('M32', { groupId: room.id })}
-              />
-            ))}
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              <h2 className="font-display font-bold text-lg text-[#301050]">Available group rooms</h2>
+              {availableRooms.length === 0 ? (
+                <div className="bg-white/80 border border-[#EED9F0] rounded-2xl p-4 text-xs text-[#765C89] text-center">
+                  {joinedRooms.length > 0
+                    ? 'You have already joined all active group rooms.'
+                    : 'No active group rooms right now.'}
+                </div>
+              ) : (
+                availableRooms.map((room) => (
+                  <CardRow
+                    key={room.id}
+                    title={room.name}
+                    subtitle={`${room.roomType} • ${room.participants.length}/${room.capacity} • ${room.participantRateCoins} coins/min`}
+                    icon={
+                      <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
+                        <Users className="w-5 h-5" />
+                      </div>
+                    }
+                    badge="Join"
+                    showChevron={false}
+                    onClick={() => navigate('M32', { groupId: room.id })}
+                  />
+                ))
+              )}
+            </div>
           </div>
           <PrimaryButton onClick={() => activeGroups[0] && navigate('M32', { groupId: activeGroups[0].id })}>
             View rooms
@@ -2780,6 +2855,7 @@ export const MaleScreensPart1: React.FC = () => {
 
   if (screenId === 'M32') {
     const room = db?.groupRooms.find((g) => g.id === params.groupId) || activeGroups[0];
+    const alreadyJoined = !!room?.participants.some((p) => p.userId === maleUser?.id);
     return (
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
         <MobileHeader title="Group room details" />
@@ -2790,24 +2866,51 @@ export const MaleScreensPart1: React.FC = () => {
             <KeyValueRow label="Type" value={`${room?.roomType} room`} />
             <KeyValueRow label="Participants" value={`${room?.participants.length}/${room?.capacity}`} />
             <KeyValueRow label="Rate" value={`${room?.participantRateCoins} coins/min per user`} />
+            <KeyValueRow label="Status" value={alreadyJoined ? 'Joined' : 'Available'} />
             <KeyValueRow label="Topic" value={room?.description} highlight />
           </div>
-          <PrimaryButton
-            onClick={async () => {
-              if (!room) return;
-              try {
-                await api(`/api/groups/${room.id}/action`, {
-                  method: 'POST',
-                  body: JSON.stringify({ action: 'join' }),
-                });
-                navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id });
-              } catch (err: any) {
-                notify(err.message, 'error');
-              }
-            }}
-          >
-            Join room
-          </PrimaryButton>
+          <div className="space-y-2.5">
+            <PrimaryButton
+              onClick={async () => {
+                if (!room) return;
+                if (alreadyJoined) {
+                  navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id });
+                  return;
+                }
+                try {
+                  await api(`/api/groups/${room.id}/action`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'join' }),
+                  });
+                  navigate(room.roomType === 'Video' ? 'M34' : 'M33', { groupId: room.id });
+                } catch (err: any) {
+                  notify(err.message, 'error');
+                }
+              }}
+            >
+              {alreadyJoined ? 'Enter room' : 'Join room'}
+            </PrimaryButton>
+            {alreadyJoined && room && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api(`/api/groups/${room.id}/action`, {
+                      method: 'POST',
+                      body: JSON.stringify({ action: 'leave' }),
+                    });
+                    notify(`Left ${room.name}`, 'info');
+                    navigate('M31');
+                  } catch (err: any) {
+                    notify(err.message, 'error');
+                  }
+                }}
+                className="w-full py-3 rounded-full bg-rose-50 text-rose-600 border border-rose-200 font-bold text-sm cursor-pointer"
+              >
+                Leave room
+              </button>
+            )}
+          </div>
         </div>
       </MobileShell>
     );

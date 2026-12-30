@@ -274,8 +274,39 @@ async function startServer() {
       store.commit('live:tick', { ts: nowMs });
     }
     const activeGroups = store.getState().groupRooms.filter((g) => g.status === 'Active');
+    const grpRate = store.getRate('group_participant');
+    const grpCoinsPerSec = (grpRate?.maleCoinsPerMin ?? 5) / 60;
+    const grpInrPerSec = (grpRate?.femaleRupeesPerMin ?? 2) / 60;
+    let grpTickUpdated = false;
     for (const grp of activeGroups) {
       grp.durationSeconds += 1;
+      const host = store.getState().users.find((u) => u.id === grp.hostId);
+      const activeMembers = grp.participants.filter((p) => p.userId !== grp.hostId && p.role !== 'Host');
+      for (const member of activeMembers) {
+        const memberUser = store.getState().users.find((u) => u.id === member.userId);
+        if (memberUser && host) {
+          const totalCoins = memberUser.purchasedCoins + memberUser.bonusCoins;
+          if (totalCoins >= grpCoinsPerSec) {
+            if (memberUser.bonusCoins >= grpCoinsPerSec) {
+              memberUser.bonusCoins -= grpCoinsPerSec;
+            } else {
+              const rem = grpCoinsPerSec - memberUser.bonusCoins;
+              memberUser.bonusCoins = 0;
+              memberUser.purchasedCoins = Math.max(0, memberUser.purchasedCoins - rem);
+            }
+            grp.roomIncomeInr += grpInrPerSec;
+            host.availableEarnings += grpInrPerSec;
+            host.todayEarnings += grpInrPerSec;
+            host.lifetimeEarnings += grpInrPerSec;
+          }
+        }
+      }
+      if (grp.durationSeconds % 10 === 0 && activeMembers.length > 0) {
+        grpTickUpdated = true;
+      }
+    }
+    if (grpTickUpdated) {
+      store.commit('group:tick', { ts: nowMs });
     }
   }, 1000);
 
@@ -1766,9 +1797,10 @@ async function startServer() {
   });
 
   app.post('/api/groups/:id/action', requireAuth, (req: AuthedRequest, res) => {
-    const { action, targetUserId } = req.body as {
-      action?: 'join' | 'leave' | 'request-speak' | 'approve-speaker' | 'decline-speaker' | 'mute' | 'remove' | 'toggle-lock' | 'end';
+    const { action, targetUserId, capacity } = req.body as {
+      action?: 'join' | 'leave' | 'request-speak' | 'approve-speaker' | 'decline-speaker' | 'mute' | 'remove' | 'toggle-lock' | 'end' | 'update-capacity';
       targetUserId?: string;
+      capacity?: number;
     };
     const s = store.getState();
     const room = s.groupRooms.find((g) => g.id === req.params.id);
@@ -1824,6 +1856,13 @@ async function startServer() {
       room.participants = room.participants.filter((x) => x.userId !== targetUserId);
     } else if (action === 'toggle-lock') {
       room.locked = !room.locked;
+    } else if (action === 'update-capacity') {
+      if (req.auth?.userId !== room.hostId && req.auth?.role !== 'admin') {
+        res.status(403).json({ error: 'Only the host can update room capacity.' });
+        return;
+      }
+      const nextCap = Math.max(room.participants.length, Math.min(200, Math.round(Number(capacity) || room.capacity)));
+      room.capacity = nextCap;
     } else if (action === 'end') {
       room.status = 'Ended';
     }
@@ -2632,6 +2671,110 @@ async function startServer() {
     store.addAudit(getAdminActor(req), 'Settings', `Updated ${sec} configuration`);
     store.commit('state:updated', { type: `settings-${sec}` });
     res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/users/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    s.users = s.users.filter((u) => u.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Users', `Removed user ${target.displayName} (${target.jodId})`);
+    store.commit('state:updated', { type: 'user-removed', userId: target.id });
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/coin-packages/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.coinPackages.find((p) => p.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Coin package not found.' });
+      return;
+    }
+    s.coinPackages = s.coinPackages.filter((p) => p.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Pricing', `Deleted coin package ${target.name}`);
+    store.commit('state:updated', { type: 'packages-updated' });
+    res.json({ coinPackages: s.coinPackages });
+  });
+
+  app.delete('/api/admin/gifts/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.gifts.find((g) => g.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Gift not found.' });
+      return;
+    }
+    s.gifts = s.gifts.filter((g) => g.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Deleted gift ${target.name}`);
+    store.commit('state:updated', { type: 'gifts-updated' });
+    res.json({ gifts: s.gifts });
+  });
+
+  app.delete('/api/admin/banners/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.banners.find((b) => b.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Banner not found.' });
+      return;
+    }
+    s.banners = s.banners.filter((b) => b.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Marketing', `Deleted banner ${target.title}`);
+    store.commit('state:updated', { type: 'banner-deleted' });
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/notifications/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.notificationCampaigns.find((n) => n.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Notification campaign not found.' });
+      return;
+    }
+    s.notificationCampaigns = s.notificationCampaigns.filter((n) => n.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Marketing', `Deleted notification campaign ${target.title}`);
+    store.commit('state:updated', { type: 'notification-deleted' });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/groups/:id/action', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const room = s.groupRooms.find((g) => g.id === req.params.id);
+    if (!room) {
+      res.status(404).json({ error: 'Group room not found.' });
+      return;
+    }
+    const { action, targetUserId } = req.body as {
+      action?: 'toggle-status' | 'delete' | 'remove-participant';
+      targetUserId?: string;
+    };
+    if (action === 'toggle-status') {
+      room.status = room.status === 'Ended' ? 'Active' : 'Ended';
+      store.addAudit(getAdminActor(req), 'Group Rooms', `Set group "${room.name}" to ${room.status}`);
+    } else if (action === 'delete') {
+      s.groupRooms = s.groupRooms.filter((g) => g.id !== room.id);
+      store.addAudit(getAdminActor(req), 'Group Rooms', `Deleted group "${room.name}"`);
+    } else if (action === 'remove-participant' && targetUserId) {
+      room.participants = room.participants.filter((p) => p.userId !== targetUserId && p.name !== targetUserId);
+      store.addAudit(getAdminActor(req), 'Group Rooms', `Removed participant from "${room.name}"`);
+    }
+    store.commit('group:updated', { groupId: room.id, action });
+    res.json({ ok: true, room: action === 'delete' ? null : room });
+  });
+
+  app.put('/api/admin/staff/:id/permissions', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const staff = s.users.find((u) => u.id === req.params.id && u.role === 'admin');
+    if (!staff) {
+      res.status(404).json({ error: 'Staff member not found.' });
+      return;
+    }
+    const { allowedPages } = req.body as { allowedPages?: string[] };
+    staff.allowedPages = Array.isArray(allowedPages) ? allowedPages : [];
+    store.addAudit(getAdminActor(req), 'Settings', `Updated permissions for ${staff.displayName}`);
+    store.commit('state:updated', { type: 'staff-permissions-updated' });
+    res.json({ staff: store.sanitizeUser(staff) });
   });
 
   app.get('/api/admin/export/:dataset', requireAdmin, (req, res) => {

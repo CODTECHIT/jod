@@ -2250,30 +2250,72 @@ export const FemaleScreensPart1: React.FC = () => {
 
   // ============== F24–F32 • Group Host Rooms ==============
   if (screenId === 'F24') {
-    const rooms = db?.groupRooms || [];
+    const rooms = (db?.groupRooms || []).filter(
+      (r) => !creator || r.hostId === creator.id || r.participants.some((p) => p.userId === creator.id)
+    );
+    const activeRooms = rooms.filter((r) => r.status === 'Active');
+    const endedRooms = rooms.filter((r) => r.status !== 'Active');
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
         <MobileHeader title="Group host dashboard" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Your group rooms</h2>
-            {rooms.map((r) => (
-              <CardRow
-                key={r.id}
-                title={r.name}
-                subtitle={`${r.roomType} • ${r.status}`}
-                icon={
-                  <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
-                    <Users className="w-5 h-5" />
-                  </div>
-                }
-                badge="Join"
-                showChevron={false}
-                onClick={() => navigate(r.roomType === 'Video' ? 'F28' : 'F27', { groupId: r.id })}
-              />
-            ))}
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#FAF1FC] border border-[#EED9F0] p-3 flex items-center justify-between gap-2">
+              <div className="text-xs text-[#4A0D7A]">
+                <span className="font-bold">Group Room vs Live Stream:</span> Host multi-member rooms here, or switch to solo Live Stream.
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F17')}
+                className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-[#EED9F0] text-[#7200D7] text-[11px] font-bold cursor-pointer"
+              >
+                Go Live
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <h2 className="font-display font-bold text-lg text-[#301050]">Active group rooms</h2>
+              {activeRooms.length === 0 ? (
+                <div className="bg-white/80 border border-[#EED9F0] rounded-2xl p-4 text-xs text-[#765C89] text-center">
+                  No active group rooms. Create one below!
+                </div>
+              ) : (
+                activeRooms.map((r) => (
+                  <CardRow
+                    key={r.id}
+                    title={r.name}
+                    subtitle={`${r.roomType} • ${r.participants.length}/${r.capacity} members • ₹${Math.round(r.roomIncomeInr)}`}
+                    icon={
+                      <div className="w-full h-full jod-gradient text-white flex items-center justify-center">
+                        <Users className="w-5 h-5" />
+                      </div>
+                    }
+                    badge="Manage"
+                    showChevron={false}
+                    onClick={() => navigate(r.roomType === 'Video' ? 'F28' : 'F27', { groupId: r.id })}
+                  />
+                ))
+              )}
+            </div>
+
+            {endedRooms.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="font-display font-bold text-sm text-[#765C89]">Ended rooms</h3>
+                {endedRooms.slice(0, 5).map((r) => (
+                  <CardRow
+                    key={r.id}
+                    title={r.name}
+                    subtitle={`${r.roomType} • ${r.participants.length}/${r.capacity} • ₹${Math.round(r.roomIncomeInr)}`}
+                    icon={<Users className="w-4 h-4" />}
+                    badge="Ended"
+                    showChevron={false}
+                    onClick={() => navigate('F32', { groupId: r.id })}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <PrimaryButton onClick={() => navigate('F25')}>Create room</PrimaryButton>
+          <PrimaryButton onClick={() => navigate('F25')}>Create group room</PrimaryButton>
         </div>
       </MobileShell>
     );
@@ -2396,8 +2438,44 @@ export const FemaleScreensPart1: React.FC = () => {
                 {room?.participants.length || 1} participants • {formatDuration(room?.durationSeconds || 0)}
               </div>
               <div className="text-xs text-[#765C89] mt-0.5">
-                Estimated room earnings {formatInr(room?.roomIncomeInr || 240)}
+                Room earnings {formatInr(room?.roomIncomeInr ?? 0)} • Capacity {room?.participants.length || 0}/{room?.capacity || 20}
               </div>
+              {room && (
+                <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-[#F4E6F8]">
+                  <span className="text-xs font-semibold text-[#5E4773]">Max members</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextCap = Math.max(room.participants.length, (room.capacity || 20) - 5);
+                        await api(`/api/groups/${room.id}/action`, {
+                          method: 'POST',
+                          body: JSON.stringify({ action: 'update-capacity', capacity: nextCap }),
+                        });
+                        notify(`Max members updated to ${nextCap}`, 'success');
+                      }}
+                      className="w-7 h-7 rounded-full bg-[#FAF1FC] border border-[#EED9F0] text-[#7200D7] font-bold text-sm cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <span className="text-xs font-bold text-[#301050] min-w-[28px] text-center">{room.capacity}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextCap = Math.min(200, (room.capacity || 20) + 5);
+                        await api(`/api/groups/${room.id}/action`, {
+                          method: 'POST',
+                          body: JSON.stringify({ action: 'update-capacity', capacity: nextCap }),
+                        });
+                        notify(`Max members updated to ${nextCap}`, 'success');
+                      }}
+                      className="w-7 h-7 rounded-full bg-[#FAF1FC] border border-[#EED9F0] text-[#7200D7] font-bold text-sm cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-4 py-2">

@@ -1949,12 +1949,13 @@ export const AdminScreensPart2: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      updateDb((prev) => ({
-                        ...prev,
-                        banners: prev.banners.filter((x) => x.id !== b.id),
-                      }));
-                      notify(`Deleted banner "${b.title}"`, 'info');
+                    onClick={async () => {
+                      try {
+                        await api(`/api/admin/banners/${b.id}`, { method: 'DELETE' });
+                        notify(`Deleted banner "${b.title}"`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer hover:bg-rose-100"
                   >
@@ -2104,12 +2105,13 @@ export const AdminScreensPart2: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      updateDb((prev) => ({
-                        ...prev,
-                        notificationCampaigns: prev.notificationCampaigns.filter((x) => x.id !== n.id),
-                      }));
-                      notify(`Deleted campaign "${n.title}"`, 'info');
+                    onClick={async () => {
+                      try {
+                        await api(`/api/admin/notifications/${n.id}`, { method: 'DELETE' });
+                        notify(`Deleted campaign "${n.title}"`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer hover:bg-rose-100"
                   >
@@ -2743,14 +2745,18 @@ export const AdminScreensPart2: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const sid = viewingStaff.id;
                     const nextStatus = viewingStaff.status === 'Active' ? 'Suspended' : 'Active';
-                    updateDb((prev) => ({
-                      ...prev,
-                      users: prev.users.map((u) => (u.id === sid ? { ...u, status: nextStatus } : u)),
-                    }));
-                    notify(`${viewingStaff.displayName} set to ${nextStatus}`, 'info');
+                    try {
+                      await api(`/api/admin/users/${sid}/suspend`, {
+                        method: 'POST',
+                        body: JSON.stringify({ suspended: nextStatus === 'Suspended' }),
+                      });
+                      notify(`${viewingStaff.displayName} set to ${nextStatus}`, 'info');
+                    } catch (err: any) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-full bg-[#FAF1FC] text-[#4A0D7A] border border-[#EED9F0] text-xs font-bold cursor-pointer"
                 >
@@ -2962,17 +2968,19 @@ export const AdminScreensPart2: React.FC = () => {
       ((targetStaff as any)?.allowedPages as string[] | undefined) ||
       (targetStaff?.adminRole === 'Super admin' ? ALL_ADMIN_PAGES : ['Dashboard', 'User Management', 'Customer Support']);
 
-    const toggleMemberPage = (pg: string) => {
+    const toggleMemberPage = async (pg: string) => {
       if (!targetStaff) return;
       const next = currentAllowed.includes(pg)
         ? currentAllowed.filter((p) => p !== pg)
         : [...currentAllowed, pg];
-      updateDb((prev) => ({
-        ...prev,
-        users: prev.users.map((u) =>
-          u.id === targetStaff.id ? ({ ...u, allowedPages: next } as any) : u
-        ),
-      }));
+      try {
+        await api(`/api/admin/staff/${targetStaff.id}/permissions`, {
+          method: 'PUT',
+          body: JSON.stringify({ allowedPages: next }),
+        });
+      } catch (err: any) {
+        notify(err.message, 'error');
+      }
     };
 
     const cycle = (val: RolePermissionRow['moderator']): RolePermissionRow['moderator'] => {
@@ -3918,15 +3926,16 @@ export const AdminScreensPart2: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const uid = viewingUser.id;
                   const name = viewingUser.displayName;
-                  updateDb((prev) => ({
-                    ...prev,
-                    users: prev.users.filter((x) => x.id !== uid),
-                  }));
-                  setViewingUserId(null);
-                  notify(`Removed ${name}`, 'info');
+                  try {
+                    await api(`/api/admin/users/${uid}`, { method: 'DELETE' });
+                    setViewingUserId(null);
+                    notify(`Removed ${name}`, 'info');
+                  } catch (err: any) {
+                    notify(err.message, 'error');
+                  }
                 }}
                 className="px-4 py-2 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
               >

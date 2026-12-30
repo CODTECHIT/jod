@@ -1062,15 +1062,16 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const uid = viewingMale.id;
                     const name = viewingMale.displayName;
-                    updateDb((prev) => ({
-                      ...prev,
-                      users: prev.users.filter((x) => x.id !== uid),
-                    }));
-                    setViewingMaleId(null);
-                    notify(`Removed ${name}`, 'info');
+                    try {
+                      await api(`/api/admin/users/${uid}`, { method: 'DELETE' });
+                      setViewingMaleId(null);
+                      notify(`Removed ${name}`, 'info');
+                    } catch (err: any) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
                 >
@@ -1397,15 +1398,16 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const uid = viewingFemale.id;
                     const name = viewingFemale.displayName;
-                    updateDb((prev) => ({
-                      ...prev,
-                      users: prev.users.filter((x) => x.id !== uid),
-                    }));
-                    setViewingFemaleId(null);
-                    notify(`Removed creator ${name}`, 'info');
+                    try {
+                      await api(`/api/admin/users/${uid}`, { method: 'DELETE' });
+                      setViewingFemaleId(null);
+                      notify(`Removed creator ${name}`, 'info');
+                    } catch (err: any) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
                 >
@@ -2367,12 +2369,13 @@ export const AdminScreensPart1: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      updateDb((prev) => ({
-                        ...prev,
-                        coinPackages: prev.coinPackages.filter((x) => x.id !== p.id),
-                      }));
-                      notify(`Deleted ${p.name} package`, 'info');
+                    onClick={async () => {
+                      try {
+                        await api(`/api/admin/coin-packages/${p.id}`, { method: 'DELETE' });
+                        notify(`Deleted ${p.name} package`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer hover:bg-rose-100"
                   >
@@ -3522,15 +3525,19 @@ export const AdminScreensPart1: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const gid = viewingGroup.id;
                       const gname = viewingGroup.name;
                       const nextStatus = viewingGroup.status === 'Ended' ? 'Active' : 'Ended';
-                      updateDb((prev) => ({
-                        ...prev,
-                        groupRooms: prev.groupRooms.map((r) => (r.id === gid ? { ...r, status: nextStatus } : r)),
-                      }));
-                      notify(`Group "${gname}" set to ${nextStatus}`, 'info');
+                      try {
+                        await api(`/api/admin/groups/${gid}/action`, {
+                          method: 'POST',
+                          body: JSON.stringify({ action: 'toggle-status' }),
+                        });
+                        notify(`Group "${gname}" set to ${nextStatus}`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-4 py-2 rounded-full bg-[#FAF1FC] text-[#4A0D7A] border border-[#EED9F0] text-xs font-bold hover:bg-[#F2E0F7] cursor-pointer"
                   >
@@ -3538,15 +3545,19 @@ export const AdminScreensPart1: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const gid = viewingGroup.id;
                       const gname = viewingGroup.name;
-                      updateDb((prev) => ({
-                        ...prev,
-                        groupRooms: prev.groupRooms.filter((r) => r.id !== gid),
-                      }));
-                      setViewingGroupId(null);
-                      notify(`Deleted group "${gname}"`, 'info');
+                      try {
+                        await api(`/api/admin/groups/${gid}/action`, {
+                          method: 'POST',
+                          body: JSON.stringify({ action: 'delete' }),
+                        });
+                        setViewingGroupId(null);
+                        notify(`Deleted group "${gname}"`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-4 py-2 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
                   >
@@ -3642,16 +3653,16 @@ export const AdminScreensPart1: React.FC = () => {
                 render: (m) => (
                   <button
                     type="button"
-                    onClick={() => {
-                      updateDb((prev) => ({
-                        ...prev,
-                        groupRooms: prev.groupRooms.map((r) =>
-                          r.id === grp.id
-                            ? { ...r, participants: r.participants.filter((p) => p.name !== m.name) }
-                            : r
-                        ),
-                      }));
-                      notify(`Removed ${m.name} from ${grp.name}`, 'info');
+                    onClick={async () => {
+                      try {
+                        await api(`/api/admin/groups/${grp.id}/action`, {
+                          method: 'POST',
+                          body: JSON.stringify({ action: 'remove-participant', targetUserId: m.name }),
+                        });
+                        notify(`Removed ${m.name} from ${grp.name}`, 'info');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
                   >
@@ -3768,12 +3779,13 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    updateDb((prev) => ({
-                      ...prev,
-                      gifts: prev.gifts.filter((x) => x.id !== g.id),
-                    }));
-                    notify(`Deleted ${g.name} gift`, 'info');
+                  onClick={async () => {
+                    try {
+                      await api(`/api/admin/gifts/${g.id}`, { method: 'DELETE' });
+                      notify(`Deleted ${g.name} gift`, 'info');
+                    } catch (err: any) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
                 >
