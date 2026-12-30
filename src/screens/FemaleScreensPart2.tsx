@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlarmClock,
   BadgeCheck,
   Bell,
   Check,
@@ -936,6 +937,39 @@ export const FemaleScreensPart2: React.FC = () => {
                   {femaleUser.rating.toFixed(1)}
                 </div>
                 <div className="text-[10.5px] font-medium text-[#6B5082]">Rating</div>
+              </div>
+            </div>
+            {/* Payout Duration Note Card */}
+            <div className="mx-3.5 mt-3 rounded-2xl bg-gradient-to-br from-[#2B0C49] via-[#3A1060] to-[#4A1272] border border-[#F10082]/35 px-4 py-3 text-white shadow-[0_8px_22px_rgba(43,12,73,0.22)] relative overflow-hidden">
+              <div className="inline-block px-2.5 py-0.5 rounded-full bg-[#FF0F80] text-white text-[11px] font-extrabold mb-2 shadow-xs">
+                Note:
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <ul className="space-y-1 text-[11.5px] leading-snug text-white/95">
+                  <li className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF3B9A] shrink-0" />
+                    <span>
+                      <strong className="font-bold">Under 30 sec</strong> → no payout
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF3B9A] shrink-0" />
+                    <span>
+                      <strong className="font-bold">30 sec – 1 min 20 sec</strong> →{' '}
+                      <span className="text-[#FF4DA6] font-bold">half-minute pay</span>
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF3B9A] shrink-0" />
+                    <span>
+                      <strong className="font-bold">Above 1 min 20 sec</strong> →{' '}
+                      <span className="text-[#FF4DA6] font-bold">full payout</span> as usual
+                    </span>
+                  </li>
+                </ul>
+                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                  <AlarmClock className="w-7 h-7 text-[#FF3B9A]" />
+                </div>
               </div>
             </div>
           </div>

@@ -230,6 +230,12 @@ function rowToUser(r: any): UserAccount {
   };
 }
 
+export function computeCreatorPayoutInr(durationSeconds: number, femaleRupeesPerMin: number): number {
+  if (durationSeconds < 30) return 0;
+  if (durationSeconds <= 80) return Number((femaleRupeesPerMin * 0.5).toFixed(2));
+  return Number(((durationSeconds / 60) * femaleRupeesPerMin).toFixed(2));
+}
+
 class JodPgStore {
   private state: DatabaseState;
   private listeners: Set<(event: string, payload: unknown) => void> = new Set();
@@ -598,9 +604,8 @@ class JodPgStore {
         session.coinsDeducted += deduct;
       }
 
-      const inrPerSec = session.femaleRupeesPerMin / 60;
-      session.femaleEarningsInr = Number((session.femaleEarningsInr + inrPerSec).toFixed(2));
       session.durationSeconds += 1;
+      session.femaleEarningsInr = computeCreatorPayoutInr(session.durationSeconds, session.femaleRupeesPerMin);
     }
 
     this.persist('session:tick', { sessionId: session.id, durationSeconds: session.durationSeconds });
@@ -611,6 +616,7 @@ class JodPgStore {
     if (session.status !== 'Active') return;
     session.status = 'Settled';
     session.endedAt = formatDateTime();
+    session.femaleEarningsInr = computeCreatorPayoutInr(session.durationSeconds, session.femaleRupeesPerMin);
 
     const male = this.state.users.find((u) => u.id === session.maleId);
     const female = this.state.users.find((u) => u.id === session.femaleId);
@@ -663,7 +669,12 @@ class JodPgStore {
         creatorName: female.displayName,
         counterpartyName: male?.displayName || 'Member',
         service: serviceShort,
-        billableMinutes: Number((session.durationSeconds / 60).toFixed(2)),
+        billableMinutes:
+          session.durationSeconds < 30
+            ? 0
+            : session.durationSeconds <= 80
+              ? 0.5
+              : Number((session.durationSeconds / 60).toFixed(2)),
         rateLabel: `₹${session.femaleRupeesPerMin}/min`,
         amountInr: roundedInr,
         settlementStatus: 'Settled',
