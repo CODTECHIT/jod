@@ -56,10 +56,12 @@ export async function createPresignedUpload(opts: {
   if (!ALLOWED_FOLDERS.has(folder)) {
     throw new Error('Unsupported media folder');
   }
-  const mime = (opts.contentType || '').toLowerCase().trim();
-  const ext = MIME_TO_EXT[mime];
+  const mime = (opts.contentType || 'image/jpeg').toLowerCase().trim();
+  const ext =
+    MIME_TO_EXT[mime] ||
+    (mime.startsWith('image/') ? mime.split('/')[1].replace(/[^a-z0-9]/g, '') || 'jpg' : undefined);
   if (!ext) {
-    throw new Error('Unsupported file format. Allowed: JPG, PNG, WEBP, GIF, MP4, MP3.');
+    throw new Error('Unsupported file format. Allowed: JPG, PNG, WEBP, GIF, HEIC, MP4, MP3.');
   }
   if (opts.fileSize && opts.fileSize > MAX_FILE_SIZE_BYTES) {
     throw new Error('File exceeds maximum allowed size of 20 MB.');
