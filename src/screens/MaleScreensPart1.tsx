@@ -83,6 +83,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [showLiveGifts, setShowLiveGifts] = useState(false);
   const [showGroupGifts, setShowGroupGifts] = useState(false);
   const [groupChatText, setGroupChatText] = useState('');
+  const [zoomGroupOpen, setZoomGroupOpen] = useState(false);
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
@@ -238,7 +239,7 @@ export const MaleScreensPart1: React.FC = () => {
   const maleLiveKit = useLiveKitRoom({
     enabled: (isLiveViewerScreen && Boolean(targetLiveId)) || (isGroupViewerScreen && Boolean(targetGroupId)),
     roomName: isLiveViewerScreen ? targetLiveId : isGroupViewerScreen ? targetGroupId : undefined,
-    role: isGroupViewerScreen && isGroupSpeaker ? 'speaker' : 'viewer',
+    role: screenId === 'M34' ? 'speaker' : isGroupViewerScreen && isGroupSpeaker ? 'speaker' : 'viewer',
     isVideo: isLiveViewerScreen || screenId === 'M34',
     muted: callMuted,
     camOff,
@@ -3064,18 +3065,109 @@ export const MaleScreensPart1: React.FC = () => {
             </div>
 
             {isVideo && (
-              <div className="rounded-2xl overflow-hidden bg-[#230D41] h-40 relative flex items-center justify-center">
-                <video
-                  ref={maleLiveKit.remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className={`w-full h-full object-cover ${maleLiveKit.hasRemoteVideo ? 'block' : 'hidden'}`}
-                />
-                {!maleLiveKit.hasRemoteVideo && (
-                  <span className="text-xs font-semibold text-white/80">
-                    {maleLiveKit.connected ? 'Connected to room audio/video' : 'Connecting to room...'}
-                  </span>
-                )}
+              <div className="bg-gradient-to-br from-[#2B0C49] to-[#4A1272] rounded-2xl p-3 text-white space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-pink-200">
+                      Zoom Video Room ({maleLiveKit.connected ? 'Live' : 'Connecting...'})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setZoomGroupOpen(true)}
+                    className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Maximize2 className="w-3 h-3" />
+                    <span>Open Zoom Window</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {/* Remote Host / Participant Video Tiles */}
+                  {maleLiveKit.remoteVideoTracks.map((tile) => (
+                    <div key={tile.sid} className="relative rounded-xl overflow-hidden bg-[#16052B] aspect-[4/3] border border-pink-400/50">
+                      <video
+                        ref={(el) => {
+                          if (el) tile.track.attach(el);
+                        }}
+                        autoPlay
+                        playsInline
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute bottom-1.5 left-1.5 right-1.5 text-[10px] font-bold bg-black/55 px-2 py-0.5 rounded-full truncate">
+                        {tile.participantName}
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Self Camera Tile */}
+                  <div className="relative rounded-xl overflow-hidden bg-[#16052B] aspect-[4/3] border border-white/25">
+                    <video
+                      ref={maleLiveKit.localVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`w-full h-full object-cover ${maleLiveKit.facingMode === 'user' ? '-scale-x-100 ' : ''}${!camOff ? 'block' : 'hidden'}`}
+                    />
+                    {camOff && (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-1">
+                        <div className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center font-bold text-sm">
+                          {(maleUser?.displayName || 'Y')[0]}
+                        </div>
+                        <span className="text-[10px] text-white/75">Camera Off</span>
+                      </div>
+                    )}
+                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between text-[10px] font-bold bg-black/55 px-2 py-0.5 rounded-full">
+                      <span className="truncate">{maleUser?.displayName || 'You'} (You)</span>
+                      {callMuted ? <MicOff className="w-2.5 h-2.5 text-rose-400 shrink-0" /> : <Mic className="w-2.5 h-2.5 text-emerald-400 shrink-0" />}
+                    </div>
+                  </div>
+
+                  {/* Other Audio-only Participants */}
+                  {(room?.participants || [])
+                    .filter(
+                      (p) =>
+                        p.userId !== maleUser?.id &&
+                        !maleLiveKit.remoteVideoTracks.some((t) => t.participantIdentity === p.userId)
+                    )
+                    .map((p) => (
+                      <div key={p.userId} className="rounded-xl bg-white/10 aspect-[4/3] border border-white/15 flex flex-col items-center justify-center gap-1 p-2">
+                        <div className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center font-bold text-sm overflow-hidden">
+                          {p.avatar ? <img src={p.avatar} alt={p.name} className="w-full h-full object-cover" /> : p.initial}
+                        </div>
+                        <span className="text-[10px] font-semibold truncate max-w-full">{p.name} ({p.role})</span>
+                      </div>
+                    ))}
+                </div>
+
+                {/* Inline Video Controls */}
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setCallMuted(!callMuted)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 cursor-pointer ${callMuted ? 'bg-rose-500 text-white' : 'bg-white/15 text-white'}`}
+                  >
+                    {callMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                    <span>{callMuted ? 'Muted' : 'Mic On'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCamOff(!camOff)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 cursor-pointer ${camOff ? 'bg-rose-500 text-white' : 'bg-white/15 text-white'}`}
+                  >
+                    {camOff ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                    <span>{camOff ? 'Cam Off' : 'Cam On'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void maleLiveKit.switchCamera()}
+                    className="px-3 py-1.5 rounded-full bg-white/15 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Flip</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -3201,6 +3293,101 @@ export const MaleScreensPart1: React.FC = () => {
           >
             Leave room
           </PrimaryButton>
+
+          {isVideo && zoomGroupOpen && (
+            <div className="fixed inset-0 z-[95] bg-[#140426] text-white flex flex-col justify-between p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-display font-bold text-sm">{room?.name} • Zoom Meeting</div>
+                  <div className="text-[11px] text-white/75">
+                    Host: {room?.hostName} • {room?.participants.length || 1} participants
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setZoomGroupOpen(false)}
+                  className="px-3 py-1.5 rounded-full bg-white/15 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Minimize</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 my-4 flex-1 content-start overflow-y-auto">
+                {maleLiveKit.remoteVideoTracks.map((tile) => (
+                  <div key={tile.sid} className="relative rounded-2xl overflow-hidden bg-[#230D41] aspect-[4/3] border-2 border-[#FF4DA6]">
+                    <video
+                      ref={(el) => {
+                        if (el) tile.track.attach(el);
+                      }}
+                      autoPlay
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/60 text-[11px] font-bold">
+                      {tile.participantName}
+                    </span>
+                  </div>
+                ))}
+                <div className="relative rounded-2xl overflow-hidden bg-[#230D41] aspect-[4/3] border border-white/25">
+                  <video
+                    ref={maleLiveKit.localVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`w-full h-full object-cover ${maleLiveKit.facingMode === 'user' ? '-scale-x-100 ' : ''}${!camOff ? 'block' : 'hidden'}`}
+                  />
+                  {camOff && (
+                    <div className="w-full h-full flex items-center justify-center font-bold text-xl">
+                      {(maleUser?.displayName || 'Y')[0]}
+                    </div>
+                  )}
+                  <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/60 text-[11px] font-bold">
+                    {maleUser?.displayName || 'You'}
+                  </span>
+                </div>
+                {(room?.participants || [])
+                  .filter(
+                    (p) =>
+                      p.userId !== maleUser?.id &&
+                      !maleLiveKit.remoteVideoTracks.some((t) => t.participantIdentity === p.userId)
+                  )
+                  .map((p) => (
+                    <div key={p.userId} className="rounded-2xl bg-white/10 aspect-[4/3] border border-white/15 flex flex-col items-center justify-center gap-1.5">
+                      <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center font-bold text-base">
+                        {p.initial}
+                      </div>
+                      <span className="text-xs font-semibold">{p.name}</span>
+                    </div>
+                  ))}
+              </div>
+              <div className="flex items-center justify-center gap-3 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setCallMuted(!callMuted)}
+                  className={`px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${callMuted ? 'bg-rose-500' : 'bg-white/15'}`}
+                >
+                  {callMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  <span>{callMuted ? 'Unmute' : 'Mute'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCamOff(!camOff)}
+                  className={`px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${camOff ? 'bg-rose-500' : 'bg-white/15'}`}
+                >
+                  {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                  <span>{camOff ? 'Cam On' : 'Cam Off'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void maleLiveKit.switchCamera()}
+                  className="px-4 py-2.5 rounded-full bg-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCw className="w-4 h-4" />
+                  <span>Flip</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {room && (
             <InCallGiftOverlay
