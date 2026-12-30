@@ -2358,8 +2358,8 @@ export const MaleScreensPart1: React.FC = () => {
                 onClick={() => navigate('M31')}
                 className="px-4 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] via-[#D400A5] to-[#7200D7] text-white text-[12.5px] font-bold flex items-center gap-1.5 shadow-[0_6px_16px_rgba(241,0,130,0.3)] cursor-pointer shrink-0"
               >
-                <Video className="w-3.5 h-3.5 fill-white" />
-                <span>Go Live</span>
+                <Users className="w-3.5 h-3.5" />
+                <span>Group Rooms</span>
               </button>
             </div>
             <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">

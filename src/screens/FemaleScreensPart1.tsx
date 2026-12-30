@@ -2697,19 +2697,21 @@ export const FemaleScreensPart1: React.FC = () => {
 
   if (screenId === 'F32') {
     const room = myGroup;
-    const total = (room?.roomIncomeInr || 480) + (room?.giftIncomeInr || 80);
+    const roomIncome = room?.roomIncomeInr ?? 0;
+    const giftIncome = room?.giftIncomeInr ?? 0;
+    const total = roomIncome + giftIncome;
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="live" />}>
         <MobileHeader title="Group earnings summary" />
         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
             <h2 className="font-display font-bold text-xl text-[#301050]">Room completed</h2>
-            <KeyValueRow label="Room duration" value={`${Math.max(1, Math.round((room?.durationSeconds || 1800) / 60))} min`} />
-            <KeyValueRow label="Participants" value={room?.participants.length || 12} />
-            <KeyValueRow label="Billable participant minutes" value={room?.billableParticipantMinutes || 240} />
-            <KeyValueRow label="Room income" value={`₹${room?.roomIncomeInr || 480}`} />
-            <KeyValueRow label="Gift income" value={`₹${room?.giftIncomeInr || 80}`} />
-            <KeyValueRow label="Total earnings" value={`₹${total}`} highlight />
+            <KeyValueRow label="Room duration" value={formatDuration(room?.durationSeconds ?? 0)} />
+            <KeyValueRow label="Participants" value={room?.participants.length ?? 0} />
+            <KeyValueRow label="Billable participant minutes" value={room?.billableParticipantMinutes ?? 0} />
+            <KeyValueRow label="Room income" value={formatInr(roomIncome)} />
+            <KeyValueRow label="Gift income" value={formatInr(giftIncome)} />
+            <KeyValueRow label="Total earnings" value={formatInr(total)} highlight />
           </div>
           <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>
         </div>
