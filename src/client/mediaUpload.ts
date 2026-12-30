@@ -1,6 +1,6 @@
-export type MediaFolder = 'avatars' | 'kyc' | 'gifts' | 'banners' | 'chat' | 'streams' | 'ai-avatars';
+import { API_BASE } from './JodContext';
 
-const API_BASE = ((import.meta as any).env?.VITE_API_URL || '').replace(/\/+$/, '');
+export type MediaFolder = 'avatars' | 'kyc' | 'gifts' | 'banners' | 'chat' | 'streams' | 'ai-avatars';
 
 export async function uploadMediaFile(
   file: File,
