@@ -54,6 +54,8 @@ import {
   StatusCircle,
   ToggleSwitch,
 } from '../components/ui';
+import { LanguagePickerGrid } from '../components/LanguagePickerGrid';
+import { normalizeLanguageList } from '../shared/languages';
 
 export const MaleScreensPart2: React.FC = () => {
   const {
@@ -87,7 +89,7 @@ export const MaleScreensPart2: React.FC = () => {
   const [editLat, setEditLat] = useState<number | undefined>(maleUser?.latitude);
   const [editLng, setEditLng] = useState<number | undefined>(maleUser?.longitude);
   const [editLocationLabel, setEditLocationLabel] = useState(maleUser?.locationLabel || '');
-  const [editLanguages, setEditLanguages] = useState((maleUser?.languages || []).join(', '));
+  const [editLanguages, setEditLanguages] = useState<string[]>(normalizeLanguageList(maleUser?.languages || [], 3));
   const [editInterests, setEditInterests] = useState((maleUser?.interests || []).join(', '));
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -99,7 +101,7 @@ export const MaleScreensPart2: React.FC = () => {
     setEditLat(maleUser.latitude);
     setEditLng(maleUser.longitude);
     setEditLocationLabel(maleUser.locationLabel || '');
-    setEditLanguages((maleUser.languages || []).join(', '));
+    setEditLanguages(normalizeLanguageList(maleUser.languages || [], 3));
     setEditInterests((maleUser.interests || []).join(', '));
   }, [maleUser?.id, screenId]);
 
@@ -962,10 +964,7 @@ export const MaleScreensPart2: React.FC = () => {
             latitude: editLat,
             longitude: editLng,
             locationLabel: editLocationLabel,
-            languages: editLanguages
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean),
+            languages: normalizeLanguageList(editLanguages, 3),
             interests: editInterests
               .split(',')
               .map((s) => s.trim())
@@ -1074,11 +1073,13 @@ export const MaleScreensPart2: React.FC = () => {
               />
             </div>
 
-            <FormInput
-              label="Languages (comma separated)"
-              value={editLanguages}
-              onChange={(e) => setEditLanguages(e.target.value)}
-              placeholder="English, Hindi, Telugu"
+            <LanguagePickerGrid
+              selected={editLanguages}
+              onChange={setEditLanguages}
+              maxSelect={3}
+              title="Preferred languages (up to 3)"
+              subtitle="Only creators speaking these languages will be shown to you"
+              onLimitReached={() => notify('You can select up to 3 languages', 'info')}
             />
 
             <FormInput

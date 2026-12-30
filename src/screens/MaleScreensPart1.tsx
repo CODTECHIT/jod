@@ -39,6 +39,7 @@ import { useCall } from '../client/CallContext';
 import { InCallGiftOverlay } from '../components/InCallGiftOverlay';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
 import { calcDistanceKm } from '../components/CityAutocompleteInput';
+import { JOD_LANGUAGES, languagesOverlap } from '../shared/languages';
 import {
   CardRow,
   FormInput,
@@ -102,9 +103,13 @@ export const MaleScreensPart1: React.FC = () => {
   const approvedCreators = useMemo(
     () =>
       (db?.users || []).filter(
-        (u) => u.role === 'female' && u.verificationStatus === 'Approved' && u.status !== 'Suspended'
+        (u) =>
+          u.role === 'female' &&
+          u.verificationStatus === 'Approved' &&
+          u.status !== 'Suspended' &&
+          languagesOverlap(u.languages, maleUser?.languages)
       ),
-    [db]
+    [db, maleUser?.languages]
   );
 
   const onlineCreators = useMemo(
@@ -595,7 +600,7 @@ export const MaleScreensPart1: React.FC = () => {
       .filter((c) => {
         if (isFav && !(maleUser?.favourites || []).includes(c.id)) return false;
         if (filters.availability === 'Online now' && c.availabilityStatus !== 'Online') return false;
-        if (filters.language !== 'All' && !c.languages.some((l) => l.toLowerCase().includes(filters.language.toLowerCase()))) return false;
+        if (filters.language !== 'All' && !languagesOverlap(c.languages, [filters.language])) return false;
         if (filters.location && filters.location !== 'All India' && !c.city.toLowerCase().includes(filters.location.toLowerCase())) return false;
         const q = searchQuery.trim().toLowerCase();
         if (!q) return true;
@@ -819,7 +824,7 @@ export const MaleScreensPart1: React.FC = () => {
               label="Language"
               value={filters.language}
               onChange={(e) => setFilters({ ...filters, language: e.target.value })}
-              options={['All', 'Telugu', 'Hindi', 'English', 'Malayalam']}
+              options={['All', ...JOD_LANGUAGES.map((l) => l.name)]}
             />
             <SelectInput
               label="Location"

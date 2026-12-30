@@ -45,6 +45,8 @@ import {
   StatusCircle,
   ToggleSwitch,
 } from '../components/ui';
+import { LanguagePickerGrid } from '../components/LanguagePickerGrid';
+import { normalizeLanguageList } from '../shared/languages';
 
 export const FemaleScreensPart2: React.FC = () => {
   const {
@@ -79,7 +81,7 @@ export const FemaleScreensPart2: React.FC = () => {
   // F50 profile editor
   const [editName, setEditName] = useState(femaleUser?.displayName || '');
   const [editBio, setEditBio] = useState(femaleUser?.bio || '');
-  const [editLanguages, setEditLanguages] = useState((femaleUser?.languages || []).join(', '));
+  const [editLanguages, setEditLanguages] = useState<string[]>(normalizeLanguageList(femaleUser?.languages || [], 3));
   const [editInterests, setEditInterests] = useState((femaleUser?.interests || []).join(', '));
   const [editCity, setEditCity] = useState(femaleUser?.city || '');
   const [editLat, setEditLat] = useState<number | undefined>(femaleUser?.latitude);
@@ -996,10 +998,7 @@ export const FemaleScreensPart2: React.FC = () => {
           body: JSON.stringify({
             displayName: editName.trim() || femaleUser.displayName,
             bio: editBio.trim(),
-            languages: editLanguages
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean),
+            languages: normalizeLanguageList(editLanguages, 3),
             interests: editInterests
               .split(',')
               .map((s) => s.trim())
@@ -1031,7 +1030,14 @@ export const FemaleScreensPart2: React.FC = () => {
               <CardRow title="Manage photos" subtitle={`${femaleUser.photos.length || 1} uploaded`} onClick={() => navigate('F57')} />
             </div>
             <FormInput label="Bio" value={editBio} onChange={(e) => setEditBio(e.target.value)} />
-            <FormInput label="Languages" value={editLanguages} onChange={(e) => setEditLanguages(e.target.value)} />
+            <LanguagePickerGrid
+              selected={editLanguages}
+              onChange={setEditLanguages}
+              maxSelect={3}
+              title="Languages you prefer (up to 3)"
+              subtitle="Stream, talk & chat with users in these languages"
+              onLimitReached={() => notify('You can select up to 3 languages', 'info')}
+            />
             <FormInput label="Interests" value={editInterests} onChange={(e) => setEditInterests(e.target.value)} />
             <CityAutocompleteInput
               label="City"

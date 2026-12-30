@@ -25,6 +25,7 @@ import { ensureRedis, storeOtp, verifyOtpCode, acquireCallLock, releaseCallLock 
 import { createPresignedUpload, createPresignedViewUrl } from './src/server/services/s3Media.ts';
 import { sendOtpEmail } from './src/server/services/emailOtp.ts';
 import { suggestCities, reverseGeocode } from './src/server/services/mapbox.ts';
+import { normalizeLanguageList } from './src/shared/languages.ts';
 import type { ServiceType, UserAccount } from './src/shared/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -561,7 +562,10 @@ async function startServer() {
       latitude: typeof latitude === 'number' ? latitude : undefined,
       longitude: typeof longitude === 'number' ? longitude : undefined,
       locationLabel: locationLabel?.trim() || undefined,
-      languages: languages?.length ? languages : ['Telugu', 'English'],
+      languages: (() => {
+        const list = normalizeLanguageList(languages, 3);
+        return list.length > 0 ? list : ['Telugu'];
+      })(),
       interests: ['Music', 'Travel'],
       bio: role === 'female' ? 'Verified creator on JOD.' : 'New member on JOD.',
       avatarUrl: '',
@@ -753,7 +757,10 @@ async function startServer() {
     if (typeof latitude === 'number') user.latitude = latitude;
     if (typeof longitude === 'number') user.longitude = longitude;
     if (locationLabel !== undefined) user.locationLabel = locationLabel;
-    if (Array.isArray(languages)) user.languages = languages;
+    if (Array.isArray(languages)) {
+      const normalized = normalizeLanguageList(languages, 3);
+      if (normalized.length > 0) user.languages = normalized;
+    }
     if (Array.isArray(interests)) user.interests = interests;
     if (typeof bio === 'string') user.bio = bio.trim();
     if (typeof avatarUrl === 'string') user.avatarUrl = avatarUrl;
@@ -2810,6 +2817,25 @@ async function startServer() {
     }
     store.commit('group:updated', { groupId: room.id, action });
     res.json({ ok: true, room: action === 'delete' ? null : room });
+  });
+
+  app.put('/api/admin/users/:id/languages', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const { languages } = req.body as { languages?: string[] };
+    const normalized = normalizeLanguageList(languages, 3);
+    if (normalized.length === 0) {
+      res.status(400).json({ error: 'Select at least 1 language (up to 3).' });
+      return;
+    }
+    target.languages = normalized;
+    store.addAudit(getAdminActor(req), 'Users', `Updated languages for ${target.displayName} (${normalized.join(', ')})`);
+    store.commit('state:updated', { type: 'user-languages-updated', userId: target.id });
+    res.json({ user: store.sanitizeUser(target) });
   });
 
   app.put('/api/admin/staff/:id/permissions', requireAdmin, (req: AuthedRequest, res) => {

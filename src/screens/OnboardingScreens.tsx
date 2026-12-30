@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, ShieldCheck, Upload } from 'lucide-react';
 import { useJod } from '../client/JodContext';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
+import { LanguagePickerGrid } from '../components/LanguagePickerGrid';
+import { normalizeLanguageList } from '../shared/languages';
 import {
   FormInput,
   JodLogo,
@@ -44,7 +46,7 @@ export const OnboardingScreens: React.FC = () => {
   const [regLat, setRegLat] = useState<number | undefined>(17.385);
   const [regLng, setRegLng] = useState<number | undefined>(78.4867);
   const [regLocationLabel, setRegLocationLabel] = useState<string | undefined>('Hyderabad, Telangana, India');
-  const [regLang, setRegLang] = useState('Telugu, English');
+  const [regLangs, setRegLangs] = useState<string[]>(['Telugu']);
   const [otpDigits, setOtpDigits] = useState<string[]>(['1', '2', '3', '4', '5', '6']);
   const [resendSec, setResendSec] = useState(28);
   const [resetOtp, setResetOtp] = useState('');
@@ -146,7 +148,7 @@ export const OnboardingScreens: React.FC = () => {
           latitude: regLat,
           longitude: regLng,
           locationLabel: regLocationLabel,
-          languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
+          languages: normalizeLanguageList(regLangs, 3),
           password: password.trim(),
         }),
       });
@@ -467,20 +469,24 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLocationLabel(loc.label);
                     }}
                   />
-                  <FormInput
-                    label="Languages"
-                    placeholder="Telugu, English"
-                    value={regLang}
-                    onChange={(e) => setRegLang(e.target.value)}
+                  <LanguagePickerGrid
+                    selected={regLangs}
+                    onChange={setRegLangs}
+                    maxSelect={3}
+                    title="Languages you prefer (up to 3)"
+                    subtitle="Stream, call & chat with users in these languages"
+                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                 </>
               ) : (
                 <>
-                  <FormInput
-                    label="Language"
-                    placeholder="Telugu, English"
-                    value={regLang}
-                    onChange={(e) => setRegLang(e.target.value)}
+                  <LanguagePickerGrid
+                    selected={regLangs}
+                    onChange={setRegLangs}
+                    maxSelect={3}
+                    title="Talk to creators in these languages (up to 3)"
+                    subtitle="Only creators speaking your selected languages will be shown"
+                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                   <CityAutocompleteInput
                     label="City"
@@ -921,11 +927,13 @@ export const OnboardingScreens: React.FC = () => {
               />
               {isFemale ? (
                 <>
-                  <FormInput
-                    label="Languages"
-                    placeholder="Telugu, English"
-                    value={regLang}
-                    onChange={(e) => setRegLang(e.target.value)}
+                  <LanguagePickerGrid
+                    selected={regLangs}
+                    onChange={setRegLangs}
+                    maxSelect={3}
+                    title="Languages you prefer (up to 3)"
+                    subtitle="Stream, call & chat with users in these languages"
+                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                   <FormInput
                     label="About me"
@@ -947,11 +955,13 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLocationLabel(loc.label);
                     }}
                   />
-                  <FormInput
-                    label="Language"
-                    placeholder="Telugu, English"
-                    value={regLang}
-                    onChange={(e) => setRegLang(e.target.value)}
+                  <LanguagePickerGrid
+                    selected={regLangs}
+                    onChange={setRegLangs}
+                    maxSelect={3}
+                    title="Talk to creators in these languages (up to 3)"
+                    subtitle="Only creators speaking your selected languages will be shown"
+                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                 </>
               )}
@@ -978,7 +988,7 @@ export const OnboardingScreens: React.FC = () => {
                     latitude: regLat,
                     longitude: regLng,
                     locationLabel: regLocationLabel,
-                    languages: regLang.split(',').map((x) => x.trim()).filter(Boolean),
+                    languages: normalizeLanguageList(regLangs, 3),
                     bio: bio || 'Friendly conversations and music.',
                     interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
                     ...(regAvatarUrl ? { avatarUrl: regAvatarUrl, photos: [regAvatarUrl] } : {}),

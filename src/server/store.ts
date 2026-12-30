@@ -14,6 +14,7 @@ import type {
 } from '../shared/types.ts';
 import { pool, withTransaction } from './db/pool.ts';
 import { createProductionConfigState } from './db/bootstrap.ts';
+import { languagesOverlap } from '../shared/languages.ts';
 
 const SESSION_SECRET =
   process.env.JWT_ACCESS_SECRET ||
@@ -803,13 +804,17 @@ class JodPgStore {
     }
 
     const uid = auth.userId;
+    const selfUser = s.users.find((u) => u.id === uid);
+    const maleLangs = auth.role === 'male' ? (selfUser?.languages || []) : [];
     const myConvs = s.conversations.filter((c) => c.maleId === uid || c.femaleId === uid);
     const myConvIds = new Set(myConvs.map((c) => c.id));
     const visibleUsers = s.users
       .filter(
         (u) =>
           u.id === uid ||
-          (u.role === 'female' && u.status === 'Active') ||
+          (u.role === 'female' &&
+            u.status === 'Active' &&
+            (auth.role !== 'male' || maleLangs.length === 0 || languagesOverlap(u.languages, maleLangs))) ||
           (auth.role === 'female' &&
             u.role === 'male' &&
             (myConvs.some((c) => c.maleId === u.id) || (u.favourites || []).includes(uid)))
@@ -829,9 +834,20 @@ class JodPgStore {
       conversations: myConvs,
       messages: s.messages.filter((m) => myConvIds.has(m.conversationId)),
       liveStreams: s.liveStreams.filter(
-        (l) => l.status === 'Live' || l.hostId === uid || (l.viewers || []).some((v) => v.userId === uid)
+        (l) =>
+          (l.status === 'Live' && (auth.role !== 'male' || maleLangs.length === 0 || languagesOverlap([l.language], maleLangs))) ||
+          l.hostId === uid ||
+          (l.viewers || []).some((v) => v.userId === uid)
       ),
-      groupRooms: s.groupRooms.filter((g) => g.status === 'Active' || g.hostId === uid),
+      groupRooms: s.groupRooms.filter(
+        (g) =>
+          (g.status === 'Active' &&
+            (auth.role !== 'male' ||
+              maleLangs.length === 0 ||
+              languagesOverlap([g.language], maleLangs) ||
+              g.participants.some((p) => p.userId === uid))) ||
+          g.hostId === uid
+      ),
       coinLedger: s.coinLedger.filter((c) => c.userId === uid),
       earningLedger: s.earningLedger.filter((e) => e.creatorId === uid),
       giftTransactions: s.giftTransactions.filter((g) => g.senderId === uid || g.receiverId === uid),

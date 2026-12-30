@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
+import { JOD_LANGUAGES, normalizeLanguageList } from '../shared/languages';
 import {
   AdminDataTable,
   AdminLayout,
@@ -950,6 +951,11 @@ export const AdminScreensPart1: React.FC = () => {
             { key: 'jodId', label: 'User ID', render: (u) => <span className="font-semibold">{u.jodId}</span> },
             { key: 'name', label: 'Name', render: (u) => <span className="font-bold text-[#250842]">{u.displayName}</span> },
             {
+              key: 'languages',
+              label: 'Languages',
+              render: (u) => <span className="text-xs font-medium text-[#52356B]">{(u.languages || []).join(', ') || '—'}</span>,
+            },
+            {
               key: 'coins',
               label: 'Coins',
               render: (u) => <span className="tabular-nums">{Math.floor(u.purchasedCoins + u.bonusCoins)}</span>,
@@ -1041,6 +1047,53 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Account Status</div>
                   <div className="mt-0.5">
                     <StatusText status={viewingMale.status} />
+                  </div>
+                </div>
+                <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="text-[#6B5082] font-semibold">Preferred Languages (up to 3)</div>
+                    <span className="text-[11px] font-bold text-[#7200D7]">{(viewingMale.languages || []).length}/3</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {JOD_LANGUAGES.map((l) => {
+                      const current = normalizeLanguageList(viewingMale.languages || [], 3);
+                      const active = current.includes(l.name);
+                      return (
+                        <button
+                          key={l.name}
+                          type="button"
+                          onClick={async () => {
+                            const next = active
+                              ? current.filter((x) => x !== l.name)
+                              : [...current, l.name];
+                            if (next.length === 0) {
+                              notify('At least 1 language is required', 'info');
+                              return;
+                            }
+                            if (next.length > 3) {
+                              notify('You can select up to 3 languages', 'info');
+                              return;
+                            }
+                            try {
+                              await api(`/api/admin/users/${viewingMale.id}/languages`, {
+                                method: 'PUT',
+                                body: JSON.stringify({ languages: next }),
+                              });
+                              notify(`Updated languages for ${viewingMale.displayName}`, 'success');
+                            } catch (err: any) {
+                              notify(err.message, 'error');
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                            active
+                              ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white'
+                              : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                          }`}
+                        >
+                          {l.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
@@ -1250,6 +1303,11 @@ export const AdminScreensPart1: React.FC = () => {
           columns={[
             { key: 'jodId', label: 'User ID', render: (u) => <span className="font-semibold">{u.jodId}</span> },
             { key: 'name', label: 'Name', render: (u) => <span className="font-bold text-[#250842]">{u.displayName}</span> },
+            {
+              key: 'languages',
+              label: 'Languages',
+              render: (u) => <span className="text-xs font-medium text-[#52356B]">{(u.languages || []).join(', ') || '—'}</span>,
+            },
             { key: 'avail', label: 'Availability', render: (u) => <StatusText status={u.availabilityStatus} /> },
             { key: 'earnings', label: 'Earnings', render: (u) => <span className="tabular-nums">{formatInr(u.availableEarnings)}</span> },
             {
@@ -1360,9 +1418,52 @@ export const AdminScreensPart1: React.FC = () => {
                   </div>
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Languages & Specialties</div>
-                  <div className="text-[#250842] font-bold mt-0.5">
-                    {(viewingFemale.languages || []).join(', ') || 'English, Hindi'} •{' '}
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="text-[#6B5082] font-semibold">Languages (up to 3) &amp; Specialties</div>
+                    <span className="text-[11px] font-bold text-[#7200D7]">{(viewingFemale.languages || []).length}/3</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {JOD_LANGUAGES.map((l) => {
+                      const current = normalizeLanguageList(viewingFemale.languages || [], 3);
+                      const active = current.includes(l.name);
+                      return (
+                        <button
+                          key={l.name}
+                          type="button"
+                          onClick={async () => {
+                            const next = active
+                              ? current.filter((x) => x !== l.name)
+                              : [...current, l.name];
+                            if (next.length === 0) {
+                              notify('At least 1 language is required', 'info');
+                              return;
+                            }
+                            if (next.length > 3) {
+                              notify('You can select up to 3 languages', 'info');
+                              return;
+                            }
+                            try {
+                              await api(`/api/admin/users/${viewingFemale.id}/languages`, {
+                                method: 'PUT',
+                                body: JSON.stringify({ languages: next }),
+                              });
+                              notify(`Updated languages for ${viewingFemale.displayName}`, 'success');
+                            } catch (err: any) {
+                              notify(err.message, 'error');
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                            active
+                              ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white'
+                              : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                          }`}
+                        >
+                          {l.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[#250842] font-bold text-xs">
                     {(viewingFemale.interests || []).join(', ') || 'Video & Audio Calls'}
                   </div>
                 </div>
