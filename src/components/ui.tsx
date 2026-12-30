@@ -1226,9 +1226,11 @@ export const StatusText: React.FC<{ status: string }> = ({ status }) => {
     s.includes('manage') ||
     s.includes('view')
       ? 'text-[#117349] font-bold'
-      : s.includes('reject') || s.includes('suspend') || s.includes('fail') || s.includes('block') || s.includes('removed')
-      ? 'text-rose-600 font-bold'
-      : 'text-[#765C89] font-semibold';
+      : s.includes('busy')
+        ? 'text-amber-600 font-bold'
+        : s.includes('reject') || s.includes('suspend') || s.includes('fail') || s.includes('block') || s.includes('removed')
+          ? 'text-rose-600 font-bold'
+          : 'text-[#765C89] font-semibold';
   return <span className={color}>{status}</span>;
 };
 

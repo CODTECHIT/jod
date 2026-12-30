@@ -525,6 +525,7 @@ export interface HomeBanner {
   id: string;
   title: string;
   subtitle?: string;
+  imageUrl?: string;
   audience: string;
   placement: string;
   actionTarget: string;

@@ -1929,7 +1929,20 @@ export const AdminScreensPart2: React.FC = () => {
           rows={db.banners}
           statusExtractor={(b) => b.status}
           columns={[
-            { key: 'title', label: 'Banner', render: (b) => <span className="font-semibold">{b.title}</span> },
+            {
+              key: 'title',
+              label: 'Banner',
+              render: (b) => (
+                <div className="flex items-center gap-2.5">
+                  {b.imageUrl ? (
+                    <img src={b.imageUrl} alt={b.title} className="w-12 h-8 rounded-lg object-cover border border-[#EED9F0] shrink-0" />
+                  ) : (
+                    <div className="w-12 h-8 rounded-lg bg-gradient-to-r from-[#FF0084] to-[#7200D7] shrink-0" />
+                  )}
+                  <span className="font-semibold">{b.title}</span>
+                </div>
+              ),
+            },
             { key: 'aud', label: 'Audience', render: (b) => b.audience },
             { key: 'place', label: 'Placement', render: (b) => b.placement },
             { key: 'start', label: 'Start', render: (b) => b.startDate },

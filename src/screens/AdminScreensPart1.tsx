@@ -573,6 +573,7 @@ export const AdminScreensPart1: React.FC = () => {
   // A03 • Command dashboard
   if (screenId === 'A03') {
     const onlineFemales = femaleUsers.filter((u) => u.availabilityStatus === 'Online').length;
+    const busyFemales = femaleUsers.filter((u) => u.availabilityStatus === 'Busy').length;
     const rechargeRevenue = db.payments
       .filter((p) => p.status === 'Success')
       .reduce((s, p) => s + p.amountInr, 0);
@@ -590,7 +591,7 @@ export const AdminScreensPart1: React.FC = () => {
     const kpis = [
       { label: 'Male users', value: maleUsers.length.toLocaleString('en-IN'), icon: Users, to: 'A04', bg: 'from-[#FF1B8D] to-[#E6007A]' },
       { label: 'Female profiles', value: femaleUsers.length.toLocaleString('en-IN'), icon: Wallet, to: 'A06', bg: 'from-[#9333EA] to-[#6B21A8]' },
-      { label: 'Online females', value: onlineFemales.toLocaleString('en-IN'), icon: Radio, to: 'A06', bg: 'from-[#10B981] to-[#059669]' },
+      { label: 'Online / Busy', value: `${onlineFemales} / ${busyFemales}`, icon: Radio, to: 'A06', bg: 'from-[#10B981] to-[#059669]' },
       { label: 'Recharge revenue', value: formatInr(rechargeRevenue), icon: Wallet, to: 'A48', bg: 'from-[#F59E0B] to-[#D97706]' },
       { label: 'Female earnings', value: formatInr(totalFemaleEarnings), icon: Gift, to: 'A40', bg: 'from-[#EC4899] to-[#BE185D]' },
       { label: 'Platform share', value: formatInr(platformShareVal), icon: Wallet, to: 'A47', bg: 'from-[#6366F1] to-[#4338CA]' },
@@ -3874,7 +3875,7 @@ export const AdminScreensPart1: React.FC = () => {
                     className="hidden"
                   />
                 </label>
-                {giftImage && giftImage.startsWith('data:image') && (
+                {giftImage && (
                   <button
                     type="button"
                     onClick={() => setGiftImage('')}

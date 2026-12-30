@@ -2489,6 +2489,7 @@ async function startServer() {
     const bn = {
       id: `bn-${Date.now()}`,
       title: req.body.title || 'New Banner',
+      imageUrl: typeof req.body.imageUrl === 'string' ? req.body.imageUrl : undefined,
       audience: req.body.audience || 'Male',
       placement: req.body.placement || 'Home',
       actionTarget: req.body.actionTarget || 'Discover',
@@ -2797,9 +2798,11 @@ async function startServer() {
     };
     if (action === 'toggle-status') {
       room.status = room.status === 'Ended' ? 'Active' : 'Ended';
+      syncCreatorAvailability(s, room.hostId);
       store.addAudit(getAdminActor(req), 'Group Rooms', `Set group "${room.name}" to ${room.status}`);
     } else if (action === 'delete') {
       s.groupRooms = s.groupRooms.filter((g) => g.id !== room.id);
+      syncCreatorAvailability(s, room.hostId);
       store.addAudit(getAdminActor(req), 'Group Rooms', `Deleted group "${room.name}"`);
     } else if (action === 'remove-participant' && targetUserId) {
       room.participants = room.participants.filter((p) => p.userId !== targetUserId && p.name !== targetUserId);
