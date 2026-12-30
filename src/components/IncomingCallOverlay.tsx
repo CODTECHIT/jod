@@ -6,20 +6,45 @@ import { useCall } from '../client/CallContext';
 export const IncomingCallOverlay: React.FC = () => {
   const { db, portal, screenId, maleUser, femaleUser, api, navigate, notify } = useJod();
   const { micMuted, setMicMuted, camOff, rtc, enterPictureInPicture } = useCall();
-  const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>([]);
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('jod_dismissed_banner_notifs') : null;
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const dragStartRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
+  const [bannerSwipe, setBannerSwipe] = useState({ x: 0, y: 0 });
+  const bannerSwipeRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
-  const availableNotif =
+  const matchingBannerNotifs =
     portal === 'male' && maleUser
-      ? (db?.notifications || []).find(
+      ? (db?.notifications || []).filter(
           (n) =>
             n.userId === maleUser.id &&
             !n.read &&
             (n.title === 'Creator available now' || n.title.includes('is LIVE now!')) &&
             !dismissedNotifIds.includes(n.id)
         )
-      : undefined;
+      : [];
+  const availableNotif = matchingBannerNotifs[0];
+
+  const dismissBannerAlerts = () => {
+    const idsToDismiss = matchingBannerNotifs.map((n) => n.id);
+    if (idsToDismiss.length === 0) return;
+    setDismissedNotifIds((prev) => {
+      const next = Array.from(new Set([...prev, ...idsToDismiss])).slice(-150);
+      try {
+        window.localStorage.setItem('jod_dismissed_banner_notifs', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setBannerSwipe({ x: 0, y: 0 });
+  };
   const [busy, setBusy] = useState(false);
 
   const pendingReq =
@@ -223,17 +248,54 @@ export const IncomingCallOverlay: React.FC = () => {
     const liveId = (availableNotif as { liveId?: string }).liveId;
     const isLiveAlert = Boolean(liveId) || availableNotif.title.includes('is LIVE now!');
     const handleAction = () => {
-      setDismissedNotifIds((prev) => [...prev, availableNotif.id]);
+      dismissBannerAlerts();
       if (isLiveAlert && liveId) {
         navigate('M29', { liveId });
       } else {
         navigate('M05', creatorId ? { creatorId } : undefined);
       }
     };
+    const swipeOpacity = Math.max(0.25, 1 - Math.abs(bannerSwipe.x) / 140 - Math.max(0, -bannerSwipe.y) / 90);
     return (
-      <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[85] w-[calc(100%-24px)] max-w-[374px] animate-in fade-in slide-in-from-top-3 duration-200">
+      <div
+        className="fixed top-14 left-1/2 z-[85] w-[calc(100%-24px)] max-w-[374px] touch-none select-none"
+        style={{
+          transform: `translate3d(calc(-50% + ${bannerSwipe.x}px), ${bannerSwipe.y}px, 0)`,
+          opacity: swipeOpacity,
+        }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          bannerSwipeRef.current = { startX: e.clientX, startY: e.clientY, moved: false };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (!bannerSwipeRef.current) return;
+          const dx = e.clientX - bannerSwipeRef.current.startX;
+          const dy = Math.min(20, e.clientY - bannerSwipeRef.current.startY);
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+            bannerSwipeRef.current.moved = true;
+          }
+          setBannerSwipe({ x: dx, y: dy });
+        }}
+        onPointerUp={() => {
+          const moved = bannerSwipeRef.current?.moved;
+          bannerSwipeRef.current = null;
+          if (Math.abs(bannerSwipe.x) > 55 || bannerSwipe.y < -30) {
+            dismissBannerAlerts();
+            return;
+          }
+          setBannerSwipe({ x: 0, y: 0 });
+          if (!moved) {
+            handleAction();
+          }
+        }}
+        onPointerCancel={() => {
+          bannerSwipeRef.current = null;
+          setBannerSwipe({ x: 0, y: 0 });
+        }}
+      >
         <div className="rounded-2xl bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#5B00A8] text-white px-3.5 py-2.5 shadow-[0_12px_30px_rgba(198,0,168,0.45)] border border-white/25 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer" onClick={handleAction}>
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
             <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
               {isLiveAlert ? <Video className="w-4 h-4 text-white animate-pulse" /> : <Bell className="w-4 h-4 text-white animate-bounce" />}
             </span>
@@ -244,18 +306,25 @@ export const IncomingCallOverlay: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={handleAction}
-            className="px-3 py-1 rounded-full bg-white text-[#9B00D7] text-[11px] font-extrabold shrink-0 cursor-pointer shadow"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAction();
+            }}
+            className="px-3 py-1.5 rounded-full bg-white text-[#9B00D7] text-[11px] font-extrabold shrink-0 cursor-pointer shadow"
           >
             {isLiveAlert ? 'Watch Live' : 'Connect'}
           </button>
           <button
             type="button"
-            onClick={() => setDismissedNotifIds((prev) => [...prev, availableNotif.id])}
-            className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Dismiss"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismissBannerAlerts();
+            }}
+            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="Dismiss notification"
+            title="Dismiss"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
