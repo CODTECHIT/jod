@@ -2682,11 +2682,12 @@ async function startServer() {
     res.json({ user: store.sanitizeUser(newUser) });
   });
 
-  app.post('/api/admin/staff', requireAdmin, (req: AuthedRequest, res) => {
-    const { name, email, mobile, role, customDesignation, assignedShift, allowedPages } = req.body as {
+  app.post('/api/admin/staff', requireAdmin, async (req: AuthedRequest, res) => {
+    const { name, email, mobile, password, role, customDesignation, assignedShift, allowedPages } = req.body as {
       name?: string;
       email?: string;
       mobile?: string;
+      password?: string;
       role?: UserAccount['adminRole'];
       customDesignation?: string;
       assignedShift?: string;
@@ -2696,12 +2697,21 @@ async function startServer() {
       res.status(400).json({ error: 'Name and email are required.' });
       return;
     }
+    if (!password || password.trim().length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      return;
+    }
     const staffDigits = (mobile || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
     if (mobile?.trim() && staffDigits.length !== 10) {
       res.status(400).json({ error: 'Mobile number must be exactly 10 digits.' });
       return;
     }
     const s = store.getState();
+    const cleanEmail = email.trim().toLowerCase();
+    if (s.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
     const num = store.nextId('user');
     const staff: UserAccount = {
       ...s.users.find((u) => u.role === 'admin')!,
@@ -2709,8 +2719,10 @@ async function startServer() {
       jodId: `ADM-${num}`,
       name: name.trim(),
       displayName: name.trim(),
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       mobile: staffDigits.length === 10 ? `+91 ${staffDigits}` : '+91 90000 00099',
+      passwordHash: hashPassword(password.trim()),
+      emailVerified: false,
       adminRole: role || 'Moderator',
       customDesignation: customDesignation?.trim() || role || 'Moderator',
       assignedShift: assignedShift || '09:00 AM – 06:00 PM',
@@ -2720,7 +2732,8 @@ async function startServer() {
       createdAt: formatShortDate(),
     };
     s.users.push(staff);
-    store.addAudit(getAdminActor(req), 'Settings', `Invited sub-admin ${staff.name} (${staff.adminRole})`);
+    await generateOtp(`email:${staff.id}`, staff.email, 'verification');
+    store.addAudit(getAdminActor(req), 'Settings', `Created staff account ${staff.name} (${staff.adminRole})`);
     store.commit('state:updated', { type: 'staff-added' });
     res.json({ staff: store.sanitizeUser(staff) });
   });

@@ -762,6 +762,28 @@ export type AdminSection =
   | 'Reports'
   | 'Settings';
 
+export const ADMIN_PERMISSION_SECTIONS: Array<{
+  section: 'User Management' | 'Service Management' | 'Finance Management' | 'Platform Management';
+  pages: string[];
+}> = [
+  {
+    section: 'User Management',
+    pages: ['All Users', 'Male Profiles', 'Female Profiles', 'Profile Verifications'],
+  },
+  {
+    section: 'Service Management',
+    pages: ['Audio Calls', 'Video Calls', 'Chats', 'Live Streaming', 'Random Connect', 'Groups & Community', 'Virtual Gifts'],
+  },
+  {
+    section: 'Finance Management',
+    pages: ['Wallet Management', 'Revenue Management', 'Female Earnings', 'Withdrawal Requests', 'Pricing & Commission', 'Recharge Packages', 'Transactions'],
+  },
+  {
+    section: 'Platform Management',
+    pages: ['Banners & Offers', 'Notifications', 'Reports & Complaints', 'Customer Support', 'Download Reports', 'Staff Management', 'Settings'],
+  },
+];
+
 const ADMIN_NAV_GROUPS: Array<{
   group: string;
   items: Array<{ label: string; section: AdminSection; screen: string; icon: React.ComponentType<any> }>;
@@ -850,37 +872,46 @@ export const AdminLayout: React.FC<{
           )}
         </div>
         <nav className="space-y-4">
-          {ADMIN_NAV_GROUPS.map((grp) => (
-            <div key={grp.group}>
-              <div className="text-[10px] font-bold tracking-[0.14em] text-[#D7B6EF]/80 uppercase px-2 mb-1.5">
-                {grp.group}
+          {ADMIN_NAV_GROUPS.map((grp) => {
+            const isStaff = adminUser && adminUser.adminRole !== 'Super admin';
+            const allowed: string[] = ((adminUser as any)?.allowedPages as string[] | undefined) || [];
+            const visibleItems =
+              isStaff && allowed.length > 0
+                ? grp.items.filter((item) => item.screen === 'A03' || allowed.includes(item.label))
+                : grp.items;
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={grp.group}>
+                <div className="text-[10px] font-bold tracking-[0.14em] text-[#D7B6EF]/80 uppercase px-2 mb-1.5">
+                  {grp.group}
+                </div>
+                <div className="space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = screenId === item.screen;
+                    return (
+                      <button
+                        key={`${grp.group}-${item.label}`}
+                        type="button"
+                        onClick={() => {
+                          navigate(item.screen);
+                          onClose?.();
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition cursor-pointer ${
+                          isActive
+                            ? 'jod-gradient text-white font-semibold shadow-md'
+                            : 'text-[#EED9F0]/85 hover:bg-white/10'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="space-y-0.5">
-                {grp.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = screenId === item.screen;
-                  return (
-                    <button
-                      key={`${grp.group}-${item.label}`}
-                      type="button"
-                      onClick={() => {
-                        navigate(item.screen);
-                        onClose?.();
-                      }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition cursor-pointer ${
-                        isActive
-                          ? 'jod-gradient text-white font-semibold shadow-md'
-                          : 'text-[#EED9F0]/85 hover:bg-white/10'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </div>
 
