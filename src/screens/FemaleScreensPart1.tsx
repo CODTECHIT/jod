@@ -180,41 +180,66 @@ export const FemaleScreensPart1: React.FC = () => {
     const breakdown = [
       {
         label: 'Chat',
-        amount: creatorEarnings.chat || 16,
+        service: 'Chat',
+        amount: creatorEarnings.chat,
         icon: MessageCircle,
         bg: 'from-[#FF2E93] to-[#E6007A]',
       },
       {
         label: 'Audio Call',
-        amount: creatorEarnings.audio || 24,
+        service: 'Audio',
+        amount: creatorEarnings.audio,
         icon: Phone,
         bg: 'from-[#FF4D8D] to-[#E6007A]',
       },
       {
         label: 'Video Call',
-        amount: creatorEarnings.video || 80,
+        service: 'Video',
+        amount: creatorEarnings.video,
         icon: Video,
         bg: 'from-[#9B00D7] to-[#7200D7]',
       },
       {
         label: 'Live',
-        amount: creatorEarnings.live || 100,
+        service: 'Live',
+        amount: creatorEarnings.live,
         icon: Radio,
         bg: 'from-[#A855F7] to-[#7200D7]',
       },
       {
         label: 'Groups',
-        amount: creatorEarnings.groups || 560,
+        service: 'Group',
+        amount: creatorEarnings.groups,
         icon: Users,
         bg: 'from-[#FF7A45] to-[#F97316]',
       },
       {
         label: 'Gifts',
-        amount: creatorEarnings.gifts || 40,
+        service: 'Gift',
+        amount: creatorEarnings.gifts,
         icon: Gift,
         bg: 'from-[#FBBF24] to-[#F59E0B]',
       },
     ];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const todayDate = new Date();
+    const weekDays = Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date(todayDate);
+      d.setDate(todayDate.getDate() - (6 - idx));
+      const label = dayNames[d.getDay()];
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      const monthShort = d.toLocaleString('en-US', { month: 'short' });
+      const dateMatch = `${dayNum} ${monthShort}`;
+      const dayEntriesSum = creatorEarnings.entries
+        .filter((e) =>
+          idx === 6
+            ? e.createdAt?.includes('Today') || e.createdAt?.includes(dateMatch)
+            : e.createdAt?.includes(dateMatch)
+        )
+        .reduce((sum, e) => sum + (e.amountInr || 0), 0);
+      const val = idx === 6 ? Math.max(creator?.todayEarnings ?? 0, dayEntriesSum) : dayEntriesSum;
+      return { label, dateLabel: `${label}, ${dateMatch}`, amount: Math.round(val) };
+    });
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="home" />}>
         <MobileHeader
@@ -337,7 +362,7 @@ export const FemaleScreensPart1: React.FC = () => {
                 return (
                   <div
                     key={b.label}
-                    onClick={() => navigate('F34')}
+                    onClick={() => navigate('F34', { service: b.service })}
                     className="bg-white/95 border border-[#F3CBE7] rounded-2xl p-3 text-center shadow-[0_6px_18px_rgba(48,16,80,0.06)] cursor-pointer hover:border-[#F10082] transition"
                   >
                     <div
@@ -355,16 +380,21 @@ export const FemaleScreensPart1: React.FC = () => {
             </div>
           </div>
 
-          {/* Weekly Earnings Chart */}
-          <div
-            onClick={() => navigate('F33')}
-            className="bg-white/95 border border-[#F0DDF4] rounded-3xl p-4 shadow-[0_8px_24px_rgba(48,16,80,0.06)] cursor-pointer"
-          >
-            <div className="font-display font-extrabold text-[14.5px] text-[#250842] flex items-center gap-1.5 mb-1">
-              <TrendingUp className="w-4 h-4 text-[#F10082]" />
-              <span>Weekly Earnings</span>
+          {/* Weekly Earnings Chart (tap candles to compare daily earnings, no redirect) */}
+          <div className="bg-white/95 border border-[#F0DDF4] rounded-3xl p-4 shadow-[0_8px_24px_rgba(48,16,80,0.06)]">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="font-display font-extrabold text-[14.5px] text-[#250842] flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-[#F10082]" />
+                <span>Weekly Earnings</span>
+              </div>
+              <span className="text-[11px] font-bold text-[#7200D7] bg-[#FCE5F4] px-2.5 py-0.5 rounded-full">
+                Tap bar to view day
+              </span>
             </div>
-            <WeeklyBarChart labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} />
+            <WeeklyBarChart
+              labels={weekDays.map((d) => d.label)}
+              values={weekDays.map((d) => d.amount)}
+            />
           </div>
         </div>
       </MobileShell>
@@ -2853,15 +2883,41 @@ export const FemaleScreensPart1: React.FC = () => {
   }
 
   if (screenId === 'F34') {
-    const list = creatorEarnings.entries.filter(
-      (e) => txFilter === 'All' || e.settlementStatus === txFilter
-    );
+    const activeService = (params.service as string) || 'All';
+    const serviceTabs = ['All', 'Chat', 'Audio', 'Video', 'Live', 'Group', 'Gift'] as const;
+    const list = creatorEarnings.entries.filter((e) => {
+      const matchesStatus = txFilter === 'All' || e.settlementStatus === txFilter;
+      const matchesService = activeService === 'All' || e.service === activeService;
+      return matchesStatus && matchesService;
+    });
+    const filteredTotal = Math.round(list.reduce((sum, e) => sum + (e.amountInr || 0), 0) * 100) / 100;
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="earnings" />}>
-        <MobileHeader title="Earning transactions" />
+        <MobileHeader title={activeService === 'All' ? 'Earning transactions' : `${activeService} earnings`} />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">All earning activity</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-xl text-[#301050]">
+                {activeService === 'All' ? 'All earning activity' : `${activeService} activity`}
+              </h2>
+              <span className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-extrabold tabular-nums">
+                ₹{filteredTotal.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {serviceTabs.map((svc) => (
+                <button
+                  key={svc}
+                  type="button"
+                  onClick={() => navigate('F34', svc === 'All' ? {} : { service: svc })}
+                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 cursor-pointer ${
+                    activeService === svc ? 'bg-[#301050] text-white' : 'bg-white border border-[#EED9F0] text-[#5E4E70]'
+                  }`}
+                >
+                  {svc}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-1.5">
               {(['All', 'Settled', 'Pending'] as const).map((f) => (
                 <button
@@ -2876,17 +2932,25 @@ export const FemaleScreensPart1: React.FC = () => {
                 </button>
               ))}
             </div>
-            {list.map((e) => (
-              <CardRow
-                key={e.id}
-                title={`${e.service} with ${e.counterpartyName}`}
-                subtitle={`+₹${e.amountInr} • ${e.settlementStatus}`}
-                icon={e.service[0]}
-                onClick={() => navigate('F35', { earningId: e.id })}
-              />
-            ))}
+            {list.length === 0 ? (
+              <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
+                No {activeService === 'All' ? '' : `${activeService.toLowerCase()} `}earnings yet • ₹0
+              </div>
+            ) : (
+              list.map((e) => (
+                <CardRow
+                  key={e.id}
+                  title={`${e.service} with ${e.counterpartyName}`}
+                  subtitle={`+₹${e.amountInr} • ${e.settlementStatus}`}
+                  icon={e.service[0]}
+                  onClick={() => navigate('F35', { earningId: e.id })}
+                />
+              ))
+            )}
           </div>
-          <PrimaryButton onClick={() => setTxFilter('All')}>Filter by date</PrimaryButton>
+          <PrimaryButton onClick={() => { setTxFilter('All'); navigate('F34', {}); }}>
+            Show all earnings
+          </PrimaryButton>
         </div>
       </MobileShell>
     );

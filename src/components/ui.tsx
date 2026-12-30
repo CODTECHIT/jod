@@ -564,25 +564,63 @@ export const FemaleBottomNav: React.FC<{ active: 'home' | 'requests' | 'live' | 
   );
 };
 
-export const WeeklyBarChart: React.FC<{ values?: number[]; labels?: string[]; height?: number }> = ({
-  values = [42, 65, 52, 84, 68, 96, 78],
+export const WeeklyBarChart: React.FC<{
+  values?: number[];
+  labels?: string[];
+  height?: number;
+  selectedIndex?: number;
+  onSelectIndex?: (idx: number) => void;
+}> = ({
+  values = [0, 0, 0, 0, 0, 0, 0],
   labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
-  height = 84,
+  height = 88,
+  selectedIndex,
+  onSelectIndex,
 }) => {
+  const [internalIdx, setInternalIdx] = React.useState(values.length - 1);
+  const activeIdx = selectedIndex ?? internalIdx;
   const max = Math.max(...values, 1);
+
   return (
-    <div className="flex items-end justify-between gap-2 pt-3" style={{ height: height + 26 }}>
-      {values.map((v, i) => (
-        <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
-          <div className="w-full flex justify-center items-end" style={{ height }}>
-            <div
-              className="w-full max-w-[20px] rounded-t-lg rounded-b-sm jod-gradient-vertical transition-all"
-              style={{ height: `${Math.max(18, Math.round((v / max) * 100))}%` }}
-            />
-          </div>
-          <span className="text-[11px] font-medium text-[#765C89]">{labels[i]}</span>
-        </div>
-      ))}
+    <div className="flex items-end justify-between gap-2 pt-6" style={{ height: height + 50 }}>
+      {values.map((v, i) => {
+        const isSelected = activeIdx === i;
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setInternalIdx(i);
+              onSelectIndex?.(i);
+            }}
+            className="flex-1 flex flex-col items-center gap-1.5 cursor-pointer group focus:outline-none"
+          >
+            <div className="w-full flex flex-col justify-end items-center relative" style={{ height }}>
+              {isSelected && (
+                <span className="mb-1 px-1.5 py-0.5 rounded-full bg-[#301050] text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shadow-xs">
+                  ₹{Math.round(v).toLocaleString('en-IN')}
+                </span>
+              )}
+              <div
+                className={`w-full max-w-[22px] rounded-t-lg rounded-b-sm transition-all ${
+                  isSelected
+                    ? 'jod-gradient shadow-[0_4px_12px_rgba(241,0,130,0.4)] scale-x-105'
+                    : 'jod-gradient-vertical opacity-70 group-hover:opacity-100'
+                }`}
+                style={{ height: `${v > 0 ? Math.max(16, Math.round((v / max) * 82)) : 10}%` }}
+              />
+            </div>
+            <span
+              className={`text-[11px] tabular-nums ${
+                isSelected ? 'font-extrabold text-[#F10082]' : 'font-medium text-[#765C89]'
+              }`}
+            >
+              {labels[i]}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 };
