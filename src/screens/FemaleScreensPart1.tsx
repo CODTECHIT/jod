@@ -591,9 +591,13 @@ export const FemaleScreensPart1: React.FC = () => {
     });
 
     const autoPromptFor = (svcType: string, name: string) => {
-      if (svcType.includes('video')) return `Hi ${name}, I'm free now! Shall we connect on a video call?`;
-      if (svcType.includes('audio')) return `Hi ${name}, I'm free now! Can we talk on an audio call?`;
-      return `Hi ${name}, I'm online now! Let's chat.`;
+      if (svcType.includes('video')) {
+        return `Hey ${name}! 😊 It was lovely talking earlier — free to catch up on a video call?`;
+      }
+      if (svcType.includes('audio')) {
+        return `Hi ${name}! ✨ Hope you're doing well — would you like to chat on an audio call again?`;
+      }
+      return `Hey ${name}! 😊 Hope your day is going great — let's catch up whenever you're free!`;
     };
 
     const creatorLangs = creator?.languages || [];
@@ -683,16 +687,16 @@ export const FemaleScreensPart1: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setConnectTab(tab.id)}
-                    className={`py-2 px-1 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                    className={`py-2 px-1 rounded-2xl text-[10.5px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(241,0,130,0.32)] scale-[1.01]'
                         : 'bg-white/75 text-[#4A1C70] hover:bg-white border border-transparent hover:border-[#EED9F0]'
                     }`}
                   >
                     <Icon className={`w-3 h-3 shrink-0 ${active ? 'text-white' : 'text-[#C600A8]'}`} />
-                    <span className="truncate">{tab.label}</span>
+                    <span>{tab.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold tabular-nums shrink-0 ${
+                      className={`px-1 py-0.5 rounded-full text-[9px] font-extrabold tabular-nums shrink-0 ${
                         active
                           ? 'bg-white/25 text-white'
                           : tab.badge
@@ -1215,18 +1219,18 @@ export const FemaleScreensPart1: React.FC = () => {
                       </div>
 
                       {/* Quick 1-Tap Invite Messages */}
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-col gap-1.5">
                         {[
-                          'Hi, can we chat?',
-                          'Can we talk on audio call?',
-                          'Can we talk on video call?',
+                          `Hey ${u.displayName}! 😊 Hope your day is going well — up for a friendly chat?`,
+                          `Hi ${u.displayName}! ✨ Would you like to connect for a relaxing audio call?`,
+                          `Hey ${u.displayName}! 🌸 Free for a quick video call to say hi?`,
                         ].map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             disabled={isSending}
                             onClick={() => void sendExploreMsg(u.id, u.displayName, preset)}
-                            className="px-2.5 py-1 rounded-full bg-[#FFF0F8] hover:bg-[#FCE5F4] border border-[#F2C6E3] text-[#7200D7] text-[10.5px] font-bold cursor-pointer disabled:opacity-60 transition"
+                            className="w-full text-left px-3 py-1.5 rounded-2xl bg-[#FFF0F8] hover:bg-[#FCE5F4] border border-[#F2C6E3] text-[#5B188A] text-[11px] font-semibold cursor-pointer disabled:opacity-60 transition"
                           >
                             {preset}
                           </button>
