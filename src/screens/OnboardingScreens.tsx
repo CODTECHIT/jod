@@ -1417,32 +1417,6 @@ export const OnboardingScreens: React.FC = () => {
                     <span>Stop Recording ({voiceSeconds}s)</span>
                   </button>
                 )}
-
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-[#EED9F0] text-xs font-bold text-[#7200D7] hover:bg-[#FFF5FA] cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Audio</span>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        setBusy(true);
-                        setVoicePreviewUrl(URL.createObjectURL(file));
-                        notify('Uploading voice recording...', 'info');
-                        const url = await uploadMedia(file, 'kyc', 'onboarding');
-                        setVoiceUrl(url);
-                        notify('Voice recording uploaded!', 'success');
-                      } catch (err: any) {
-                        notify(err?.message || 'Unable to upload audio', 'error');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                </label>
               </div>
 
               {(voicePreviewUrl || voiceUrl) && (
