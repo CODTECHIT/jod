@@ -630,7 +630,6 @@ async function startServer() {
       blockedUserIds: [],
     };
     s.users.unshift(newUser);
-    await generateOtp(`mobile:${newUser.id}`, newUser.email, 'verification');
     await generateOtp(`email:${newUser.id}`, newUser.email, 'verification');
     store.commit('state:updated', { type: 'user-registered', userId: newUser.id });
     const token = signToken({ userId: newUser.id, role: newUser.role });
@@ -648,7 +647,7 @@ async function startServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const ch = channel || 'mobile';
+    const ch = channel || 'email';
     await generateOtp(`${ch}:${user.id}`, user.email, 'verification');
     res.json({ ok: true, message: `Verification code sent to ${user.email}` });
   });
@@ -665,10 +664,11 @@ async function startServer() {
       res.status(400).json({ error: 'Please enter a valid 6-digit verification code.' });
       return;
     }
-    const ch = channel || 'mobile';
+    const ch = channel || 'email';
     let ok = await checkOtp(`${ch}:${user.id}`, code.trim());
-    if (!ok && ch === 'mobile') {
-      ok = await checkOtp(`email:${user.id}`, code.trim());
+    if (!ok) {
+      const fallbackChannel = ch === 'mobile' ? 'email' : 'mobile';
+      ok = await checkOtp(`${fallbackChannel}:${user.id}`, code.trim());
     }
     if (!ok) {
       res.status(400).json({ error: 'Incorrect or expired verification code.' });
