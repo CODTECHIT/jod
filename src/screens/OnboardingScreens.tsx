@@ -71,7 +71,6 @@ export const OnboardingScreens: React.FC = () => {
   const [idDocUrl, setIdDocUrl] = useState('');
   const [idDocPreviewUrl, setIdDocPreviewUrl] = useState('');
   const [kycDocType, setKycDocType] = useState<'Aadhaar Card' | 'PAN Card' | 'Passport' | 'Voter ID'>('Aadhaar Card');
-  const [payoutTab, setPayoutTab] = useState<'bank' | 'upi'>('bank');
   const [nickname, setNickname] = useState('');
   const [verifDob, setVerifDob] = useState('');
   const [verifLangs, setVerifLangs] = useState<string[]>([]);
@@ -1522,74 +1521,44 @@ export const OnboardingScreens: React.FC = () => {
               />
 
               <div className="pt-1 border-t border-[#F2DDF3] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#301050]">Payout Method</span>
-                  <div className="inline-flex rounded-full bg-[#F5EBF8] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setPayoutTab('bank')}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                        payoutTab === 'bank' ? 'jod-gradient text-white shadow-xs' : 'text-[#6B5082]'
-                      }`}
-                    >
-                      Bank Account
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPayoutTab('upi')}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                        payoutTab === 'upi' ? 'jod-gradient text-white shadow-xs' : 'text-[#6B5082]'
-                      }`}
-                    >
-                      UPI ID
-                    </button>
-                  </div>
-                </div>
-
-                {payoutTab === 'bank' ? (
-                  <div className="space-y-3">
-                    <FormInput
-                      label="Account Holder Name"
-                      placeholder="As per bank passbook & PAN"
-                      value={bankHolder}
-                      onChange={(e) => setBankHolder(e.target.value)}
-                    />
-                    <FormInput
-                      label="Bank Account Number"
-                      placeholder="9 to 18 digit account number"
-                      inputMode="numeric"
-                      maxLength={18}
-                      value={bankAcc}
-                      onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
-                    />
-                    <FormInput
-                      label="Confirm Account Number"
-                      placeholder="Re-enter bank account number"
-                      inputMode="numeric"
-                      maxLength={18}
-                      value={bankConfirm}
-                      onChange={(e) => setBankConfirm(e.target.value.replace(/\D/g, ''))}
-                    />
-                    <FormInput
-                      label="IFSC Code"
-                      placeholder="SBIN0001234"
-                      maxLength={11}
-                      value={bankIfsc}
-                      onChange={(e) => setBankIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                      helper="11-character bank IFSC code"
-                    />
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <FormInput
-                      label="UPI ID"
-                      placeholder="yourname@okaxis / 9876543210@ybl"
-                      value={bankUpi}
-                      onChange={(e) => setBankUpi(e.target.value.trim())}
-                      helper="Instant payouts via UPI (you can also add Bank Account)"
-                    />
-                  </div>
-                )}
+                <div className="text-xs font-bold text-[#301050]">Bank Account Details</div>
+                <FormInput
+                  label="Account Holder Name"
+                  placeholder="As per bank passbook & PAN"
+                  value={bankHolder}
+                  onChange={(e) => setBankHolder(e.target.value)}
+                />
+                <FormInput
+                  label="Bank Account Number"
+                  placeholder="9 to 18 digit account number"
+                  inputMode="numeric"
+                  maxLength={18}
+                  value={bankAcc}
+                  onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
+                />
+                <FormInput
+                  label="Confirm Account Number"
+                  placeholder="Re-enter bank account number"
+                  inputMode="numeric"
+                  maxLength={18}
+                  value={bankConfirm}
+                  onChange={(e) => setBankConfirm(e.target.value.replace(/\D/g, ''))}
+                />
+                <FormInput
+                  label="IFSC Code"
+                  placeholder="SBIN0001234"
+                  maxLength={11}
+                  value={bankIfsc}
+                  onChange={(e) => setBankIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  helper="11-character bank IFSC code"
+                />
+                <FormInput
+                  label="UPI ID (Optional)"
+                  placeholder="yourname@okaxis / 9876543210@ybl"
+                  value={bankUpi}
+                  onChange={(e) => setBankUpi(e.target.value.trim())}
+                  helper="Optional — for instant UPI payouts"
+                />
               </div>
             </div>
 
@@ -1634,28 +1603,25 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please enter a valid 10-character PAN number (e.g. ABCDE1234F).');
                   return;
                 }
-                if (payoutTab === 'bank') {
-                  if (!bankHolder.trim()) {
-                    setErrorMsg('Please enter the bank account holder name.');
-                    return;
-                  }
-                  if (bankAcc.trim().length < 9 || bankAcc.trim().length > 18) {
-                    setErrorMsg('Please enter a valid 9–18 digit bank account number.');
-                    return;
-                  }
-                  if (bankConfirm.trim() !== bankAcc.trim()) {
-                    setErrorMsg('Bank account numbers do not match.');
-                    return;
-                  }
-                  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.trim())) {
-                    setErrorMsg('Please enter a valid 11-character IFSC code (e.g. SBIN0001234).');
-                    return;
-                  }
-                } else {
-                  if (!/^[\w.-]+@[\w.-]+$/.test(bankUpi.trim())) {
-                    setErrorMsg('Please enter a valid UPI ID (e.g. name@okaxis).');
-                    return;
-                  }
+                if (!bankHolder.trim()) {
+                  setErrorMsg('Please enter the bank account holder name.');
+                  return;
+                }
+                if (bankAcc.trim().length < 9 || bankAcc.trim().length > 18) {
+                  setErrorMsg('Please enter a valid 9–18 digit bank account number.');
+                  return;
+                }
+                if (bankConfirm.trim() !== bankAcc.trim()) {
+                  setErrorMsg('Bank account numbers do not match.');
+                  return;
+                }
+                if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.trim())) {
+                  setErrorMsg('Please enter a valid 11-character IFSC code (e.g. SBIN0001234).');
+                  return;
+                }
+                if (bankUpi.trim() && !/^[\w.-]+@[\w.-]+$/.test(bankUpi.trim())) {
+                  setErrorMsg('Please enter a valid UPI ID (e.g. name@okaxis) or leave it blank.');
+                  return;
                 }
                 setBusy(true);
                 try {
