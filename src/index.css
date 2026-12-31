@@ -78,6 +78,24 @@
   box-shadow: 0 4px 14px rgba(241, 0, 130, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
+.jod-protected {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.jod-protected input,
+.jod-protected textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media print {
+  body {
+    display: none !important;
+  }
+}
+
 .jod-text-gradient {
   background: linear-gradient(90deg, #F10082 0%, #7200D7 100%);
   -webkit-background-clip: text;

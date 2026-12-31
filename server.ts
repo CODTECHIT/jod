@@ -1483,6 +1483,21 @@ async function startServer() {
     res.json({ conversation: conv, message: msg });
   });
 
+  app.post('/api/security/capture-attempt', requireAuth, (req: AuthedRequest, res) => {
+    const { screenId, method } = req.body as { screenId?: string; method?: string };
+    const s = store.getState();
+    const actor = s.users.find((u) => u.id === req.auth!.userId);
+    const label = actor ? `${actor.displayName} (${actor.jodId})` : req.auth!.userId;
+    store.addAudit(
+      label,
+      'Safety',
+      `Blocked capture/screenshot attempt (${method || 'shortcut'}) on ${screenId || 'protected screen'}`,
+      'Denied'
+    );
+    store.commit('state:updated', { type: 'security-capture-attempt' });
+    res.json({ ok: true });
+  });
+
   app.post('/api/chats/:conversationId/read', requireAuth, (req: AuthedRequest, res) => {
     const s = store.getState();
     const conv = s.conversations.find((c) => c.id === req.params.conversationId);

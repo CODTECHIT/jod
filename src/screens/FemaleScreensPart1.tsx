@@ -1496,11 +1496,19 @@ export const FemaleScreensPart1: React.FC = () => {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!chatText.trim() || !conv) return;
-                await api(`/api/chats/${conv.id}/messages`, {
-                  method: 'POST',
-                  body: JSON.stringify({ text: chatText }),
-                });
+                if (!chatText.trim()) return;
+                if (conv) {
+                  await api(`/api/chats/${conv.id}/messages`, {
+                    method: 'POST',
+                    body: JSON.stringify({ text: chatText }),
+                  });
+                } else if (params.maleId) {
+                  const res = await api<{ conversation: { id: string } }>('/api/female/explore/message', {
+                    method: 'POST',
+                    body: JSON.stringify({ maleId: params.maleId, text: chatText }),
+                  });
+                  navigate('F09', { conversationId: res.conversation.id, maleId: params.maleId });
+                }
                 setChatText('');
               }}
               className="flex items-center gap-2"

@@ -8,6 +8,7 @@ import { Grid, Search, X, ShieldCheck, Users, Sparkles, Compass } from 'lucide-r
 import { JodProvider, useJod } from './client/JodContext';
 import { CallProvider } from './client/CallContext';
 import { JodLogo, PolicyModal, ToastStack } from './components/ui';
+import { PrivacyShield } from './components/PrivacyShield';
 import { IncomingCallOverlay } from './components/IncomingCallOverlay';
 import { OnboardingScreens } from './screens/OnboardingScreens';
 import { MaleScreensPart1 } from './screens/MaleScreensPart1';
@@ -315,6 +316,7 @@ const JodWorkspace: React.FC = () => {
       </main>
 
       <IncomingCallOverlay />
+      <PrivacyShield />
       <PolicyModal policy={activePolicy} onClose={() => setActivePolicy(null)} />
       <ToastStack />
     </div>
