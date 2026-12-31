@@ -4,6 +4,8 @@ export type AdminRoleType = 'Super admin' | 'Moderator' | 'Finance' | 'Support' 
 
 export type VerificationStatus = 'Pending' | 'Approved' | 'Rejected';
 
+export type MembershipTier = 'Standard Member' | 'Gold Member' | 'Premium Member';
+
 export type AvailabilityStatus = 'Online' | 'Busy' | 'Offline';
 
 export type ServiceType =
@@ -90,6 +92,8 @@ export interface UserAccount {
   createdAt: string;
 
   // Male fields
+  membershipTier?: MembershipTier;
+  totalRechargedInr?: number;
   purchasedCoins: number;
   bonusCoins: number;
   freeAudioSeconds: number;

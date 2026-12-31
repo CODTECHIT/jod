@@ -652,12 +652,42 @@ export const MaleScreensPart2: React.FC = () => {
                   <span>Online</span>
                 </div>
                 <div className="mt-1.5">
-                  <div className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFE066] via-[#FFC837] to-[#FFB300] text-[#2D0A4E] text-[10.5px] font-extrabold shadow-[0_4px_12px_rgba(255,184,0,0.35)]">
-                    <span className="w-4 h-4 rounded-full bg-[#D97706]/25 flex items-center justify-center">
-                      <Crown className="w-2.5 h-2.5 fill-[#92400E] text-[#92400E]" />
-                    </span>
-                    <span>Premium Member</span>
-                  </div>
+                  {(() => {
+                    const totalRecharged = maleUser?.totalRechargedInr || 0;
+                    const tier =
+                      maleUser?.membershipTier ||
+                      (totalRecharged >= 1000 || (maleUser?.purchasedCoins || 0) >= 1000
+                        ? 'Premium Member'
+                        : totalRecharged > 0 || (maleUser?.purchasedCoins || 0) > 0
+                          ? 'Gold Member'
+                          : 'Standard Member');
+                    if (tier === 'Premium Member') {
+                      return (
+                        <div className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFE066] via-[#FFC837] to-[#FFB300] text-[#2D0A4E] text-[10.5px] font-extrabold shadow-[0_4px_12px_rgba(255,184,0,0.35)]">
+                          <span className="w-4 h-4 rounded-full bg-[#D97706]/25 flex items-center justify-center">
+                            <Crown className="w-2.5 h-2.5 fill-[#92400E] text-[#92400E]" />
+                          </span>
+                          <span>Premium Member</span>
+                        </div>
+                      );
+                    }
+                    if (tier === 'Gold Member') {
+                      return (
+                        <div className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FDE68A] to-[#F59E0B] text-[#451A03] text-[10.5px] font-extrabold shadow-sm">
+                          <span className="w-4 h-4 rounded-full bg-[#92400E]/15 flex items-center justify-center">
+                            <Crown className="w-2.5 h-2.5 text-[#92400E]" />
+                          </span>
+                          <span>Gold Member</span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 border border-white/30 text-white text-[10.5px] font-bold">
+                        <User className="w-3 h-3" />
+                        <span>Standard Member</span>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

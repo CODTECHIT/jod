@@ -1149,6 +1149,55 @@ export const AdminScreensPart1: React.FC = () => {
                   </div>
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="text-[#6B5082] font-semibold">Membership Tier</div>
+                    <span className="text-[11px] font-bold text-[#7200D7]">
+                      {viewingMale.membershipTier ||
+                        ((viewingMale.totalRechargedInr || 0) >= 1000 || viewingMale.purchasedCoins >= 1000
+                          ? 'Premium Member'
+                          : (viewingMale.totalRechargedInr || 0) > 0 || viewingMale.purchasedCoins > 0
+                            ? 'Gold Member'
+                            : 'Standard Member')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['Standard Member', 'Gold Member', 'Premium Member'] as const).map((tier) => {
+                      const currentTier =
+                        viewingMale.membershipTier ||
+                        ((viewingMale.totalRechargedInr || 0) >= 1000 || viewingMale.purchasedCoins >= 1000
+                          ? 'Premium Member'
+                          : (viewingMale.totalRechargedInr || 0) > 0 || viewingMale.purchasedCoins > 0
+                            ? 'Gold Member'
+                            : 'Standard Member');
+                      const active = currentTier === tier;
+                      return (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api(`/api/admin/users/${viewingMale.id}/membership`, {
+                                method: 'PUT',
+                                body: JSON.stringify({ membershipTier: tier }),
+                              });
+                              notify(`Updated ${viewingMale.displayName} to ${tier}`, 'success');
+                            } catch (err: any) {
+                              notify(err?.message || 'Unable to update membership tier', 'error');
+                            }
+                          }}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                            active
+                              ? 'bg-gradient-to-r from-[#FF0084] to-[#7200D7] text-white'
+                              : 'bg-white border border-[#EED9F0] text-[#52356B]'
+                          }`}
+                        >
+                          {tier}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Registered On</div>
                   <div className="text-[#250842] font-bold mt-0.5">{viewingMale.createdAt}</div>
                 </div>
@@ -1223,6 +1272,16 @@ export const AdminScreensPart1: React.FC = () => {
     const cards = [
       { label: 'JOD ID', val: u.jodId },
       { label: 'Name', val: u.name },
+      {
+        label: 'Membership Tier',
+        val:
+          u.membershipTier ||
+          ((u.totalRechargedInr || 0) >= 1000 || u.purchasedCoins >= 1000
+            ? 'Premium Member'
+            : (u.totalRechargedInr || 0) > 0 || u.purchasedCoins > 0
+              ? 'Gold Member'
+              : 'Standard Member'),
+      },
       { label: 'Contact', val: u.mobileVerified ? 'Verified / masked' : 'Pending verification' },
       { label: 'Balance', val: `${Math.floor(u.purchasedCoins + u.bonusCoins).toLocaleString('en-IN')} coins` },
       { label: 'Registration', val: u.createdAt },

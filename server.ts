@@ -586,6 +586,8 @@ async function startServer() {
       ageConsentAccepted: false,
       status: role === 'female' ? 'Pending' : 'Active',
       createdAt: formatShortDate(),
+      membershipTier: role === 'male' ? 'Standard Member' : undefined,
+      totalRechargedInr: 0,
       purchasedCoins: 0,
       bonusCoins: role === 'male' ? 50 : 0,
       freeAudioSeconds: role === 'male' ? 180 : 0,
@@ -1699,6 +1701,12 @@ async function startServer() {
 
     user.purchasedCoins += pkg.coins;
     user.bonusCoins += pkg.bonusCoins;
+    user.totalRechargedInr = (user.totalRechargedInr || 0) + pkg.priceInr;
+    if (user.totalRechargedInr >= 1000) {
+      user.membershipTier = 'Premium Member';
+    } else if (user.membershipTier !== 'Premium Member') {
+      user.membershipTier = 'Gold Member';
+    }
     const pay = {
       id: `pay-${rcNum}`,
       code,
@@ -3189,6 +3197,25 @@ async function startServer() {
     target.languages = normalized;
     store.addAudit(getAdminActor(req), 'Users', `Updated languages for ${target.displayName} (${normalized.join(', ')})`);
     store.commit('state:updated', { type: 'user-languages-updated', userId: target.id });
+    res.json({ user: store.sanitizeUser(target) });
+  });
+
+  app.put('/api/admin/users/:id/membership', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const { membershipTier } = req.body as { membershipTier?: string };
+    const allowed = ['Standard Member', 'Gold Member', 'Premium Member'] as const;
+    if (!membershipTier || !(allowed as readonly string[]).includes(membershipTier)) {
+      res.status(400).json({ error: 'Invalid membership tier.' });
+      return;
+    }
+    target.membershipTier = membershipTier as (typeof allowed)[number];
+    store.addAudit(getAdminActor(req), 'Users', `Updated membership tier for ${target.displayName} to ${membershipTier}`);
+    store.commit('state:updated', { type: 'user-membership-updated', userId: target.id });
     res.json({ user: store.sanitizeUser(target) });
   });
 
