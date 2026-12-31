@@ -78,6 +78,9 @@ export const OnboardingScreens: React.FC = () => {
   const [voiceSeconds, setVoiceSeconds] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
+  const [selfieCamOpen, setSelfieCamOpen] = useState(false);
+  const selfieVideoRef = useRef<HTMLVideoElement | null>(null);
+  const selfieStreamRef = useRef<MediaStream | null>(null);
   const [bankHolder, setBankHolder] = useState('');
   const [bankAcc, setBankAcc] = useState('');
   const [bankConfirm, setBankConfirm] = useState('');
@@ -151,6 +154,29 @@ export const OnboardingScreens: React.FC = () => {
     const t = setInterval(() => setVoiceSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [isRecordingVoice]);
+
+  const stopSelfieCamera = () => {
+    if (selfieStreamRef.current) {
+      selfieStreamRef.current.getTracks().forEach((t) => t.stop());
+      selfieStreamRef.current = null;
+    }
+    setSelfieCamOpen(false);
+  };
+
+  useEffect(() => {
+    if (selfieCamOpen && selfieVideoRef.current && selfieStreamRef.current) {
+      selfieVideoRef.current.srcObject = selfieStreamRef.current;
+      selfieVideoRef.current.play().catch(() => {});
+    }
+  }, [selfieCamOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (selfieStreamRef.current) {
+        selfieStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, [screenId]);
 
   useEffect(() => {
     setErrorMsg('');
@@ -1226,44 +1252,125 @@ export const OnboardingScreens: React.FC = () => {
               />
             </div>
 
-            {/* Take Selfie */}
-            <label className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-6 px-4 flex flex-col items-center justify-center hover:border-[#F10082] transition cursor-pointer">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-2.5 overflow-hidden">
-                {selfieUrl ? (
-                  <img src={withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
-                ) : selfieCaptured ? (
-                  <CheckCircle2 className="w-10 h-10 text-[#117349]" />
-                ) : (
-                  <Camera className="w-9 h-9" />
-                )}
+            {/* Take Selfie (Direct Front Camera) */}
+            {selfieCamOpen ? (
+              <div className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                    Front Camera Active
+                  </span>
+                  <button
+                    type="button"
+                    onClick={stopSelfieCamera}
+                    className="text-xs font-bold text-[#6B5082] hover:text-[#F10082] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4] max-h-72 mx-auto">
+                  <video
+                    ref={selfieVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover scale-x-[-1]"
+                  />
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const video = selfieVideoRef.current;
+                      if (!video || !video.videoWidth || !video.videoHeight) {
+                        notify('Camera is still initializing, please wait a moment.', 'info');
+                        return;
+                      }
+                      const canvas = document.createElement('canvas');
+                      canvas.width = video.videoWidth;
+                      canvas.height = video.videoHeight;
+                      const ctx = canvas.getContext('2d');
+                      if (ctx) {
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                      }
+                      canvas.toBlob(
+                        async (blob) => {
+                          if (!blob) {
+                            notify('Unable to capture photo. Please try again.', 'error');
+                            return;
+                          }
+                          stopSelfieCamera();
+                          const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' });
+                          try {
+                            setBusy(true);
+                            notify('Uploading selfie...', 'info');
+                            const url = await uploadMedia(file, 'kyc', 'onboarding');
+                            setSelfieUrl(url);
+                            setSelfieCaptured(true);
+                            notify('Selfie uploaded!', 'success');
+                          } catch (err: any) {
+                            notify(err?.message || 'Unable to upload selfie', 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        },
+                        'image/jpeg',
+                        0.92
+                      );
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full jod-gradient text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-60"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>Capture Selfie</span>
+                  </button>
+                </div>
               </div>
-              <span className="font-bold text-sm text-[#F10082]">
-                {selfieUrl ? 'Selfie uploaded ✓ (Tap to retake)' : 'Take selfie'}
-              </span>
-              <span className="text-[11px] text-[#6B5082] mt-0.5">Clear front-facing photo for admin verification</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="user"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  try {
-                    setBusy(true);
-                    notify('Uploading selfie...', 'info');
-                    const url = await uploadMedia(file, 'kyc', 'onboarding');
-                    setSelfieUrl(url);
-                    setSelfieCaptured(true);
-                    notify('Selfie uploaded!', 'success');
-                  } catch (err: any) {
-                    notify(err?.message || 'Unable to upload selfie', 'error');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              />
-            </label>
+            ) : (
+              <div className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-6 px-4 flex flex-col items-center justify-center">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    try {
+                      if (!navigator.mediaDevices?.getUserMedia) {
+                        notify('Camera access is not supported in this browser.', 'error');
+                        return;
+                      }
+                      let stream: MediaStream;
+                      try {
+                        stream = await navigator.mediaDevices.getUserMedia({
+                          video: { facingMode: { ideal: 'user' } },
+                          audio: false,
+                        });
+                      } catch {
+                        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                      }
+                      selfieStreamRef.current = stream;
+                      setSelfieCamOpen(true);
+                    } catch (err: any) {
+                      notify(err?.message || 'Camera permission denied. Please allow camera access.', 'error');
+                    }
+                  }}
+                  className="flex flex-col items-center justify-center cursor-pointer group"
+                >
+                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-2.5 overflow-hidden group-hover:scale-105 transition">
+                    {selfieUrl ? (
+                      <img src={withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
+                    ) : selfieCaptured ? (
+                      <CheckCircle2 className="w-10 h-10 text-[#117349]" />
+                    ) : (
+                      <Camera className="w-9 h-9" />
+                    )}
+                  </div>
+                  <span className="font-bold text-sm text-[#F10082]">
+                    {selfieUrl ? 'Selfie uploaded ✓ (Tap to retake)' : 'Take selfie'}
+                  </span>
+                  <span className="text-[11px] text-[#6B5082] mt-0.5">
+                    Opens front camera directly for live verification
+                  </span>
+                </button>
+              </div>
+            )}
 
             {/* Voice Verification */}
             <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
