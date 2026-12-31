@@ -69,6 +69,9 @@ export const OnboardingScreens: React.FC = () => {
   const [selfiePreviewUrl, setSelfiePreviewUrl] = useState('');
   const [idUploaded, setIdUploaded] = useState(false);
   const [idDocUrl, setIdDocUrl] = useState('');
+  const [idDocPreviewUrl, setIdDocPreviewUrl] = useState('');
+  const [kycDocType, setKycDocType] = useState<'Aadhaar Card' | 'PAN Card' | 'Passport' | 'Voter ID'>('Aadhaar Card');
+  const [payoutTab, setPayoutTab] = useState<'bank' | 'upi'>('bank');
   const [nickname, setNickname] = useState('');
   const [verifDob, setVerifDob] = useState('');
   const [verifLangs, setVerifLangs] = useState<string[]>([]);
@@ -1415,6 +1418,32 @@ export const OnboardingScreens: React.FC = () => {
                     <span>Stop Recording ({voiceSeconds}s)</span>
                   </button>
                 )}
+
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-[#EED9F0] text-xs font-bold text-[#7200D7] hover:bg-[#FFF5FA] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload Audio</span>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setBusy(true);
+                        setVoicePreviewUrl(URL.createObjectURL(file));
+                        notify('Uploading voice recording...', 'info');
+                        const url = await uploadMedia(file, 'kyc', 'onboarding');
+                        setVoiceUrl(url);
+                        notify('Voice recording uploaded!', 'success');
+                      } catch (err: any) {
+                        notify(err?.message || 'Unable to upload audio', 'error');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                </label>
               </div>
 
               {(voicePreviewUrl || voiceUrl) && (
@@ -1422,20 +1451,43 @@ export const OnboardingScreens: React.FC = () => {
               )}
             </div>
 
-            {/* KYC, PAN, Bank & UPI */}
-            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
-                KYC &amp; Payout Details
+            {/* KYC & Payout Details */}
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                  KYC &amp; Payout Details
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#7200D7]">
+                  100% Encrypted
+                </span>
               </div>
 
-              <label className="w-full text-left bg-[#FFF8FD] border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
-                <div>
-                  <div className="text-xs font-bold text-[#250842]">KYC Identity Document</div>
-                  <div className="text-xs text-[#6B5082] mt-0.5">
-                    {idUploaded || idDocUrl ? 'Government ID uploaded ✓' : 'Upload Aadhaar / PAN Card / Passport'}
+              <SelectInput
+                label="Government ID Type"
+                value={kycDocType}
+                onChange={(e) => setKycDocType(e.target.value as typeof kycDocType)}
+                options={['Aadhaar Card', 'PAN Card', 'Passport', 'Voter ID']}
+              />
+
+              <label className="w-full text-left bg-[#FFF8FD] border border-dashed border-[#D7B6EF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:border-[#F10082] transition">
+                <div className="flex items-center gap-3 min-w-0">
+                  {idDocPreviewUrl || idDocUrl ? (
+                    <img
+                      src={idDocPreviewUrl || withToken(idDocUrl)}
+                      alt="KYC Preview"
+                      className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0] shrink-0"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#250842] truncate">
+                      {idUploaded || idDocUrl ? `${kycDocType} uploaded ✓` : `Upload ${kycDocType}`}
+                    </div>
+                    <div className="text-[11px] text-[#6B5082] mt-0.5">
+                      {idUploaded || idDocUrl ? 'Tap to replace document photo' : 'Clear front photo (JPG / PNG)'}
+                    </div>
                   </div>
                 </div>
-                <Upload className="w-4 h-4 text-[#7200D7]" />
+                <Upload className="w-4 h-4 text-[#7200D7] shrink-0" />
                 <input
                   type="file"
                   accept="image/*"
@@ -1443,13 +1495,14 @@ export const OnboardingScreens: React.FC = () => {
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
+                    setIdDocPreviewUrl(URL.createObjectURL(file));
                     try {
                       setBusy(true);
-                      notify('Uploading KYC document...', 'info');
+                      notify(`Uploading ${kycDocType}...`, 'info');
                       const url = await uploadMedia(file, 'kyc', 'onboarding');
                       setIdDocUrl(url);
                       setIdUploaded(true);
-                      notify('KYC document uploaded!', 'success');
+                      notify(`${kycDocType} uploaded!`, 'success');
                     } catch (err: any) {
                       notify(err?.message || 'Unable to upload document', 'error');
                     } finally {
@@ -1462,27 +1515,82 @@ export const OnboardingScreens: React.FC = () => {
               <FormInput
                 label="PAN Number"
                 placeholder="ABCDE1234F"
+                maxLength={10}
                 value={panNumber}
-                onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                onChange={(e) => setPanNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                helper="10-character PAN (e.g. ABCDE1234F) for TDS & creator payouts"
               />
-              <FormInput
-                label="Bank Account Number"
-                placeholder="Enter bank account number"
-                value={bankAcc}
-                onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
-              />
-              <FormInput
-                label="IFSC Code"
-                placeholder="SBIN0001234"
-                value={bankIfsc}
-                onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-              />
-              <FormInput
-                label="UPI ID"
-                placeholder="name@upi"
-                value={bankUpi}
-                onChange={(e) => setBankUpi(e.target.value)}
-              />
+
+              <div className="pt-1 border-t border-[#F2DDF3] space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#301050]">Payout Method</span>
+                  <div className="inline-flex rounded-full bg-[#F5EBF8] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPayoutTab('bank')}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                        payoutTab === 'bank' ? 'jod-gradient text-white shadow-xs' : 'text-[#6B5082]'
+                      }`}
+                    >
+                      Bank Account
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPayoutTab('upi')}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                        payoutTab === 'upi' ? 'jod-gradient text-white shadow-xs' : 'text-[#6B5082]'
+                      }`}
+                    >
+                      UPI ID
+                    </button>
+                  </div>
+                </div>
+
+                {payoutTab === 'bank' ? (
+                  <div className="space-y-3">
+                    <FormInput
+                      label="Account Holder Name"
+                      placeholder="As per bank passbook & PAN"
+                      value={bankHolder}
+                      onChange={(e) => setBankHolder(e.target.value)}
+                    />
+                    <FormInput
+                      label="Bank Account Number"
+                      placeholder="9 to 18 digit account number"
+                      inputMode="numeric"
+                      maxLength={18}
+                      value={bankAcc}
+                      onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
+                    />
+                    <FormInput
+                      label="Confirm Account Number"
+                      placeholder="Re-enter bank account number"
+                      inputMode="numeric"
+                      maxLength={18}
+                      value={bankConfirm}
+                      onChange={(e) => setBankConfirm(e.target.value.replace(/\D/g, ''))}
+                    />
+                    <FormInput
+                      label="IFSC Code"
+                      placeholder="SBIN0001234"
+                      maxLength={11}
+                      value={bankIfsc}
+                      onChange={(e) => setBankIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                      helper="11-character bank IFSC code"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <FormInput
+                      label="UPI ID"
+                      placeholder="yourname@okaxis / 9876543210@ybl"
+                      value={bankUpi}
+                      onChange={(e) => setBankUpi(e.target.value.trim())}
+                      helper="Instant payouts via UPI (you can also add Bank Account)"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {errorMsg && (
@@ -1522,13 +1630,32 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please upload your KYC identity document.');
                   return;
                 }
-                if (!panNumber.trim() || panNumber.trim().length < 10) {
-                  setErrorMsg('Please enter a valid 10-character PAN number.');
+                if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panNumber.trim())) {
+                  setErrorMsg('Please enter a valid 10-character PAN number (e.g. ABCDE1234F).');
                   return;
                 }
-                if (!bankAcc.trim() && !bankUpi.trim()) {
-                  setErrorMsg('Please enter your Bank account number or UPI ID.');
-                  return;
+                if (payoutTab === 'bank') {
+                  if (!bankHolder.trim()) {
+                    setErrorMsg('Please enter the bank account holder name.');
+                    return;
+                  }
+                  if (bankAcc.trim().length < 9 || bankAcc.trim().length > 18) {
+                    setErrorMsg('Please enter a valid 9–18 digit bank account number.');
+                    return;
+                  }
+                  if (bankConfirm.trim() !== bankAcc.trim()) {
+                    setErrorMsg('Bank account numbers do not match.');
+                    return;
+                  }
+                  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.trim())) {
+                    setErrorMsg('Please enter a valid 11-character IFSC code (e.g. SBIN0001234).');
+                    return;
+                  }
+                } else {
+                  if (!/^[\w.-]+@[\w.-]+$/.test(bankUpi.trim())) {
+                    setErrorMsg('Please enter a valid UPI ID (e.g. name@okaxis).');
+                    return;
+                  }
                 }
                 setBusy(true);
                 try {
@@ -1545,9 +1672,9 @@ export const OnboardingScreens: React.FC = () => {
                       voicePromptText: voiceParagraph,
                       panNumber: panNumber.trim().toUpperCase(),
                       bankAccountNumber: bankAcc.trim(),
-                      ifsc: bankIfsc.trim().toUpperCase() || 'SBIN0000001',
+                      ifsc: bankIfsc.trim().toUpperCase() || undefined,
                       upiId: bankUpi.trim(),
-                      accountHolder: activeFemaleApplicant?.name || nickname.trim(),
+                      accountHolder: bankHolder.trim() || activeFemaleApplicant?.name || nickname.trim(),
                     }),
                   });
                   await refreshState();
