@@ -603,8 +603,9 @@ export const FemaleScreensPart1: React.FC = () => {
 
     const creatorLangs = creator?.languages || [];
     const exploreUsers = (db?.users || []).filter((u) => {
-      if (u.role !== 'male' || u.status !== 'Active' || u.availabilityStatus !== 'Online') return false;
-      if (creatorLangs.length > 0 && !languagesOverlap(u.languages, creatorLangs)) return false;
+      if (u.role !== 'male' || u.status !== 'Active') return false;
+      if (u.availabilityStatus !== 'Online' || u.availability?.online === false) return false;
+      if (creatorLangs.length === 0 || !languagesOverlap(u.languages, creatorLangs)) return false;
       if (exploreLang !== 'All' && !languagesOverlap(u.languages, [exploreLang])) return false;
       return true;
     });

@@ -857,7 +857,9 @@ class JodPgStore {
             (myConvs.some((c) => c.maleId === u.id) ||
               (u.favourites || []).includes(uid) ||
               (u.availabilityStatus === 'Online' &&
-                (femaleLangs.length === 0 || languagesOverlap(u.languages, femaleLangs)))))
+                u.availability?.online !== false &&
+                femaleLangs.length > 0 &&
+                languagesOverlap(u.languages, femaleLangs))))
       )
       .map((u) => (u.id === uid ? this.sanitizeUser(u) : this.sanitizePublicCreator(u)));
 
