@@ -69,9 +69,9 @@ export const FemaleScreensPart1: React.FC = () => {
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
   const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history' | 'explore'>('requests');
   const [exploreLang, setExploreLang] = useState<string>('All');
-  const [exploreCustomMsg, setExploreCustomMsg] = useState<Record<string, string>>({});
+  const [expandedExploreId, setExpandedExploreId] = useState<string | null>(null);
+  const [selectedExploreMsg, setSelectedExploreMsg] = useState<Record<string, string>>({});
   const [sendingExploreId, setSendingExploreId] = useState<string | null>(null);
-  const [sentExploreConvs, setSentExploreConvs] = useState<Record<string, string>>({});
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [notifiedReqIds, setNotifiedReqIds] = useState<string[]>([]);
@@ -613,12 +613,11 @@ export const FemaleScreensPart1: React.FC = () => {
       if (!clean) return;
       setSendingExploreId(maleId);
       try {
-        const res = await api<{ conversation: { id: string } }>('/api/female/explore/message', {
+        await api('/api/female/explore/message', {
           method: 'POST',
           body: JSON.stringify({ maleId, text: clean }),
         });
-        setSentExploreConvs((prev) => ({ ...prev, [maleId]: res.conversation.id }));
-        setExploreCustomMsg((prev) => ({ ...prev, [maleId]: '' }));
+        setExpandedExploreId(null);
         notify(`Message sent to ${maleName}!`, 'success');
       } catch (err: any) {
         notify(err?.message || 'Unable to send message', 'error');
@@ -1185,16 +1184,26 @@ export const FemaleScreensPart1: React.FC = () => {
                 </div>
 
                 {exploreUsers.map((u) => {
-                  const existingConv = myConvs.find((c) => c.maleId === u.id);
-                  const sentConvId = sentExploreConvs[u.id] || existingConv?.id;
+                  const isExpanded = expandedExploreId === u.id;
                   const isSending = sendingExploreId === u.id;
-                  const customVal = exploreCustomMsg[u.id] || '';
+                  const presets = [
+                    `Hey ${u.displayName}! 😊 Hope your day is going well — up for a friendly chat?`,
+                    `Hi ${u.displayName}! ✨ Would you like to connect for a relaxing audio call?`,
+                    `Hey ${u.displayName}! 🌸 Free for a quick video call to say hi?`,
+                  ];
+                  const selectedMsg = selectedExploreMsg[u.id] || presets[0];
                   return (
                     <div
                       key={u.id}
-                      className="bg-white/95 border border-[#EED9F0] rounded-3xl p-3.5 shadow-[0_6px_18px_rgba(48,16,80,0.06)] space-y-2.5"
+                      className={`bg-white/95 border rounded-3xl p-3.5 shadow-[0_6px_18px_rgba(48,16,80,0.06)] transition ${
+                        isExpanded ? 'border-[#F10082] ring-1 ring-[#F10082]/20 space-y-3' : 'border-[#EED9F0] hover:border-[#F10082]/60'
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedExploreId(isExpanded ? null : u.id)}
+                        className="w-full flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                      >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="relative shrink-0">
                             <img
@@ -1216,54 +1225,48 @@ export const FemaleScreensPart1: React.FC = () => {
                         <span className="shrink-0 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#117349] text-[10px] font-extrabold">
                           ● Online
                         </span>
-                      </div>
+                      </button>
 
-                      {/* Quick 1-Tap Invite Messages */}
-                      <div className="flex flex-col gap-1.5">
-                        {[
-                          `Hey ${u.displayName}! 😊 Hope your day is going well — up for a friendly chat?`,
-                          `Hi ${u.displayName}! ✨ Would you like to connect for a relaxing audio call?`,
-                          `Hey ${u.displayName}! 🌸 Free for a quick video call to say hi?`,
-                        ].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            disabled={isSending}
-                            onClick={() => void sendExploreMsg(u.id, u.displayName, preset)}
-                            className="w-full text-left px-3 py-1.5 rounded-2xl bg-[#FFF0F8] hover:bg-[#FCE5F4] border border-[#F2C6E3] text-[#5B188A] text-[11px] font-semibold cursor-pointer disabled:opacity-60 transition"
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Custom Message Input + Open Chat */}
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={customVal}
-                          onChange={(e) => setExploreCustomMsg((prev) => ({ ...prev, [u.id]: e.target.value }))}
-                          placeholder="Write a message..."
-                          className="flex-1 bg-[#FDF8FC] border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-full px-3.5 py-1.5 text-xs text-[#301050]"
-                        />
-                        <button
-                          type="button"
-                          disabled={isSending || !customVal.trim()}
-                          onClick={() => void sendExploreMsg(u.id, u.displayName, customVal)}
-                          className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-50"
-                        >
-                          {isSending ? '...' : 'Send'}
-                        </button>
-                        {sentConvId && (
-                          <button
-                            type="button"
-                            onClick={() => navigate('F09', { conversationId: sentConvId, maleId: u.id })}
-                            className="px-3 py-1.5 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[11px] font-bold cursor-pointer"
-                          >
-                            Chat
-                          </button>
-                        )}
-                      </div>
+                      {isExpanded && (
+                        <div className="pt-2 border-t border-[#F4E6F7] space-y-2.5">
+                          <div className="text-[11px] font-bold text-[#7200D7]">
+                            Select a message to send to {u.displayName}:
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            {presets.map((preset) => {
+                              const isChosen = selectedMsg === preset;
+                              return (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  disabled={isSending}
+                                  onClick={() =>
+                                    setSelectedExploreMsg((prev) => ({ ...prev, [u.id]: preset }))
+                                  }
+                                  className={`w-full text-left px-3 py-2 rounded-2xl border text-[11px] font-semibold cursor-pointer transition ${
+                                    isChosen
+                                      ? 'bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white border-transparent shadow-sm'
+                                      : 'bg-[#FFF5FA] hover:bg-[#FCE5F4] border-[#F2C6E3] text-[#5B188A]'
+                                  }`}
+                                >
+                                  {preset}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              disabled={isSending || !selectedMsg}
+                              onClick={() => void sendExploreMsg(u.id, u.displayName, selectedMsg)}
+                              className="px-5 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-xs font-extrabold shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>{isSending ? 'Sending...' : 'Send'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
