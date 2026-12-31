@@ -383,6 +383,24 @@ export const AdminScreensPart2: React.FC = () => {
     );
   }
 
+  const getWithdrawalBankDetails = (wd: typeof db.withdrawals[number]) => {
+    const creator = db.users.find((u) => u.id === wd.creatorId) ?? null;
+    const bank =
+      db.bankAccounts.find((b) => b.userId === wd.creatorId && b.isPrimary) ||
+      db.bankAccounts.find((b) => b.userId === wd.creatorId) ||
+      null;
+    return {
+      creator,
+      bank,
+      accountHolder: wd.accountHolder || bank?.accountHolder || creator?.name || wd.creatorName,
+      bankName: wd.bankName || bank?.bankName || 'Primary Bank',
+      accountNumber: wd.accountNumber || creator?.bankAccountNumber || bank?.accountNumberMasked || wd.bankLabel,
+      ifsc: wd.ifsc || bank?.ifsc || '—',
+      upiId: wd.upiId || bank?.upiId || creator?.upiId || '—',
+      panNumber: wd.panNumber || creator?.panNumber || '—',
+    };
+  };
+
   // A43 • Withdrawal queue
   if (screenId === 'A43') {
     const WITHDRAWAL_LINKS = [
@@ -392,20 +410,14 @@ export const AdminScreensPart2: React.FC = () => {
     const reviewingWd = reviewingWithdrawalId
       ? db.withdrawals.find((w) => w.id === reviewingWithdrawalId) ?? null
       : null;
-    const reviewingCreator = reviewingWd
-      ? db.users.find((u) => u.id === reviewingWd.creatorId) ?? null
-      : null;
-    const reviewingBank = reviewingWd
-      ? db.bankAccounts.find((b) => b.userId === reviewingWd.creatorId && b.isPrimary) ||
-        db.bankAccounts.find((b) => b.userId === reviewingWd.creatorId) ||
-        null
-      : null;
+    const reviewingDetails = reviewingWd ? getWithdrawalBankDetails(reviewingWd) : null;
+    const reviewingCreator = reviewingDetails?.creator ?? null;
 
     return (
       <AdminLayout
         section="Finance"
         title="Withdrawal queue"
-        subtitle="Manage creator withdrawal requests"
+        subtitle="Manage creator withdrawal requests and view bank payout details"
         subLinks={WITHDRAWAL_LINKS}
       >
         <AdminDataTable
@@ -415,6 +427,22 @@ export const AdminScreensPart2: React.FC = () => {
             { key: 'code', label: 'Request', render: (w) => <span className="font-semibold">{w.code}</span> },
             { key: 'creator', label: 'Creator', render: (w) => <span className="font-bold text-[#250842]">{w.creatorName}</span> },
             { key: 'amt', label: 'Amount', render: (w) => <span className="font-bold tabular-nums">{formatInr(w.amountInr)}</span> },
+            {
+              key: 'bank',
+              label: 'Bank Details',
+              render: (w) => {
+                const bd = getWithdrawalBankDetails(w);
+                return (
+                  <div className="text-[11px] leading-snug">
+                    <div className="font-bold text-[#250842]">{bd.accountHolder}</div>
+                    <div className="text-[#6B5082]">
+                      A/C: <span className="font-semibold text-[#301050]">{bd.accountNumber}</span> • IFSC: {bd.ifsc}
+                    </div>
+                    {bd.upiId !== '—' && <div className="text-[#7200D7] font-semibold">UPI: {bd.upiId}</div>}
+                  </div>
+                );
+              },
+            },
             { key: 'req', label: 'Requested Time', render: (w) => w.requestedAt },
             {
               key: 'action',
@@ -498,36 +526,37 @@ export const AdminScreensPart2: React.FC = () => {
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Account Holder</div>
                   <div className="text-[#250842] font-bold mt-0.5">
-                    {reviewingBank?.accountHolder || reviewingCreator?.name || reviewingWd.creatorName}
+                    {reviewingDetails?.accountHolder || reviewingWd.creatorName}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Bank Name</div>
                   <div className="text-[#250842] font-bold mt-0.5">
-                    {reviewingBank?.bankName || reviewingWd.bankLabel}
+                    {reviewingDetails?.bankName || reviewingWd.bankLabel}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Account Number</div>
-                  <div className="text-[#250842] font-bold mt-0.5">
-                    {reviewingBank?.accountNumberMasked || reviewingWd.bankLabel}
+                  <div className="text-[#250842] font-bold mt-0.5 break-all">
+                    {reviewingDetails?.accountNumber || reviewingWd.bankLabel}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">IFSC Code</div>
                   <div className="text-[#250842] font-bold mt-0.5">
-                    {reviewingBank?.ifsc || '—'}
+                    {reviewingDetails?.ifsc || '—'}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">UPI ID</div>
-                  <div className="text-[#250842] font-bold mt-0.5">
-                    {reviewingBank?.upiId || '—'}
+                  <div className="text-[#250842] font-bold mt-0.5 break-all">
+                    {reviewingDetails?.upiId || '—'}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Bank Verification</div>
-                  <div className="mt-0.5">
+                  <div className="text-[#6B5082] font-semibold">PAN Number &amp; Bank Status</div>
+                  <div className="text-[#250842] font-bold mt-0.5 flex items-center gap-2">
+                    <span>{reviewingDetails?.panNumber || '—'}</span>
                     <StatusText status={reviewingWd.bankVerified ? 'Verified' : 'Pending'} />
                   </div>
                 </div>
@@ -596,12 +625,18 @@ export const AdminScreensPart2: React.FC = () => {
       }
     };
 
+    const bd = getWithdrawalBankDetails(wd);
     const cards = [
       { label: 'Request', val: wd.code },
       { label: 'Creator', val: wd.creatorName },
       { label: 'Amount', val: formatInr(wd.amountInr) },
       { label: 'Available balance', val: formatInr(creator?.availableEarnings || 0) },
-      { label: 'Bank', val: wd.bankLabel },
+      { label: 'Account Holder', val: bd.accountHolder },
+      { label: 'Bank Name', val: bd.bankName },
+      { label: 'Account Number', val: bd.accountNumber },
+      { label: 'IFSC Code', val: bd.ifsc },
+      { label: 'UPI ID', val: bd.upiId },
+      { label: 'PAN Number', val: bd.panNumber },
       { label: 'Identity', val: creator?.verificationStatus === 'Approved' ? 'Verified' : 'Pending' },
       { label: 'Risk check', val: 'Passed' },
     ];
@@ -689,10 +724,20 @@ export const AdminScreensPart2: React.FC = () => {
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
-            <FormInput label="Request ID" value={wd.code} readOnly />
-            <FormInput label="Amount" value={formatInr(wd.amountInr)} readOnly />
-            <FormInput label="Payee" value={wd.creatorName} readOnly />
-            <FormInput label="Bank" value={wd.bankLabel} readOnly />
+            {(() => {
+              const bd = getWithdrawalBankDetails(wd);
+              return (
+                <>
+                  <FormInput label="Request ID" value={wd.code} readOnly />
+                  <FormInput label="Amount" value={formatInr(wd.amountInr)} readOnly />
+                  <FormInput label="Account Holder / Payee" value={bd.accountHolder} readOnly />
+                  <FormInput label="Bank Name" value={bd.bankName} readOnly />
+                  <FormInput label="Account Number" value={bd.accountNumber} readOnly />
+                  <FormInput label="IFSC Code" value={bd.ifsc} readOnly />
+                  <FormInput label="UPI ID" value={bd.upiId} readOnly />
+                </>
+              );
+            })()}
             <FormInput
               label="Transaction ID (UTR)"
               placeholder="Enter UTR (e.g. UTR-HDFC-2026-1042)"

@@ -426,6 +426,12 @@ export interface WithdrawalRequest {
   netPayoutInr: number;
   bankLabel: string;
   bankVerified: boolean;
+  accountHolder?: string;
+  bankName?: string;
+  accountNumber?: string;
+  ifsc?: string;
+  upiId?: string;
+  panNumber?: string;
   status: WithdrawalStatus;
   transferId?: string;
   decisionNote?: string;

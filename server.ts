@@ -2208,6 +2208,12 @@ async function startServer() {
       netPayoutInr: amt,
       bankLabel: bank.accountNumberMasked,
       bankVerified: bank.verified,
+      accountHolder: bank.accountHolder || creator.name || creator.displayName,
+      bankName: bank.bankName || 'Primary Bank',
+      accountNumber: creator.bankAccountNumber || bank.accountNumberMasked,
+      ifsc: bank.ifsc,
+      upiId: bank.upiId || creator.upiId,
+      panNumber: creator.panNumber,
       status: 'Under review' as const,
       requestedAt: formatDateTime(),
     };
