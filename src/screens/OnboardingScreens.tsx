@@ -1805,18 +1805,6 @@ export const OnboardingScreens: React.FC = () => {
             >
               Check verification status
             </PrimaryButton>
-            <OutlineButton onClick={() => navigate('O13')}>Edit verification details</OutlineButton>
-            <button
-              type="button"
-              onClick={() => {
-                setPortalAuth('female', null, null);
-                setPortalAuth('onboarding', null, null);
-                navigate('O04', {}, 'onboarding');
-              }}
-              className="w-full text-center text-xs font-bold text-[#765C89] hover:text-[#F10082] py-1 cursor-pointer"
-            >
-              Sign out
-            </button>
           </div>
         </div>
       </MobileShell>
