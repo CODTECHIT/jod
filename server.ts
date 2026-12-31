@@ -818,7 +818,7 @@ async function startServer() {
     if (bankAccountNumber !== undefined) user.bankAccountNumber = bankAccountNumber.trim();
     if (upiId !== undefined) user.upiId = upiId.trim();
 
-    if ((bankAccountNumber && bankAccountNumber.trim()) || (upiId && upiId.trim())) {
+    if (bankAccountNumber && bankAccountNumber.trim()) {
       const cleanAcc = (bankAccountNumber || '').trim();
       const masked = cleanAcc.length >= 4 ? `XXXX XXXX ${cleanAcc.slice(-4)}` : cleanAcc || 'UPI Payout';
       const existingBank = s.bankAccounts.find((b) => b.userId === user.id && b.isPrimary) || s.bankAccounts.find((b) => b.userId === user.id);
@@ -981,7 +981,7 @@ async function startServer() {
       title: 'Creator available now',
       body: `${creator.displayName} is available now to connect!`,
       timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+      createdAtMs: Date.now(),
       read: false,
       targetScreen: 'M05',
       creatorId: creator.id,
@@ -1207,7 +1207,7 @@ async function startServer() {
       title: 'New request',
       body: `${male.displayName} requested ${rate.label} (₹${rate.femaleRupeesPerMin}/min)`,
       timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+      createdAtMs: Date.now(),
       read: false,
       targetScreen: 'F03',
     });
@@ -1289,8 +1289,8 @@ async function startServer() {
     const prefix = connReq.serviceType.includes('video')
       ? 'VID'
       : connReq.serviceType.includes('audio')
-      ? 'AUD'
-      : 'CHAT';
+        ? 'AUD'
+        : 'CHAT';
     const session = {
       id: sesId,
       code: `${prefix}-${num}`,
@@ -1678,7 +1678,7 @@ async function startServer() {
       title: 'Gift received',
       body: `${sender.displayName} sent ${gift.name} (+₹${gift.creatorRupees})`,
       timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+      createdAtMs: Date.now(),
       read: false,
       targetScreen: 'F38',
     });
@@ -1862,7 +1862,7 @@ async function startServer() {
         title: `${host.displayName} is LIVE now!`,
         body: `${live.title} • Tap to watch live`,
         timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+        createdAtMs: Date.now(),
         read: false,
         targetScreen: 'M29',
         liveId: live.id,
@@ -1959,13 +1959,13 @@ async function startServer() {
   app.post('/api/live/:id/moderate', requireAuth, (req, res) => {
     const { action, viewerUserId, targetUserId } = req.body as {
       action?:
-        | 'toggle-mute-comments'
-        | 'muteComments'
-        | 'remove-viewer'
-        | 'kick'
-        | 'block-viewer'
-        | 'muteUser'
-        | 'end';
+      | 'toggle-mute-comments'
+      | 'muteComments'
+      | 'remove-viewer'
+      | 'kick'
+      | 'block-viewer'
+      | 'muteUser'
+      | 'end';
       viewerUserId?: string;
       targetUserId?: string;
     };
@@ -2464,7 +2464,7 @@ async function startServer() {
         title: "You're approved!",
         body: 'Your verified earning profile is active. Tap Go Online when ready.',
         timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+        createdAtMs: Date.now(),
         read: false,
         targetScreen: 'F01',
       });
@@ -2844,7 +2844,7 @@ async function startServer() {
         title: 'Payout completed',
         body: `₹${wd.amountInr.toLocaleString('en-IN')} paid (${wd.transferId})`,
         timeLabel: formatDateTime(),
-          createdAtMs: Date.now(),
+        createdAtMs: Date.now(),
         read: false,
         targetScreen: 'F47',
       });

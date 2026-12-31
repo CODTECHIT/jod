@@ -1360,46 +1360,13 @@ export const OnboardingScreens: React.FC = () => {
                 helper="10-character PAN (e.g. ABCDE1234F) for TDS & creator payouts"
               />
 
-              <div className="pt-1 border-t border-[#F2DDF3] space-y-3">
-                <div className="text-xs font-bold text-[#301050]">Bank Account Details</div>
-                <FormInput
-                  label="Account Holder Name"
-                  placeholder="As per bank passbook & PAN"
-                  value={bankHolder}
-                  onChange={(e) => setBankHolder(e.target.value)}
-                />
-                <FormInput
-                  label="Bank Account Number"
-                  placeholder="9 to 18 digit account number"
-                  inputMode="numeric"
-                  maxLength={18}
-                  value={bankAcc}
-                  onChange={(e) => setBankAcc(e.target.value.replace(/\D/g, ''))}
-                />
-                <FormInput
-                  label="Confirm Account Number"
-                  placeholder="Re-enter bank account number"
-                  inputMode="numeric"
-                  maxLength={18}
-                  value={bankConfirm}
-                  onChange={(e) => setBankConfirm(e.target.value.replace(/\D/g, ''))}
-                />
-                <FormInput
-                  label="IFSC Code"
-                  placeholder="SBIN0001234"
-                  maxLength={11}
-                  value={bankIfsc}
-                  onChange={(e) => setBankIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  helper="11-character bank IFSC code"
-                />
-                <FormInput
-                  label="UPI ID (Optional)"
-                  placeholder="yourname@okaxis / 9876543210@ybl"
-                  value={bankUpi}
-                  onChange={(e) => setBankUpi(e.target.value.trim())}
-                  helper="Optional — for instant UPI payouts"
-                />
-              </div>
+              <FormInput
+                label="UPI ID"
+                placeholder="yourname@okaxis / 9876543210@ybl"
+                value={bankUpi}
+                onChange={(e) => setBankUpi(e.target.value.trim())}
+                helper="Bank account details will be requested later when you withdraw earnings."
+              />
             </div>
 
             {errorMsg && (
@@ -1435,22 +1402,6 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please enter a valid 10-character PAN number (e.g. ABCDE1234F).');
                   return;
                 }
-                if (!bankHolder.trim()) {
-                  setErrorMsg('Please enter the bank account holder name.');
-                  return;
-                }
-                if (bankAcc.trim().length < 9 || bankAcc.trim().length > 18) {
-                  setErrorMsg('Please enter a valid 9–18 digit bank account number.');
-                  return;
-                }
-                if (bankConfirm.trim() !== bankAcc.trim()) {
-                  setErrorMsg('Bank account numbers do not match.');
-                  return;
-                }
-                if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.trim())) {
-                  setErrorMsg('Please enter a valid 11-character IFSC code (e.g. SBIN0001234).');
-                  return;
-                }
                 if (bankUpi.trim() && !/^[\w.-]+@[\w.-]+$/.test(bankUpi.trim())) {
                   setErrorMsg('Please enter a valid UPI ID (e.g. name@okaxis) or leave it blank.');
                   return;
@@ -1480,10 +1431,7 @@ export const OnboardingScreens: React.FC = () => {
                       voiceVerificationUrl: finalVoiceUrl,
                       voicePromptText: voiceParagraph,
                       panNumber: panNumber.trim().toUpperCase(),
-                      bankAccountNumber: bankAcc.trim(),
-                      ifsc: bankIfsc.trim().toUpperCase() || undefined,
                       upiId: bankUpi.trim(),
-                      accountHolder: bankHolder.trim() || activeFemaleApplicant?.name || nickname.trim(),
                     }),
                   });
                   await refreshState();
@@ -1619,9 +1567,9 @@ export const OnboardingScreens: React.FC = () => {
                 </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">PAN, Bank &amp; UPI</div>
+                <div className="font-bold text-sm text-[#250842]">PAN &amp; UPI</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {(applicant?.panNumber || panNumber) ? `PAN: ${applicant?.panNumber || panNumber}` : 'PAN Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || bankUpi || bankAcc || 'Payout Pending'}
+                  {(applicant?.panNumber || panNumber) ? `PAN: ${applicant?.panNumber || panNumber}` : 'PAN Pending'} • {applicant?.upiId || bankUpi || 'UPI Optional'}
                 </div>
               </div>
             </div>
