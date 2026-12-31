@@ -88,7 +88,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [zoomGroupOpen, setZoomGroupOpen] = useState(false);
   const [swapVideoView, setSwapVideoView] = useState(false);
   const [isCallFullscreen, setIsCallFullscreen] = useState(false);
-  const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Declined'>('All');
+  const [historyFilter, setHistoryFilter] = useState<'All' | 'Audio' | 'Video' | 'Gifts' | 'Declined'>('All');
   const [liveFilter, setLiveFilter] = useState<'Popular' | 'Nearby' | 'Following' | 'New'>('Popular');
   const [chatTab, setChatTab] = useState<'All' | 'Unread' | 'Online'>('All');
   const [showComposeSheet, setShowComposeSheet] = useState(false);
@@ -2436,23 +2436,28 @@ export const MaleScreensPart1: React.FC = () => {
     );
   }
 
-  // M26 • Call history
+  // M26 • Call & gift history
   if (screenId === 'M26') {
     const calls = (db?.sessions || []).filter((s) => {
       if (s.maleId !== maleUser?.id) return false;
+      if (historyFilter === 'Gifts') return false;
       if (historyFilter === 'Audio') return s.serviceType.includes('audio');
       if (historyFilter === 'Video') return s.serviceType.includes('video');
       if (historyFilter === 'Declined') return s.status === 'Declined';
       return true;
     });
+    const gifts =
+      historyFilter === 'All' || historyFilter === 'Gifts'
+        ? (db?.giftTransactions || []).filter((g) => g.senderId === maleUser?.id)
+        : [];
     return (
-      <MobileShell bottomNav={<MaleBottomNav active="chats" />}>
-        <MobileHeader title="Call history" />
+      <MobileShell bottomNav={<MaleBottomNav active="account" />}>
+        <MobileHeader title="Call & gift history" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <h2 className="font-display font-bold text-xl text-[#301050]">Your recent calls</h2>
+            <h2 className="font-display font-bold text-xl text-[#301050]">Your recent calls &amp; gifts</h2>
             <div className="flex gap-1.5 flex-wrap">
-              {(['All', 'Audio', 'Video', 'Declined'] as const).map((f) => (
+              {(['All', 'Audio', 'Video', 'Gifts', 'Declined'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -2480,8 +2485,21 @@ export const MaleScreensPart1: React.FC = () => {
                 onClick={() => navigate('M25', { sessionId: c.id })}
               />
             ))}
+            {gifts.map((g) => (
+              <CardRow
+                key={g.id}
+                title={`🎁 ${g.giftName} → ${g.receiverName}`}
+                subtitle={`${g.coins} coins • ${g.context} • ${g.createdAt}`}
+                icon={<Gift className="w-4 h-4 text-[#F10082]" />}
+              />
+            ))}
+            {calls.length === 0 && gifts.length === 0 && (
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-xs text-[#6B5082] text-center">
+                No call or gift history yet.
+              </div>
+            )}
           </div>
-          <PrimaryButton onClick={() => setHistoryFilter('All')}>Filter history</PrimaryButton>
+          <PrimaryButton onClick={() => setHistoryFilter('All')}>Show all history</PrimaryButton>
         </div>
       </MobileShell>
     );

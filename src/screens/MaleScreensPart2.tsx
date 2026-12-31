@@ -813,13 +813,10 @@ export const MaleScreensPart2: React.FC = () => {
             <OutlineButton className="py-2.5 text-xs" onClick={() => navigate('M47')}>
               Free talk time
             </OutlineButton>
-            <OutlineButton className="py-2.5 text-xs" onClick={() => navigate('M51')}>
-              AI avatar
-            </OutlineButton>
             <OutlineButton className="py-2.5 text-xs" onClick={() => navigate('M59')}>
               Help &amp; support
             </OutlineButton>
-            <OutlineButton className="py-2.5 text-xs" onClick={() => navigate('M65')}>
+            <OutlineButton className="py-2.5 text-xs col-span-2" onClick={() => navigate('M65')}>
               Sign out
             </OutlineButton>
           </div>
