@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Compass,
   Crown,
   Eye,
   Gift,
@@ -40,6 +41,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { formatDuration, formatInr, useJod } from '../client/JodContext';
+import { languagesOverlap } from '../shared/languages';
 import { useCall } from '../client/CallContext';
 import { InCallGiftOverlay } from '../components/InCallGiftOverlay';
 import { useLiveKitRoom } from '../client/useLiveKitRoom';
@@ -65,7 +67,11 @@ export const FemaleScreensPart1: React.FC = () => {
   const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
-  const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history'>('requests');
+  const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history' | 'explore'>('requests');
+  const [exploreLang, setExploreLang] = useState<string>('All');
+  const [exploreCustomMsg, setExploreCustomMsg] = useState<Record<string, string>>({});
+  const [sendingExploreId, setSendingExploreId] = useState<string | null>(null);
+  const [sentExploreConvs, setSentExploreConvs] = useState<Record<string, string>>({});
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [notifiedReqIds, setNotifiedReqIds] = useState<string[]>([]);
@@ -99,6 +105,12 @@ export const FemaleScreensPart1: React.FC = () => {
   }, [db, params.sessionId, creator]);
 
   // WebRTC is managed persistently by CallProvider so minimizing never drops the call
+
+  useEffect(() => {
+    if (screenId === 'F03' && params.tab === 'explore') {
+      setConnectTab('explore');
+    }
+  }, [screenId, params.tab]);
 
   useEffect(() => {
     if (screenId === 'F09' && params.prefillMessage) {
@@ -329,6 +341,28 @@ export const FemaleScreensPart1: React.FC = () => {
               {creator?.availability?.online ? '● Online' : 'Go Online'}
             </button>
           </div>
+
+          {/* Explore Online Users Quick Card */}
+          <button
+            type="button"
+            onClick={() => navigate('F03', { tab: 'explore' })}
+            className="w-full text-left bg-gradient-to-r from-[#FFF0F8] via-[#F7ECFF] to-[#FFF0F8] border border-[#EBC6EC] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-xs hover:border-[#F10082] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <Compass className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#301050]">Explore Online Users</div>
+                <div className="text-[11px] text-[#6B5082] truncate">
+                  Message online users speaking {(creator?.languages || []).join(', ') || 'your languages'}
+                </div>
+              </div>
+            </div>
+            <span className="shrink-0 px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-[11px] font-bold">
+              Explore
+            </span>
+          </button>
 
           {/* Futuristic Holographic Available Earnings Card */}
           <div
@@ -562,6 +596,33 @@ export const FemaleScreensPart1: React.FC = () => {
       return `Hi ${name}, I'm online now! Let's chat.`;
     };
 
+    const creatorLangs = creator?.languages || [];
+    const exploreUsers = (db?.users || []).filter((u) => {
+      if (u.role !== 'male' || u.status !== 'Active' || u.availabilityStatus !== 'Online') return false;
+      if (creatorLangs.length > 0 && !languagesOverlap(u.languages, creatorLangs)) return false;
+      if (exploreLang !== 'All' && !languagesOverlap(u.languages, [exploreLang])) return false;
+      return true;
+    });
+
+    const sendExploreMsg = async (maleId: string, maleName: string, text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      setSendingExploreId(maleId);
+      try {
+        const res = await api<{ conversation: { id: string } }>('/api/female/explore/message', {
+          method: 'POST',
+          body: JSON.stringify({ maleId, text: clean }),
+        });
+        setSentExploreConvs((prev) => ({ ...prev, [maleId]: res.conversation.id }));
+        setExploreCustomMsg((prev) => ({ ...prev, [maleId]: '' }));
+        notify(`Message sent to ${maleName}!`, 'success');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to send message', 'error');
+      } finally {
+        setSendingExploreId(null);
+      }
+    };
+
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
         <MobileHeader
@@ -605,13 +666,14 @@ export const FemaleScreensPart1: React.FC = () => {
           </div>
 
           <div className="px-3.5 space-y-3">
-            {/* Vibrant 3-Tab Segmented Dock: Requests | Chats | History */}
-            <div className="grid grid-cols-3 gap-1.5 bg-gradient-to-r from-[#FFF0F8] via-[#F7ECFF] to-[#FFF0F8] border border-[#EBC6EC] p-1.5 rounded-[20px] shadow-[0_8px_20px_rgba(114,0,215,0.08)]">
+            {/* Vibrant 4-Tab Segmented Dock: Requests | Chats | History | Explore */}
+            <div className="grid grid-cols-4 gap-1 bg-gradient-to-r from-[#FFF0F8] via-[#F7ECFF] to-[#FFF0F8] border border-[#EBC6EC] p-1 rounded-[20px] shadow-[0_8px_20px_rgba(114,0,215,0.08)]">
               {(
                 [
                   { id: 'requests' as const, label: 'Requests', count: allRequestsWithMissed.length, icon: Phone, badge: pendingRequests.length > 0 },
                   { id: 'chats' as const, label: 'Chats', count: myConvs.length + pendingChatRequests.length, icon: MessageCircle, badge: unreadChatsCount > 0 },
                   { id: 'history' as const, label: 'History', count: callHistorySessions.length, icon: History, badge: false },
+                  { id: 'explore' as const, label: 'Explore', count: exploreUsers.length, icon: Compass, badge: false },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -621,16 +683,16 @@ export const FemaleScreensPart1: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setConnectTab(tab.id)}
-                    className={`py-2 px-2 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`py-2 px-1 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(241,0,130,0.32)] scale-[1.01]'
                         : 'bg-white/75 text-[#4A1C70] hover:bg-white border border-transparent hover:border-[#EED9F0]'
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#C600A8]'}`} />
-                    <span>{tab.label}</span>
+                    <Icon className={`w-3 h-3 shrink-0 ${active ? 'text-white' : 'text-[#C600A8]'}`} />
+                    <span className="truncate">{tab.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold tabular-nums shrink-0 ${
                         active
                           ? 'bg-white/25 text-white'
                           : tab.badge
@@ -1090,6 +1152,124 @@ export const FemaleScreensPart1: React.FC = () => {
                 {visibleCallHistory.length === 0 && (
                   <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
                     No video or audio call history yet.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: EXPLORE ONLINE USERS IN YOUR LANGUAGES */}
+            {connectTab === 'explore' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {['All', ...creatorLangs].map((lang) => {
+                    const active = exploreLang === lang;
+                    return (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setExploreLang(lang)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 cursor-pointer transition-all border ${
+                          active
+                            ? 'bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white border-transparent shadow-sm'
+                            : 'bg-[#FFF5FA] border-[#F4C8E3] text-[#7200D7]'
+                        }`}
+                      >
+                        {lang === 'All' ? `All My Languages (${exploreUsers.length})` : lang}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {exploreUsers.map((u) => {
+                  const existingConv = myConvs.find((c) => c.maleId === u.id);
+                  const sentConvId = sentExploreConvs[u.id] || existingConv?.id;
+                  const isSending = sendingExploreId === u.id;
+                  const customVal = exploreCustomMsg[u.id] || '';
+                  return (
+                    <div
+                      key={u.id}
+                      className="bg-white/95 border border-[#EED9F0] rounded-3xl p-3.5 shadow-[0_6px_18px_rgba(48,16,80,0.06)] space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="relative shrink-0">
+                            <img
+                              src={u.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
+                              alt={u.displayName}
+                              className="w-12 h-12 rounded-full object-cover border-2 border-[#FCE5F4]"
+                            />
+                            <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#301050] truncate">
+                              {u.displayName}{u.age ? `, ${u.age}` : ''}
+                            </div>
+                            <div className="text-[11px] text-[#6B5082] truncate">
+                              {u.city || 'India'} • {(u.languages || []).join(', ')}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#117349] text-[10px] font-extrabold">
+                          ● Online
+                        </span>
+                      </div>
+
+                      {/* Quick 1-Tap Invite Messages */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          'Hi, can we chat?',
+                          'Can we talk on audio call?',
+                          'Can we talk on video call?',
+                        ].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => void sendExploreMsg(u.id, u.displayName, preset)}
+                            className="px-2.5 py-1 rounded-full bg-[#FFF0F8] hover:bg-[#FCE5F4] border border-[#F2C6E3] text-[#7200D7] text-[10.5px] font-bold cursor-pointer disabled:opacity-60 transition"
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Custom Message Input + Open Chat */}
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={customVal}
+                          onChange={(e) => setExploreCustomMsg((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                          placeholder="Write a message..."
+                          className="flex-1 bg-[#FDF8FC] border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-full px-3.5 py-1.5 text-xs text-[#301050]"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSending || !customVal.trim()}
+                          onClick={() => void sendExploreMsg(u.id, u.displayName, customVal)}
+                          className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          {isSending ? '...' : 'Send'}
+                        </button>
+                        {sentConvId && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('F09', { conversationId: sentConvId, maleId: u.id })}
+                            className="px-3 py-1.5 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[11px] font-bold cursor-pointer"
+                          >
+                            Chat
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {exploreUsers.length === 0 && (
+                  <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center space-y-1.5">
+                    <div className="font-display font-bold text-sm text-[#301050]">No online users in this language right now</div>
+                    <p className="text-xs text-[#765C89]">
+                      Online male users speaking {exploreLang === 'All' ? creatorLangs.join(', ') || 'your languages' : exploreLang} will appear here automatically.
+                    </p>
                   </div>
                 )}
               </div>

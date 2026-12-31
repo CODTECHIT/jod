@@ -841,6 +841,7 @@ class JodPgStore {
     const uid = auth.userId;
     const selfUser = s.users.find((u) => u.id === uid);
     const maleLangs = auth.role === 'male' ? (selfUser?.languages || []) : [];
+    const femaleLangs = auth.role === 'female' ? (selfUser?.languages || []) : [];
     const myConvs = s.conversations.filter((c) => c.maleId === uid || c.femaleId === uid);
     const myConvIds = new Set(myConvs.map((c) => c.id));
     const visibleUsers = s.users
@@ -852,7 +853,11 @@ class JodPgStore {
             (auth.role !== 'male' || maleLangs.length === 0 || languagesOverlap(u.languages, maleLangs))) ||
           (auth.role === 'female' &&
             u.role === 'male' &&
-            (myConvs.some((c) => c.maleId === u.id) || (u.favourites || []).includes(uid)))
+            u.status === 'Active' &&
+            (myConvs.some((c) => c.maleId === u.id) ||
+              (u.favourites || []).includes(uid) ||
+              (u.availabilityStatus === 'Online' &&
+                (femaleLangs.length === 0 || languagesOverlap(u.languages, femaleLangs)))))
       )
       .map((u) => (u.id === uid ? this.sanitizeUser(u) : this.sanitizePublicCreator(u)));
 

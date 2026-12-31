@@ -490,6 +490,11 @@ async function startServer() {
         ? { userId: user.id, role: 'admin', adminRole: user.adminRole }
         : { userId: user.id, role: user.role }
     );
+    if (user.role === 'male' && user.privacy?.onlineVisibility !== false) {
+      user.availabilityStatus = 'Online';
+      user.availability = { ...user.availability, online: true };
+      store.commit('state:updated', { type: 'male-online', userId: user.id });
+    }
     if (user.role === 'admin') {
       store.addAudit(user.displayName, 'Settings', 'Admin signed in', 'Success');
       store.commit('state:updated', { type: 'admin-login' });
@@ -592,9 +597,9 @@ async function startServer() {
       verificationStatus: role === 'female' ? 'Pending' : 'Approved',
       selfieStatus: role === 'female' ? 'Pending' : 'Verified',
       identityStatus: role === 'female' ? 'Pending' : 'Verified',
-      availabilityStatus: 'Offline',
+      availabilityStatus: role === 'male' ? 'Online' : 'Offline',
       availability: {
-        online: false,
+        online: role === 'male',
         acceptChat: role === 'female' ? false : false,
         audioCalls: false,
         videoCalls: false,
@@ -1409,6 +1414,73 @@ async function startServer() {
 
     store.commit('chat:message', { conversationId: conv.id, message: msg });
     res.json({ message: msg });
+  });
+
+  app.post('/api/female/explore/message', requireAuth, (req: AuthedRequest, res) => {
+    const { maleId, text } = req.body as { maleId?: string; text?: string };
+    const cleanText = text?.trim();
+    if (!maleId || !cleanText) {
+      res.status(400).json({ error: 'Select a user and enter a message.' });
+      return;
+    }
+    const s = store.getState();
+    const creator = s.users.find((u) => u.id === req.auth!.userId && u.role === 'female');
+    if (!creator) {
+      res.status(403).json({ error: 'Creator account required.' });
+      return;
+    }
+    if (creator.verificationStatus !== 'Approved') {
+      res.status(403).json({ error: 'Profile must be verified before messaging users.' });
+      return;
+    }
+    const male = s.users.find((u) => u.id === maleId && u.role === 'male' && u.status === 'Active');
+    if (!male) {
+      res.status(404).json({ error: 'User not found or unavailable.' });
+      return;
+    }
+    let conv = s.conversations.find((c) => c.maleId === male.id && c.femaleId === creator.id);
+    if (!conv) {
+      conv = {
+        id: `conv-${Date.now()}`,
+        maleId: male.id,
+        femaleId: creator.id,
+        lastMessage: cleanText,
+        lastMessageAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        unreadMale: 0,
+        unreadFemale: 0,
+        status: 'Active',
+        mutedBy: [],
+      };
+      s.conversations.unshift(conv);
+    }
+    const msg = {
+      id: `msg-${Date.now()}`,
+      conversationId: conv.id,
+      senderId: creator.id,
+      senderName: creator.displayName,
+      text: cleanText,
+      kind: 'text' as const,
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    s.messages.push(msg);
+    conv.lastMessage = cleanText;
+    conv.lastMessageAt = msg.createdAt;
+    conv.unreadMale = (conv.unreadMale || 0) + 1;
+    conv.unreadFemale = 0;
+
+    s.notifications.unshift({
+      id: `n-${Date.now()}-${male.id}`,
+      userId: male.id,
+      title: `New message from ${creator.displayName}`,
+      body: cleanText,
+      timeLabel: formatDateTime(),
+      createdAtMs: Date.now(),
+      read: false,
+      targetScreen: 'M12',
+    });
+
+    store.commit('state:updated', { type: 'female-explore-message', conversationId: conv.id });
+    res.json({ conversation: conv, message: msg });
   });
 
   app.post('/api/chats/:conversationId/read', requireAuth, (req: AuthedRequest, res) => {
