@@ -1421,16 +1421,56 @@ export const FemaleScreensPart2: React.FC = () => {
 
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
-        <MobileHeader title="Choose avatar" />
+        <MobileHeader title="Profile picture" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4">
-            <AvatarPickerGrid
-              role="female"
-              selectedUrl={currentAvatar}
-              onSelect={(url) => void saveFemaleAvatar(url, 'Creator avatar updated!')}
-              title="Your creator avatar"
-              subtitle="Choose one of our AI-generated avatars visible to users and admin"
-            />
+          <div className="space-y-3.5">
+            <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+              <div className="flex items-center gap-3">
+                {currentAvatar ? (
+                  <img
+                    src={currentAvatar}
+                    alt="Profile"
+                    className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0]"
+                  />
+                ) : null}
+                <div>
+                  <div className="text-xs font-bold text-[#301050]">Upload your own profile image</div>
+                  <div className="text-[11px] text-[#6B5082]">Or select an AI-generated avatar below</div>
+                </div>
+              </div>
+              <span className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shrink-0">
+                Upload
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    setBusy(true);
+                    notify('Uploading profile image...', 'info');
+                    const url = await uploadMedia(file, 'avatars', 'female');
+                    await saveFemaleAvatar(url, 'Profile image uploaded!');
+                  } catch (err: any) {
+                    notify(err?.message || 'Unable to upload image', 'error');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+            </label>
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4">
+              <AvatarPickerGrid
+                role="female"
+                selectedUrl={currentAvatar}
+                onSelect={(url) => void saveFemaleAvatar(url, 'Creator avatar updated!')}
+                title="Or choose an AI avatar"
+                subtitle="Select one of our AI-generated avatars visible to users and admin"
+              />
+            </div>
           </div>
           <PrimaryButton
             disabled={busy}

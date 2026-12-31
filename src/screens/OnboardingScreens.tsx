@@ -1030,46 +1030,59 @@ export const OnboardingScreens: React.FC = () => {
             )}
             <div className="space-y-3.5">
               {isFemale ? (
-                <div>
-                  <span className="block text-xs font-bold text-[#301050] mb-1.5">
-                    Profile image
-                  </span>
-                  <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
-                    <div className="flex items-center gap-3">
-                      {regAvatarUrl ? (
-                        <img
-                          src={regAvatarUrl}
-                          alt="Profile"
-                          className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0]"
-                        />
-                      ) : null}
-                      <span className="text-sm text-[#6B5082]">
-                        {regAvatarUrl ? 'Profile image uploaded ✓' : 'Upload profile image'}
-                      </span>
-                    </div>
-                    <Upload className="w-4 h-4 text-[#F10082]" />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        try {
-                          setBusy(true);
-                          notify('Uploading profile image...', 'info');
-                          const url = await uploadMedia(file, 'avatars', 'onboarding');
-                          setRegAvatarUrl(url);
-                          notify('Profile image uploaded!', 'success');
-                        } catch (err: any) {
-                          notify(err?.message || 'Unable to upload image', 'error');
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
+                <div className="space-y-3">
+                  <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5">
+                    <AvatarPickerGrid
+                      role="female"
+                      selectedUrl={regAvatarUrl}
+                      onSelect={setRegAvatarUrl}
+                      title="Choose your creator avatar"
+                      subtitle="Select an AI-generated avatar OR upload your own image below"
                     />
-                  </label>
+                  </div>
+                  <div>
+                    <span className="block text-xs font-bold text-[#301050] mb-1.5">
+                      Or upload your profile image
+                    </span>
+                    <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+                      <div className="flex items-center gap-3">
+                        {regAvatarUrl && !FEMALE_AVATAR_PRESETS.some((a) => a.url === regAvatarUrl) ? (
+                          <img
+                            src={regAvatarUrl}
+                            alt="Profile"
+                            className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0]"
+                          />
+                        ) : null}
+                        <span className="text-sm text-[#6B5082]">
+                          {regAvatarUrl && !FEMALE_AVATAR_PRESETS.some((a) => a.url === regAvatarUrl)
+                            ? 'Custom profile image uploaded ✓'
+                            : 'Upload profile image'}
+                        </span>
+                      </div>
+                      <Upload className="w-4 h-4 text-[#F10082]" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            setBusy(true);
+                            notify('Uploading profile image...', 'info');
+                            const url = await uploadMedia(file, 'avatars', 'onboarding');
+                            setRegAvatarUrl(url);
+                            notify('Profile image uploaded!', 'success');
+                          } catch (err: any) {
+                            notify(err?.message || 'Unable to upload image', 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
               ) : (
                 <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5">
@@ -1133,6 +1146,10 @@ export const OnboardingScreens: React.FC = () => {
             <PrimaryButton
               disabled={busy}
               onClick={async () => {
+                if (isFemale && !regAvatarUrl) {
+                  notify('Please select a creator avatar or upload a profile image.', 'error');
+                  return;
+                }
                 if (!isFemale && regAge.trim() && Number(regAge.trim()) < 18) {
                   notify('Age must be at least 18.', 'error');
                   return;
