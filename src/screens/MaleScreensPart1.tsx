@@ -2415,9 +2415,9 @@ export const MaleScreensPart1: React.FC = () => {
             <h2 className="font-display font-bold text-xl text-[#301050] mb-2">Call completed</h2>
             <KeyValueRow label="Partner" value={ses?.femaleName || 'Priya'} />
             <KeyValueRow label="Service" value={ses?.serviceType.replace('_', ' ') || 'Video call'} />
-            <KeyValueRow label="Duration" value={formatDuration(ses?.durationSeconds || 300)} />
-            <KeyValueRow label="Free duration" value={formatDuration(ses?.freeSecondsUsed || 0)} />
-            <KeyValueRow label="Paid duration" value={formatDuration(ses?.paidSecondsUsed || 300)} />
+            <KeyValueRow label="Duration" value={formatDuration(ses?.durationSeconds ?? 0)} />
+            <KeyValueRow label="Free duration" value={formatDuration(ses?.freeSecondsUsed ?? 0)} />
+            <KeyValueRow label="Paid duration" value={formatDuration(ses?.paidSecondsUsed ?? 0)} />
             <KeyValueRow label="Coins deducted" value={Math.round(ses?.coinsDeducted || 0)} />
             <KeyValueRow label="Remaining balance" value={coinBalance.toLocaleString('en-IN')} highlight />
           </div>

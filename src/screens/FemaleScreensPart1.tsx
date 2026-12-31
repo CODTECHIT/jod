@@ -1553,7 +1553,7 @@ export const FemaleScreensPart1: React.FC = () => {
             <KeyValueRow label="User" value={ses?.maleName || 'User'} />
             <KeyValueRow
               label={screenId === 'F10' ? 'Billable duration' : 'Duration'}
-              value={formatDuration(ses?.durationSeconds || 480)}
+              value={formatDuration(ses?.durationSeconds ?? 0)}
             />
             <KeyValueRow
               label="Rate"
@@ -1561,8 +1561,13 @@ export const FemaleScreensPart1: React.FC = () => {
             />
             <KeyValueRow
               label={screenId === 'F10' ? 'Gross earnings' : 'Earning'}
-              value={`₹${(ses?.femaleEarningsInr || 80).toFixed(2)}`}
+              value={`₹${(ses?.femaleEarningsInr ?? 0).toFixed(2)}`}
             />
+            {(ses?.durationSeconds ?? 0) > 0 && (ses?.durationSeconds ?? 0) < 30 && (ses?.femaleEarningsInr ?? 0) === 0 && (
+              <div className="rounded-xl bg-[#FFF5FC] border border-[#EED9F0] px-3 py-2 text-[11px] font-semibold text-[#6B5082]">
+                Under 30 seconds — no payout rule applied (₹0.00).
+              </div>
+            )}
             <KeyValueRow label="Status" value={ses?.status === 'Settled' ? 'Settled' : 'Pending settlement'} highlight />
           </div>
           <PrimaryButton onClick={() => navigate('F33')}>View earnings</PrimaryButton>

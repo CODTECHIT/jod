@@ -2412,7 +2412,15 @@ async function startServer() {
         b.verified = true;
       }
       u.availabilityStatus = 'Offline'; // Starts Offline until creator enables!
-      u.availability.online = false;
+      u.availability = {
+        ...u.availability,
+        online: false,
+        acceptChat: true,
+        audioCalls: true,
+        videoCalls: true,
+        randomMatching: true,
+        groupRequests: true,
+      };
       s.notifications.unshift({
         id: `n-${Date.now()}`,
         userId: u.id,

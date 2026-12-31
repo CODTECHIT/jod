@@ -600,6 +600,13 @@ export const OnboardingScreens: React.FC = () => {
               />
               {isFemale ? (
                 <>
+                  <LanguagePickerGrid
+                    selected={regLangs}
+                    onChange={setRegLangs}
+                    maxSelect={0}
+                    title="Languages you prefer (select multiple)"
+                    subtitle="Stream, call & chat with users in these languages"
+                  />
                   <CityAutocompleteInput
                     label="City"
                     value={regCity}
@@ -610,13 +617,6 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLng(loc.longitude);
                       setRegLocationLabel(loc.label);
                     }}
-                  />
-                  <LanguagePickerGrid
-                    selected={regLangs}
-                    onChange={setRegLangs}
-                    maxSelect={0}
-                    title="Languages you prefer (select multiple)"
-                    subtitle="Stream, call & chat with users in these languages"
                   />
                 </>
               ) : (
