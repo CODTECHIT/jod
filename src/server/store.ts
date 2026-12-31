@@ -189,6 +189,14 @@ function rowToUser(r: any): UserAccount {
     identityStatus: r.identity_status,
     selfieUrl: r.selfie_url || undefined,
     idDocumentUrl: r.id_document_url || undefined,
+    nickname: r.nickname || undefined,
+    kycDocType: r.kyc_doc_type || undefined,
+    voiceVerificationUrl: r.voice_verification_url || undefined,
+    voicePromptText: r.voice_prompt_text || undefined,
+    voiceStatus: r.voice_status || undefined,
+    panNumber: r.pan_number || undefined,
+    bankAccountNumber: r.bank_account_number || undefined,
+    upiId: r.upi_id || undefined,
     customDesignation: r.custom_designation || undefined,
     assignedShift: r.assigned_shift || undefined,
     allowedPages: Array.isArray(r.allowed_pages) ? r.allowed_pages : [],
@@ -367,11 +375,14 @@ class JodPgStore {
             selfie_status, identity_status, selfie_url, id_document_url, custom_designation, assigned_shift, allowed_pages, availability_status, availability, rating, rating_count,
             available_earnings, pending_earnings, lifetime_earnings, total_paid, today_earnings,
             featured_placement, featured_priority, is_featured, privacy, notification_settings,
-            blocked_user_ids, two_factor_enabled
+            blocked_user_ids, two_factor_enabled,
+            nickname, kyc_doc_type, voice_verification_url, voice_prompt_text,
+            voice_status, pan_number, bank_account_number, upi_id
           ) VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb,$18,$19,$20::jsonb,$21,
             $22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38::jsonb,$39,$40,$41,
-            $42,$43,$44,$45,$46,$47,$48::jsonb,$49,$50::jsonb,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61::jsonb,$62::jsonb,$63::jsonb,$64
+            $42,$43,$44,$45,$46,$47,$48::jsonb,$49,$50::jsonb,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61::jsonb,$62::jsonb,$63::jsonb,$64,
+            $65,$66,$67,$68,$69,$70,$71,$72
           )
           ON CONFLICT (id) DO UPDATE SET
             jod_id=EXCLUDED.jod_id, role=EXCLUDED.role, admin_role=EXCLUDED.admin_role,
@@ -404,7 +415,11 @@ class JodPgStore {
             today_earnings=EXCLUDED.today_earnings, featured_placement=EXCLUDED.featured_placement,
             featured_priority=EXCLUDED.featured_priority, is_featured=EXCLUDED.is_featured,
             privacy=EXCLUDED.privacy, notification_settings=EXCLUDED.notification_settings,
-            blocked_user_ids=EXCLUDED.blocked_user_ids, two_factor_enabled=EXCLUDED.two_factor_enabled`,
+            blocked_user_ids=EXCLUDED.blocked_user_ids, two_factor_enabled=EXCLUDED.two_factor_enabled,
+            nickname=EXCLUDED.nickname, kyc_doc_type=EXCLUDED.kyc_doc_type,
+            voice_verification_url=EXCLUDED.voice_verification_url, voice_prompt_text=EXCLUDED.voice_prompt_text,
+            voice_status=EXCLUDED.voice_status, pan_number=EXCLUDED.pan_number,
+            bank_account_number=EXCLUDED.bank_account_number, upi_id=EXCLUDED.upi_id`,
           [
             u.id, u.jodId, u.role, u.adminRole || null, u.name, u.displayName, u.email, u.mobile, u.passwordHash,
             u.dob, u.age, u.city, u.latitude ?? null, u.longitude ?? null, u.locationLabel || null,
@@ -424,6 +439,9 @@ class JodPgStore {
             u.featuredPlacement || null, u.featuredPriority || null, Boolean(u.isFeatured),
             JSON.stringify(u.privacy || {}), JSON.stringify(u.notificationSettings || {}),
             JSON.stringify(u.blockedUserIds || []), Boolean(u.twoFactorEnabled),
+            u.nickname || null, u.kycDocType || null, u.voiceVerificationUrl || null,
+            u.voicePromptText || null, u.voiceStatus || null, u.panNumber || null,
+            u.bankAccountNumber || null, u.upiId || null,
           ]
         );
       }
