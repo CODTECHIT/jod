@@ -1244,6 +1244,13 @@ export const OnboardingScreens: React.FC = () => {
                 onChange={(e) => setVerifDob(formatDobInput(e.target.value))}
                 helper="Format: DD/MM/YYYY • Must be 18 or older."
               />
+              <LanguagePickerGrid
+                selected={verifLangs}
+                onChange={setVerifLangs}
+                maxSelect={0}
+                title="Languages (select multiple)"
+                subtitle="Select the languages you will stream, call & chat in"
+              />
             </div>
 
             {/* Take Selfie (Direct Front Camera) */}
@@ -1267,7 +1274,7 @@ export const OnboardingScreens: React.FC = () => {
                     autoPlay
                     playsInline
                     muted
-                    className="w-full h-full object-cover scale-x-[-1]"
+                    className="w-full h-full object-cover"
                   />
                 </div>
                 <div className="flex items-center justify-center gap-2">
@@ -1523,6 +1530,10 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg(verifDobErr);
                   return;
                 }
+                if (!verifLangs.length) {
+                  setErrorMsg('Please select at least 1 language.');
+                  return;
+                }
                 if (!selfieUrl) {
                   setErrorMsg('Please take/upload your selfie for verification.');
                   return;
@@ -1551,10 +1562,7 @@ export const OnboardingScreens: React.FC = () => {
                     body: JSON.stringify({
                       nickname: nickname.trim(),
                       dob: verifDob.trim(),
-                      languages: normalizeLanguageList(
-                        verifLangs.length ? verifLangs : (activeFemaleApplicant?.languages || regLangs),
-                        0
-                      ),
+                      languages: normalizeLanguageList(verifLangs, 0),
                       selfieUrl,
                       idDocumentUrl: idDocUrl,
                       voiceVerificationUrl: voiceUrl,
