@@ -69,6 +69,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
   const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history' | 'explore'>('requests');
   const [exploreLang, setExploreLang] = useState<string>('All');
+  const [exploreLimit, setExploreLimit] = useState<number>(50);
   const [expandedExploreId, setExpandedExploreId] = useState<string | null>(null);
   const [selectedExploreMsg, setSelectedExploreMsg] = useState<Record<string, string>>({});
   const [sendingExploreId, setSendingExploreId] = useState<string | null>(null);
@@ -1170,7 +1171,10 @@ export const FemaleScreensPart1: React.FC = () => {
                       <button
                         key={lang}
                         type="button"
-                        onClick={() => setExploreLang(lang)}
+                        onClick={() => {
+                          setExploreLang(lang);
+                          setExploreLimit(50);
+                        }}
                         className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 cursor-pointer transition-all border ${
                           active
                             ? 'bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white border-transparent shadow-sm'
@@ -1183,7 +1187,7 @@ export const FemaleScreensPart1: React.FC = () => {
                   })}
                 </div>
 
-                {exploreUsers.map((u) => {
+                {exploreUsers.slice(0, exploreLimit).map((u) => {
                   const isExpanded = expandedExploreId === u.id;
                   const isSending = sendingExploreId === u.id;
                   const presets = [
@@ -1270,6 +1274,21 @@ export const FemaleScreensPart1: React.FC = () => {
                     </div>
                   );
                 })}
+
+                {exploreUsers.length > exploreLimit && (
+                  <div className="pt-1 flex flex-col items-center gap-1.5">
+                    <div className="text-[11px] font-semibold text-[#6B5082]">
+                      Showing {Math.min(exploreLimit, exploreUsers.length)} of {exploreUsers.length} online profiles
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setExploreLimit((n) => n + 20)}
+                      className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-xs font-extrabold shadow-sm cursor-pointer hover:opacity-95 transition"
+                    >
+                      View More (+{Math.min(20, exploreUsers.length - exploreLimit)})
+                    </button>
+                  </div>
+                )}
 
                 {exploreUsers.length === 0 && (
                   <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center space-y-1.5">
