@@ -326,7 +326,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader brandMode="onboarding" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <div className="mb-5">
               <h2 className="font-display font-extrabold text-2xl text-[#250842]">Welcome to JOD</h2>
@@ -411,7 +411,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title={isFemale ? 'Female sign in' : 'Male sign in'} onBack={() => navigate('O02')} />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-5">
               {isFemale ? 'Welcome back, creator' : 'Welcome back'}
@@ -502,7 +502,7 @@ export const OnboardingScreens: React.FC = () => {
           title={isFemale ? 'Female registration' : 'Male registration'}
           onBack={() => navigate(isFemale ? 'O04' : 'O03')}
         />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
               {isFemale ? 'Start your earning profile' : 'Create your account'}
@@ -623,7 +623,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title="Email verification" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050]">Verify your email</h2>
             <p className="text-sm text-[#765C89] mt-1">
@@ -759,7 +759,7 @@ export const OnboardingScreens: React.FC = () => {
             else navigate(forgotReturnScreen);
           }}
         />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-1">
               {userForgotStep === 'email'
@@ -933,7 +933,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title="Age & consent" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-5">Before you continue</h2>
             <div className="space-y-3">
@@ -1005,7 +1005,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title={isFemale ? 'Female profile details' : 'Male profile setup'} />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
               {isFemale ? 'Build your creator profile' : 'Complete your profile'}
@@ -1059,39 +1059,41 @@ export const OnboardingScreens: React.FC = () => {
             </div>
           </div>
 
-          <PrimaryButton
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await api('/api/users/profile', {
-                  method: 'PATCH',
-                  portalOverride: 'onboarding',
-                  body: JSON.stringify({
-                    displayName: displayName || onboardingUser?.displayName || '',
-                    city: regCity,
-                    latitude: regLat,
-                    longitude: regLng,
-                    locationLabel: regLocationLabel,
-                    languages: normalizeLanguageList(regLangs, isFemale ? 0 : 3),
-                    bio: bio || 'Friendly conversations and music.',
-                    interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
-                    avatarUrl: chosenAvatarUrl,
-                    photos: [chosenAvatarUrl],
-                  }),
-                });
-                notify('Profile saved!', 'success');
-                if (isFemale) navigate('O13');
-                else switchPortal('male', 'M01');
-              } catch (err: any) {
-                notify(err.message, 'error');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {isFemale ? 'Continue' : 'Save profile'}
-          </PrimaryButton>
+          <div className="pt-2 pb-1">
+            <PrimaryButton
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await api('/api/users/profile', {
+                    method: 'PATCH',
+                    portalOverride: 'onboarding',
+                    body: JSON.stringify({
+                      displayName: displayName || onboardingUser?.displayName || '',
+                      city: regCity,
+                      latitude: regLat,
+                      longitude: regLng,
+                      locationLabel: regLocationLabel,
+                      languages: normalizeLanguageList(regLangs, isFemale ? 0 : 3),
+                      bio: bio || 'Friendly conversations and music.',
+                      interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
+                      avatarUrl: chosenAvatarUrl,
+                      photos: [chosenAvatarUrl],
+                    }),
+                  });
+                  notify('Profile saved!', 'success');
+                  if (isFemale) navigate('O13');
+                  else switchPortal('male', 'M01');
+                } catch (err: any) {
+                  notify(err.message, 'error');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {isFemale ? 'Continue' : 'Save profile'}
+            </PrimaryButton>
+          </div>
         </div>
       </MobileShell>
     );
@@ -1416,7 +1418,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title="Female payout setup" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">Add payout details</h2>
             <div className="space-y-3.5">
@@ -1505,7 +1507,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title="Account Under Verification" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050]">Your ID is under verification</h2>
             <StatusCircle variant="success" />
@@ -1574,7 +1576,7 @@ export const OnboardingScreens: React.FC = () => {
     return (
       <MobileShell>
         <MobileHeader title="Female approval rejected" />
-        <div className="flex-1 flex flex-col justify-between p-5">
+        <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
             <h2 className="font-display font-bold text-2xl text-[#301050]">Action required</h2>
             <StatusCircle variant="danger" />
