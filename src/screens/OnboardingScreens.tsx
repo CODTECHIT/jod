@@ -704,20 +704,26 @@ export const OnboardingScreens: React.FC = () => {
               ) : (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={async () => {
+                    if (busy) return;
+                    setBusy(true);
+                    setResendSec(28);
                     try {
                       await api('/api/auth/resend-otp', {
                         method: 'POST',
                         portalOverride: 'onboarding',
                         body: JSON.stringify({ channel: 'email' }),
                       });
-                      setResendSec(28);
                       notify('Verification code resent to your email!', 'success');
                     } catch (err: any) {
+                      setResendSec(0);
                       notify(err?.message || 'Unable to resend code', 'error');
+                    } finally {
+                      setBusy(false);
                     }
                   }}
-                  className="text-[#7200D7] font-semibold hover:underline cursor-pointer"
+                  className="text-[#7200D7] font-semibold hover:underline cursor-pointer disabled:opacity-50"
                 >
                   Resend verification code
                 </button>
