@@ -101,6 +101,12 @@ export const FemaleScreensPart1: React.FC = () => {
   // WebRTC is managed persistently by CallProvider so minimizing never drops the call
 
   useEffect(() => {
+    if (screenId === 'F09' && params.prefillMessage) {
+      setChatText(String(params.prefillMessage));
+    }
+  }, [screenId, params.prefillMessage]);
+
+  useEffect(() => {
     if ((screenId === 'F11' || screenId === 'F13') && activeCallSession && activeCallSession.status !== 'Active') {
       navigate(screenId === 'F13' ? 'F14' : 'F12', { sessionId: activeCallSession.id });
     }
@@ -522,28 +528,39 @@ export const FemaleScreensPart1: React.FC = () => {
     const missedRequests = (db?.requests || []).filter(
       (r) => r.femaleId === creator?.id && (r.status === 'Timed out' || r.status === 'Cancelled')
     );
-    const pastSessions = (db?.sessions || []).filter((s) => s.femaleId === creator?.id);
+    const allRequestsWithMissed = [...pendingRequests, ...missedRequests];
+    const callHistorySessions = (db?.sessions || []).filter(
+      (s) => s.femaleId === creator?.id && (s.serviceType.includes('video') || s.serviceType.includes('audio'))
+    );
     const myConvs = [...(db?.conversations || []).filter((c) => c.femaleId === creator?.id)].sort(
       (a, b) => (b.unreadFemale || 0) - (a.unreadFemale || 0)
     );
+    const pendingChatRequests = pendingRequests.filter((r) => r.serviceType.includes('chat'));
     const unreadChatsCount = myConvs.reduce((sum, c) => sum + (c.unreadFemale || 0), 0);
-    const videoCount = pendingRequests.filter((r) => r.serviceType.includes('video')).length;
-    const audioCount = pendingRequests.filter((r) => r.serviceType.includes('audio')).length;
-    const chatCount = pendingRequests.filter((r) => r.serviceType.includes('chat')).length;
-    const visibleRequests = pendingRequests.filter((r) => {
+
+    const videoReqCount = allRequestsWithMissed.filter((r) => r.serviceType.includes('video')).length;
+    const audioReqCount = allRequestsWithMissed.filter((r) => r.serviceType.includes('audio')).length;
+    const chatReqCount = allRequestsWithMissed.filter((r) => r.serviceType.includes('chat')).length;
+
+    const visibleRequests = allRequestsWithMissed.filter((r) => {
+      if (reqFilter === 'missed') return r.status === 'Timed out' || r.status === 'Cancelled';
       if (reqFilter === 'video') return r.serviceType.includes('video');
       if (reqFilter === 'audio') return r.serviceType.includes('audio');
       if (reqFilter === 'chat') return r.serviceType.includes('chat');
       return true;
     });
-    const visibleHistorySessions = pastSessions.filter((s) => {
-      if (historyFilter === 'missed') return false;
+
+    const visibleCallHistory = callHistorySessions.filter((s) => {
       if (historyFilter === 'video') return s.serviceType.includes('video');
       if (historyFilter === 'audio') return s.serviceType.includes('audio');
-      if (historyFilter === 'chat') return s.serviceType.includes('chat');
       return true;
     });
-    const showMissedHistory = historyFilter === 'all' || historyFilter === 'missed';
+
+    const autoPromptFor = (svcType: string, name: string) => {
+      if (svcType.includes('video')) return `Hi ${name}, I'm free now! Shall we connect on a video call?`;
+      if (svcType.includes('audio')) return `Hi ${name}, I'm free now! Can we talk on an audio call?`;
+      return `Hi ${name}, I'm online now! Let's chat.`;
+    };
 
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
@@ -555,9 +572,9 @@ export const FemaleScreensPart1: React.FC = () => {
           onBellClick={() => navigate('F53')}
         />
         <div className="pb-6 space-y-3">
-          {/* Compact Creator Connect Hub Header */}
+          {/* Vibrant Creator Connect Hub Header */}
           <div
-            className="relative overflow-hidden pt-2.5 pb-4 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_10px_24px_rgba(198,0,168,0.26)]"
+            className="relative overflow-hidden pt-2.5 pb-4 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_12px_28px_rgba(198,0,168,0.28)]"
             style={{ borderRadius: '0 0 28px 28px / 0 0 18px 18px' }}
           >
             <div className="jod-holo-sweep" />
@@ -566,14 +583,14 @@ export const FemaleScreensPart1: React.FC = () => {
                 <img
                   src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
                   alt={creator?.displayName || 'Creator'}
-                  className="w-12 h-12 rounded-full object-cover border-2 border-white/85 shrink-0"
+                  className="w-12 h-12 rounded-full object-cover border-2 border-white/85 shrink-0 shadow-sm"
                 />
                 <div className="min-w-0">
                   <h2 className="font-display font-extrabold text-[18px] leading-tight text-white">
                     Connect &amp; History
                   </h2>
                   <p className="text-[11px] text-white/90 mt-0.5 truncate">
-                    {pendingRequests.length} Live • {myConvs.length} Chats • {pastSessions.length + missedRequests.length} History
+                    {allRequestsWithMissed.length} Requests • {myConvs.length + pendingChatRequests.length} Chats • {callHistorySessions.length} Calls
                   </p>
                 </div>
               </div>
@@ -588,27 +605,29 @@ export const FemaleScreensPart1: React.FC = () => {
           </div>
 
           <div className="px-3.5 space-y-3">
-            {/* 3 Primary Segmented Tabs: Requests | Chats | History */}
-            <div className="grid grid-cols-3 gap-1.5 bg-white/95 border border-[#EED9F0] p-1 rounded-2xl shadow-xs">
+            {/* Vibrant 3-Tab Segmented Dock: Requests | Chats | History */}
+            <div className="grid grid-cols-3 gap-1.5 bg-gradient-to-r from-[#FFF0F8] via-[#F7ECFF] to-[#FFF0F8] border border-[#EBC6EC] p-1.5 rounded-[20px] shadow-[0_8px_20px_rgba(114,0,215,0.08)]">
               {(
                 [
-                  { id: 'requests' as const, label: 'Requests', count: pendingRequests.length, badge: pendingRequests.length > 0 },
-                  { id: 'chats' as const, label: 'Chats', count: myConvs.length, badge: unreadChatsCount > 0 },
-                  { id: 'history' as const, label: 'History', count: pastSessions.length + missedRequests.length, badge: false },
+                  { id: 'requests' as const, label: 'Requests', count: allRequestsWithMissed.length, icon: Phone, badge: pendingRequests.length > 0 },
+                  { id: 'chats' as const, label: 'Chats', count: myConvs.length + pendingChatRequests.length, icon: MessageCircle, badge: unreadChatsCount > 0 },
+                  { id: 'history' as const, label: 'History', count: callHistorySessions.length, icon: History, badge: false },
                 ] as const
               ).map((tab) => {
+                const Icon = tab.icon;
                 const active = connectTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setConnectTab(tab.id)}
-                    className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                    className={`py-2 px-2 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       active
-                        ? 'bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white shadow-sm'
-                        : 'text-[#52356B] hover:bg-[#FFF5FA]'
+                        ? 'bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#7200D7] text-white shadow-[0_6px_16px_rgba(241,0,130,0.32)] scale-[1.01]'
+                        : 'bg-white/75 text-[#4A1C70] hover:bg-white border border-transparent hover:border-[#EED9F0]'
                     }`}
                   >
+                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#C600A8]'}`} />
                     <span>{tab.label}</span>
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
@@ -635,15 +654,16 @@ export const FemaleScreensPart1: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 1: LIVE INCOMING REQUESTS */}
+            {/* TAB 1: ALL REQUESTS (Video, Audio, Chat & Missed Calls) */}
             {connectTab === 'requests' && (
               <div className="space-y-2.5">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {[
-                    { id: 'all' as const, label: `All (${pendingRequests.length})`, icon: null },
-                    { id: 'video' as const, label: `Video (${videoCount})`, icon: Video },
-                    { id: 'audio' as const, label: `Audio (${audioCount})`, icon: Phone },
-                    { id: 'chat' as const, label: `Chat (${chatCount})`, icon: MessageCircle },
+                    { id: 'all' as const, label: `All (${allRequestsWithMissed.length})`, icon: SlidersHorizontal, activeBg: 'from-[#FF0F80] to-[#7200D7]', idleCls: 'bg-[#FFF5FA] border-[#F4C8E3] text-[#7200D7]' },
+                    { id: 'video' as const, label: `Video (${videoReqCount})`, icon: Video, activeBg: 'from-[#EC4899] to-[#BE185D]', idleCls: 'bg-[#FDF2F8] border-[#FBCFE8] text-[#BE185D]' },
+                    { id: 'audio' as const, label: `Audio (${audioReqCount})`, icon: Phone, activeBg: 'from-[#8B5CF6] to-[#6D28D9]', idleCls: 'bg-[#F5F3FF] border-[#DDD6FE] text-[#6D28D9]' },
+                    { id: 'chat' as const, label: `Chat (${chatReqCount})`, icon: MessageCircle, activeBg: 'from-[#10B981] to-[#047857]', idleCls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]' },
+                    { id: 'missed' as const, label: `Missed (${missedRequests.length})`, icon: Bell, activeBg: 'from-[#F43F5E] to-[#BE123C]', idleCls: 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]' },
                   ].map((chip) => {
                     const Icon = chip.icon;
                     const active = reqFilter === chip.id;
@@ -652,13 +672,13 @@ export const FemaleScreensPart1: React.FC = () => {
                         key={chip.id}
                         type="button"
                         onClick={() => setReqFilter(chip.id)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition ${
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border ${
                           active
-                            ? 'bg-[#301050] text-white'
-                            : 'bg-white border border-[#E5C9E8] text-[#52356B]'
+                            ? `bg-gradient-to-r ${chip.activeBg} text-white border-transparent shadow-sm`
+                            : chip.idleCls
                         }`}
                       >
-                        {Icon && <Icon className="w-3 h-3" />}
+                        <Icon className="w-3 h-3" />
                         <span>{chip.label}</span>
                       </button>
                     );
@@ -667,15 +687,25 @@ export const FemaleScreensPart1: React.FC = () => {
 
                 {visibleRequests.map((r) => {
                   const caller = db?.users.find((u) => u.id === r.maleId);
+                  const isMissed = r.status === 'Timed out' || r.status === 'Cancelled';
                   const isVideo = r.serviceType.includes('video');
                   const isAudio = r.serviceType.includes('audio');
                   const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
                   const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
+                  const isNotified =
+                    notifiedReqIds.includes(r.id) ||
+                    Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
                   return (
                     <div
                       key={r.id}
-                      onClick={() => navigate(targetScreenFor(r.serviceType, r.isRandom), { requestId: r.id })}
-                      className="bg-white/95 border border-[#F3CBE7] rounded-3xl p-3 shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2 cursor-pointer hover:border-[#F10082] transition"
+                      onClick={() => {
+                        if (!isMissed) navigate(targetScreenFor(r.serviceType, r.isRandom), { requestId: r.id });
+                      }}
+                      className={`bg-white/95 rounded-3xl p-3 shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2 transition border ${
+                        isMissed
+                          ? 'border-[#FECDD3] bg-gradient-to-r from-white to-[#FFF7F9]'
+                          : 'border-[#F3CBE7] cursor-pointer hover:border-[#F10082]'
+                      }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="relative shrink-0">
@@ -684,17 +714,34 @@ export const FemaleScreensPart1: React.FC = () => {
                             alt={r.maleName}
                             className="w-12 h-12 rounded-full object-cover border-2 border-[#FCE5F4]"
                           />
-                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
+                          <span
+                            className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
+                              isMissed ? 'bg-rose-500' : 'bg-[#15994E]'
+                            }`}
+                          />
                         </div>
                         <div className="min-w-0">
                           <div className="font-bold text-[13.5px] text-[#301050] truncate">
-                            {r.maleName}, {caller?.age || 25}
+                            {r.maleName}{caller?.age ? `, ${caller.age}` : ''}
                           </div>
-                          <div className="text-[11px] text-[#5E4E70] flex items-center gap-1 truncate mt-0.5">
-                            <SvcIcon className="w-3 h-3 text-[#F10082]" />
-                            <span>{svcLabel}</span>
-                            <span>•</span>
-                            <span className="font-bold text-[#301050]">₹{r.femaleRupeesPerMin}/min</span>
+                          <div className="text-[11px] flex items-center gap-1.5 truncate mt-0.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isVideo
+                                  ? 'bg-[#FDF2F8] text-[#BE185D]'
+                                  : isAudio
+                                    ? 'bg-[#F5F3FF] text-[#6D28D9]'
+                                    : 'bg-[#ECFDF5] text-[#047857]'
+                              }`}
+                            >
+                              <SvcIcon className="w-2.5 h-2.5" />
+                              <span>{svcLabel}</span>
+                            </span>
+                            {isMissed ? (
+                              <span className="text-[10.5px] font-bold text-rose-600">Missed ({r.status})</span>
+                            ) : (
+                              <span className="font-bold text-[#301050]">₹{r.femaleRupeesPerMin}/min</span>
+                            )}
                           </div>
                           <div className="text-[10px] text-[#765C89] mt-0.5">
                             {caller?.city || 'India'} • {r.createdAt}
@@ -703,53 +750,89 @@ export const FemaleScreensPart1: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            try {
-                              const res = await api(`/api/requests/${r.id}/respond`, {
-                                method: 'POST',
-                                body: JSON.stringify({ action: 'accept' }),
-                              });
-                              notify('Request accepted', 'success');
-                              const targetScreen = r.serviceType.includes('chat')
-                                ? 'F09'
-                                : r.serviceType.includes('video')
-                                  ? 'F13'
-                                  : 'F11';
-                              navigate(targetScreen, {
-                                requestId: r.id,
-                                sessionId: res.session?.id,
-                                conversationId: res.conversation?.id,
-                              });
-                            } catch (err: any) {
-                              notify(err?.message || 'Unable to accept request', 'error');
-                            }
-                          }}
-                          className="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#22C55E] to-[#15994E] text-white text-[11px] font-extrabold shadow-sm cursor-pointer"
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            try {
-                              await api(`/api/requests/${r.id}/respond`, {
-                                method: 'POST',
-                                body: JSON.stringify({ action: 'decline' }),
-                              });
-                              notify('Request declined', 'info');
-                            } catch (err: any) {
-                              notify(err?.message || 'Unable to decline request', 'error');
-                            }
-                          }}
-                          className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer"
-                          aria-label="Reject"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                        {isMissed ? (
+                          isNotified ? (
+                            <span className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Notified</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={notifyingReqId === r.id}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setNotifyingReqId(r.id);
+                                try {
+                                  await api('/api/users/notify-available', {
+                                    method: 'POST',
+                                    body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
+                                  });
+                                  setNotifiedReqIds((prev) => (prev.includes(r.id) ? prev : [...prev, r.id]));
+                                  notify(`Notified ${r.maleName} that you are available now`, 'success');
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to send notification', 'error');
+                                } finally {
+                                  setNotifyingReqId(null);
+                                }
+                              }}
+                              className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-sm cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                            >
+                              <Bell className="w-3 h-3" />
+                              <span>{notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}</span>
+                            </button>
+                          )
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  const res = await api(`/api/requests/${r.id}/respond`, {
+                                    method: 'POST',
+                                    body: JSON.stringify({ action: 'accept' }),
+                                  });
+                                  notify('Request accepted', 'success');
+                                  const targetScreen = r.serviceType.includes('chat')
+                                    ? 'F09'
+                                    : r.serviceType.includes('video')
+                                      ? 'F13'
+                                      : 'F11';
+                                  navigate(targetScreen, {
+                                    requestId: r.id,
+                                    sessionId: res.session?.id,
+                                    conversationId: res.conversation?.id,
+                                  });
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to accept request', 'error');
+                                }
+                              }}
+                              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#22C55E] to-[#15994E] text-white text-[11px] font-extrabold shadow-sm cursor-pointer"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await api(`/api/requests/${r.id}/respond`, {
+                                    method: 'POST',
+                                    body: JSON.stringify({ action: 'decline' }),
+                                  });
+                                  notify('Request declined', 'info');
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to decline request', 'error');
+                                }
+                              }}
+                              className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer"
+                              aria-label="Reject"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -757,214 +840,256 @@ export const FemaleScreensPart1: React.FC = () => {
 
                 {visibleRequests.length === 0 && (
                   <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center space-y-2">
-                    <div className="font-display font-bold text-sm text-[#301050]">No live requests right now</div>
+                    <div className="font-display font-bold text-sm text-[#301050]">No requests in this filter</div>
                     <p className="text-xs text-[#765C89]">
-                      Incoming Video, Audio, and Chat requests will appear here immediately. Check <strong>Chats</strong> or <strong>History</strong> for past connections.
+                      Incoming Video, Audio, Chat requests and Missed calls will appear here.
                     </p>
                   </div>
                 )}
               </div>
             )}
 
-            {/* TAB 2: CHATS INBOX (WhatsApp / Instagram style) */}
+            {/* TAB 2: CHATS (Pending Chat Requests + All Previous & Active Chats) */}
             {connectTab === 'chats' && (
-              <div className="space-y-2">
-                {myConvs.map((conv) => {
-                  const sender = db?.users.find((u) => u.id === conv.maleId);
-                  const unread = conv.unreadFemale || 0;
-                  return (
-                    <div
-                      key={conv.id}
-                      onClick={() => {
-                        if (unread > 0) {
-                          void api(`/api/chats/${conv.id}/read`, { method: 'POST' }).catch(() => {});
-                        }
-                        navigate('F09', { conversationId: conv.id });
-                      }}
-                      className={`bg-white/95 rounded-[20px] p-3 border shadow-[0_6px_18px_rgba(48,16,80,0.05)] flex items-center justify-between gap-2.5 cursor-pointer transition hover:border-[#F10082] ${
-                        unread > 0 ? 'border-[#F10082] ring-1 ring-[#F10082]/20' : 'border-[#F1D5EA]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          {sender?.avatarUrl ? (
-                            <img
-                              src={sender.avatarUrl}
-                              alt={sender.displayName}
-                              className="w-11 h-11 rounded-full object-cover border border-[#EED9F0]"
-                            />
-                          ) : (
-                            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center">
-                              {(sender?.displayName || 'U')[0]}
-                            </div>
-                          )}
-                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-display font-bold text-sm text-[#250842] truncate">
-                              {sender?.displayName || 'User'}
-                            </span>
-                            {unread > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shrink-0">
-                                {unread} new
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-[#6B5082] truncate mt-0.5">
-                            {conv.lastMessage || 'Tap to open chat history'}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-[10px] text-[#765C89]">{conv.lastMessageAt}</span>
-                        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold">
-                          Open
-                        </span>
-                      </div>
+              <div className="space-y-2.5">
+                {pendingChatRequests.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#047857] px-1">
+                      New Chat Requests ({pendingChatRequests.length})
                     </div>
-                  );
-                })}
-                {myConvs.length === 0 && (
+                    {pendingChatRequests.map((r) => {
+                      const caller = db?.users.find((u) => u.id === r.maleId);
+                      return (
+                        <div
+                          key={r.id}
+                          className="bg-gradient-to-r from-[#ECFDF5] to-white border border-[#A7F3D0] rounded-[20px] p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
+                              alt={r.maleName}
+                              className="w-10 h-10 rounded-full object-cover border border-[#A7F3D0] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-display font-bold text-sm text-[#250842] truncate">{r.maleName}</div>
+                              <div className="text-[11px] text-[#047857] font-semibold">
+                                Chat Request • ₹{r.femaleRupeesPerMin}/min • {r.createdAt}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await api(`/api/requests/${r.id}/respond`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ action: 'accept' }),
+                                });
+                                navigate('F09', { requestId: r.id, conversationId: res.conversation?.id });
+                              } catch (err: any) {
+                                notify(err?.message || 'Unable to accept chat', 'error');
+                              }
+                            }}
+                            className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#10B981] to-[#047857] text-white text-[11px] font-bold shadow-xs cursor-pointer shrink-0"
+                          >
+                            Accept Chat
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {myConvs.length > 0 && (
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#7200D7] px-1">
+                      All Conversations ({myConvs.length})
+                    </div>
+                  )}
+                  {myConvs.map((conv) => {
+                    const sender = db?.users.find((u) => u.id === conv.maleId);
+                    const senderName = sender?.displayName || 'User';
+                    const unread = conv.unreadFemale || 0;
+                    return (
+                      <div
+                        key={conv.id}
+                        onClick={() => {
+                          if (unread > 0) {
+                            void api(`/api/chats/${conv.id}/read`, { method: 'POST' }).catch(() => {});
+                          }
+                          navigate('F09', { conversationId: conv.id });
+                        }}
+                        className={`bg-white/95 rounded-[20px] p-3 border shadow-[0_6px_18px_rgba(48,16,80,0.05)] flex items-center justify-between gap-2.5 cursor-pointer transition hover:border-[#F10082] ${
+                          unread > 0 ? 'border-[#F10082] ring-1 ring-[#F10082]/20' : 'border-[#F1D5EA]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            {sender?.avatarUrl ? (
+                              <img
+                                src={sender.avatarUrl}
+                                alt={senderName}
+                                className="w-11 h-11 rounded-full object-cover border border-[#EED9F0]"
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center">
+                                {senderName[0]}
+                              </div>
+                            )}
+                            <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-display font-bold text-sm text-[#250842] truncate">
+                                {senderName}
+                              </span>
+                              {unread > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shrink-0">
+                                  {unread} new
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-[#6B5082] truncate mt-0.5">
+                              {conv.lastMessage || 'Tap to view conversation'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="text-[10px] text-[#765C89]">{conv.lastMessageAt}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate('F09', {
+                                  conversationId: conv.id,
+                                  prefillMessage: autoPromptFor('chat', senderName),
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
+                            >
+                              Say Hi
+                            </button>
+                            <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold">
+                              Open
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {myConvs.length === 0 && pendingChatRequests.length === 0 && (
                   <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
-                    No chat conversations yet.
+                    No chat requests or conversations yet.
                   </div>
                 )}
               </div>
             )}
 
-            {/* TAB 3: UNIFIED CALL & CHAT HISTORY (Video, Audio, Chats & Missed) */}
+            {/* TAB 3: VIDEO & AUDIO CALL HISTORY (with auto-generated reconnect message) */}
             {connectTab === 'history' && (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                  {(
-                    [
-                      ['all', `All (${pastSessions.length + missedRequests.length})`],
-                      ['missed', `Missed (${missedRequests.length})`],
-                      ['video', 'Video'],
-                      ['audio', 'Audio'],
-                      ['chat', 'Chats'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setHistoryFilter(id)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 cursor-pointer ${
-                        historyFilter === id
-                          ? 'bg-[#301050] text-white'
-                          : 'bg-white border border-[#EED9F0] text-[#5E4E70]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {showMissedHistory &&
-                  missedRequests.map((r) => {
-                    const caller = db?.users.find((u) => u.id === r.maleId);
-                    const isVideo = r.serviceType.includes('video');
-                    const isAudio = r.serviceType.includes('audio');
-                    const svcLabel = isVideo ? 'Missed Video' : isAudio ? 'Missed Audio' : 'Missed Chat';
-                    const isNotified =
-                      notifiedReqIds.includes(r.id) ||
-                      Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
+                  {[
+                    { id: 'all' as const, label: `All Calls (${callHistorySessions.length})`, icon: History, activeBg: 'from-[#FF0F80] to-[#7200D7]', idleCls: 'bg-[#FFF5FA] border-[#F4C8E3] text-[#7200D7]' },
+                    { id: 'video' as const, label: `Video (${callHistorySessions.filter((s) => s.serviceType.includes('video')).length})`, icon: Video, activeBg: 'from-[#EC4899] to-[#BE185D]', idleCls: 'bg-[#FDF2F8] border-[#FBCFE8] text-[#BE185D]' },
+                    { id: 'audio' as const, label: `Audio (${callHistorySessions.filter((s) => s.serviceType.includes('audio')).length})`, icon: Phone, activeBg: 'from-[#8B5CF6] to-[#6D28D9]', idleCls: 'bg-[#F5F3FF] border-[#DDD6FE] text-[#6D28D9]' },
+                  ].map((chip) => {
+                    const Icon = chip.icon;
+                    const active = historyFilter === chip.id;
                     return (
-                      <div
-                        key={r.id}
-                        className="bg-white/95 border border-[#F3D1E6] rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setHistoryFilter(chip.id)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-all border ${
+                          active
+                            ? `bg-gradient-to-r ${chip.activeBg} text-white border-transparent shadow-sm`
+                            : chip.idleCls
+                        }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <img
-                            src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
-                            alt={r.maleName}
-                            className="w-10 h-10 rounded-full object-cover border border-[#F3D1E6] shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-display font-bold text-sm text-[#301050] truncate">{r.maleName}</div>
-                            <div className="text-[11px] text-[#9D174D] font-semibold">
-                              {svcLabel} ({r.status}) • {r.createdAt}
-                            </div>
-                          </div>
-                        </div>
-                        {isNotified ? (
-                          <span className="shrink-0 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Notified
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={notifyingReqId === r.id}
-                            onClick={async () => {
-                              setNotifyingReqId(r.id);
-                              try {
-                                await api('/api/users/notify-available', {
-                                  method: 'POST',
-                                  body: JSON.stringify({ targetUserId: r.maleId, requestId: r.id }),
-                                });
-                                setNotifiedReqIds((prev) => (prev.includes(r.id) ? prev : [...prev, r.id]));
-                                notify(`Notified ${r.maleName} that you are available now`, 'success');
-                              } catch (err: any) {
-                                notify(err?.message || 'Unable to send notification', 'error');
-                              } finally {
-                                setNotifyingReqId(null);
-                              }
-                            }}
-                            className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-60 flex items-center gap-1"
-                          >
-                            <Bell className="w-3 h-3" />
-                            <span>{notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}</span>
-                          </button>
-                        )}
-                      </div>
+                        <Icon className="w-3 h-3" />
+                        <span>{chip.label}</span>
+                      </button>
                     );
                   })}
+                </div>
 
-                {visibleHistorySessions.map((c) => {
+                {visibleCallHistory.map((c) => {
                   const caller = db?.users.find((u) => u.id === c.maleId);
+                  const callerName = c.maleName || caller?.displayName || 'User';
                   const isVideo = c.serviceType.includes('video');
-                  const isAudio = c.serviceType.includes('audio');
-                  const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
-                  const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
+                  const SvcIcon = isVideo ? Video : Phone;
+                  const svcLabel = isVideo ? 'Video Call' : 'Audio Call';
                   const conv = myConvs.find((cv) => cv.maleId === c.maleId);
+                  const suggestedMsg = autoPromptFor(c.serviceType, callerName);
                   return (
                     <div
                       key={c.id}
-                      onClick={() => {
-                        if (conv) navigate('F09', { conversationId: conv.id });
-                        else navigate('F15');
-                      }}
-                      className="bg-white/95 border border-[#EED9F0] rounded-2xl p-3 flex items-center justify-between gap-2.5 cursor-pointer hover:border-[#F10082] transition"
+                      className="bg-white/95 border border-[#EED9F0] rounded-2xl p-3 space-y-2 shadow-[0_6px_16px_rgba(48,16,80,0.05)]"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-[#FCE5F4] text-[#7200D7] flex items-center justify-center shrink-0">
-                          <SvcIcon className="w-4 h-4" />
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                              isVideo ? 'bg-[#FDF2F8] text-[#BE185D]' : 'bg-[#F5F3FF] text-[#6D28D9]'
+                            }`}
+                          >
+                            <SvcIcon className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#301050] truncate">
+                              {callerName}
+                            </div>
+                            <div className="text-[11px] text-[#6B5082] truncate">
+                              {svcLabel} • {formatDuration(c.durationSeconds)} • {c.startedAt}
+                            </div>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-display font-bold text-sm text-[#301050] truncate">
-                            {c.maleName || caller?.displayName || 'User'}
+                        <div className="text-right shrink-0">
+                          <div className="font-display font-extrabold text-sm text-[#117349] tabular-nums">
+                            +₹{Math.round(c.femaleEarningsInr)}
                           </div>
-                          <div className="text-[11px] text-[#6B5082] truncate">
-                            {svcLabel} • {formatDuration(c.durationSeconds)} • {c.startedAt}
-                          </div>
+                          <div className="text-[10px] font-semibold text-[#765C89]">{c.status}</div>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-display font-extrabold text-sm text-[#117349] tabular-nums">
-                          +₹{Math.round(c.femaleEarningsInr)}
-                        </div>
-                        <div className="text-[10px] font-bold text-[#7200D7]">
-                          {conv ? 'Open Chat' : c.status}
-                        </div>
+
+                      <div className="pt-2 border-t border-[#F4E6F7] flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#6B5082] italic truncate flex-1">
+                          &ldquo;{suggestedMsg}&rdquo;
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (conv) {
+                              navigate('F09', {
+                                conversationId: conv.id,
+                                maleId: c.maleId,
+                                prefillMessage: suggestedMsg,
+                              });
+                            } else {
+                              notify(`Ready to message ${callerName}: "${suggestedMsg}"`, 'info');
+                              navigate('F09', {
+                                maleId: c.maleId,
+                                prefillMessage: suggestedMsg,
+                              });
+                            }
+                          }}
+                          className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white text-[11px] font-bold shadow-xs cursor-pointer flex items-center gap-1"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          <span>Message Again</span>
+                        </button>
                       </div>
                     </div>
                   );
                 })}
 
-                {visibleHistorySessions.length === 0 && (!showMissedHistory || missedRequests.length === 0) && (
+                {visibleCallHistory.length === 0 && (
                   <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
-                    No call or chat history in this filter yet.
+                    No video or audio call history yet.
                   </div>
                 )}
               </div>
@@ -1074,6 +1199,7 @@ export const FemaleScreensPart1: React.FC = () => {
   if (screenId === 'F09') {
     const conv =
       db?.conversations.find((c) => c.id === params.conversationId) ||
+      (params.maleId ? db?.conversations.find((c) => c.femaleId === creator?.id && c.maleId === params.maleId) : undefined) ||
       db?.conversations.find((c) => c.femaleId === creator?.id);
     const partner = db?.users.find((u) => u.id === conv?.maleId);
     const msgs = (db?.messages || []).filter((m) => m.conversationId === conv?.id);
