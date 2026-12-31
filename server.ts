@@ -569,7 +569,7 @@ async function startServer() {
       longitude: typeof longitude === 'number' ? longitude : undefined,
       locationLabel: locationLabel?.trim() || undefined,
       languages: (() => {
-        const list = normalizeLanguageList(languages, 3);
+        const list = normalizeLanguageList(languages, role === 'female' ? 0 : 3);
         return list.length > 0 ? list : ['Telugu'];
       })(),
       interests: ['Music', 'Travel'],
@@ -783,7 +783,7 @@ async function startServer() {
       user.displayName = nickname.trim();
     }
     if (Array.isArray(languages)) {
-      const normalized = normalizeLanguageList(languages, 3);
+      const normalized = normalizeLanguageList(languages, user.role === 'female' ? 0 : 3);
       if (normalized.length > 0) user.languages = normalized;
     }
     if (selfieUrl) user.selfieUrl = selfieUrl;
@@ -850,7 +850,7 @@ async function startServer() {
     if (typeof longitude === 'number') user.longitude = longitude;
     if (locationLabel !== undefined) user.locationLabel = locationLabel;
     if (Array.isArray(languages)) {
-      const normalized = normalizeLanguageList(languages, 3);
+      const normalized = normalizeLanguageList(languages, user.role === 'female' ? 0 : 3);
       if (normalized.length > 0) user.languages = normalized;
     }
     if (Array.isArray(interests)) user.interests = interests;
@@ -3060,9 +3060,9 @@ async function startServer() {
       return;
     }
     const { languages } = req.body as { languages?: string[] };
-    const normalized = normalizeLanguageList(languages, 3);
+    const normalized = normalizeLanguageList(languages, target.role === 'female' ? 0 : 3);
     if (normalized.length === 0) {
-      res.status(400).json({ error: 'Select at least 1 language (up to 3).' });
+      res.status(400).json({ error: target.role === 'female' ? 'Select at least 1 language.' : 'Select at least 1 language (up to 3).' });
       return;
     }
     target.languages = normalized;

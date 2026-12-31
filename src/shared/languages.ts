@@ -39,7 +39,7 @@ export function normalizeLanguageList(input: unknown, max = 3): string[] {
     seen.add(norm);
     const matched = JOD_LANGUAGES.find((l) => normalizeLang(l.name) === norm);
     out.push(matched ? matched.name : item);
-    if (out.length >= max) break;
+    if (max > 0 && out.length >= max) break;
   }
   return out;
 }

@@ -82,7 +82,7 @@ export const FemaleScreensPart2: React.FC = () => {
   // F50 profile editor
   const [editName, setEditName] = useState(femaleUser?.displayName || '');
   const [editBio, setEditBio] = useState(femaleUser?.bio || '');
-  const [editLanguages, setEditLanguages] = useState<string[]>(normalizeLanguageList(femaleUser?.languages || [], 3));
+  const [editLanguages, setEditLanguages] = useState<string[]>(normalizeLanguageList(femaleUser?.languages || [], 0));
   const [editInterests, setEditInterests] = useState((femaleUser?.interests || []).join(', '));
   const [editCity, setEditCity] = useState(femaleUser?.city || '');
   const [editLat, setEditLat] = useState<number | undefined>(femaleUser?.latitude);
@@ -1041,7 +1041,7 @@ export const FemaleScreensPart2: React.FC = () => {
           body: JSON.stringify({
             displayName: editName.trim() || femaleUser.displayName,
             bio: editBio.trim(),
-            languages: normalizeLanguageList(editLanguages, 3),
+            languages: normalizeLanguageList(editLanguages, 0),
             interests: editInterests
               .split(',')
               .map((s) => s.trim())
@@ -1076,10 +1076,9 @@ export const FemaleScreensPart2: React.FC = () => {
             <LanguagePickerGrid
               selected={editLanguages}
               onChange={setEditLanguages}
-              maxSelect={3}
-              title="Languages you prefer (up to 3)"
+              maxSelect={0}
+              title="Languages you prefer (select multiple)"
               subtitle="Stream, talk & chat with users in these languages"
-              onLimitReached={() => notify('You can select up to 3 languages', 'info')}
             />
             <FormInput label="Interests" value={editInterests} onChange={(e) => setEditInterests(e.target.value)} />
             <CityAutocompleteInput

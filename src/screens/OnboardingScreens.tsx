@@ -255,7 +255,7 @@ export const OnboardingScreens: React.FC = () => {
           latitude: regLat,
           longitude: regLng,
           locationLabel: regLocationLabel,
-          languages: normalizeLanguageList(regLangs, 3),
+          languages: normalizeLanguageList(regLangs, role === 'female' ? 0 : 3),
           password: password.trim(),
         }),
       });
@@ -581,10 +581,9 @@ export const OnboardingScreens: React.FC = () => {
                   <LanguagePickerGrid
                     selected={regLangs}
                     onChange={setRegLangs}
-                    maxSelect={3}
-                    title="Languages you prefer (up to 3)"
+                    maxSelect={0}
+                    title="Languages you prefer (select multiple)"
                     subtitle="Stream, call & chat with users in these languages"
-                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                 </>
               ) : (
@@ -1057,14 +1056,6 @@ export const OnboardingScreens: React.FC = () => {
               />
               {isFemale ? (
                 <>
-                  <LanguagePickerGrid
-                    selected={regLangs}
-                    onChange={setRegLangs}
-                    maxSelect={3}
-                    title="Languages you prefer (up to 3)"
-                    subtitle="Stream, call & chat with users in these languages"
-                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
-                  />
                   <FormInput
                     label="About me"
                     placeholder="Write a short bio"
@@ -1084,14 +1075,6 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLng(loc.longitude);
                       setRegLocationLabel(loc.label);
                     }}
-                  />
-                  <LanguagePickerGrid
-                    selected={regLangs}
-                    onChange={setRegLangs}
-                    maxSelect={3}
-                    title="Talk to creators in these languages (up to 3)"
-                    subtitle="Only creators speaking your selected languages will be shown"
-                    onLimitReached={() => notify('You can select up to 3 languages', 'info')}
                   />
                 </>
               )}
@@ -1113,12 +1096,12 @@ export const OnboardingScreens: React.FC = () => {
                   method: 'PATCH',
                   portalOverride: 'onboarding',
                   body: JSON.stringify({
-                    displayName: displayName || onboardingUser?.displayName || (isFemale ? 'Kavya' : 'Rahul'),
+                    displayName: displayName || onboardingUser?.displayName || '',
                     city: regCity,
                     latitude: regLat,
                     longitude: regLng,
                     locationLabel: regLocationLabel,
-                    languages: normalizeLanguageList(regLangs, 3),
+                    languages: normalizeLanguageList(regLangs, isFemale ? 0 : 3),
                     bio: bio || 'Friendly conversations and music.',
                     interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
                     ...(regAvatarUrl ? { avatarUrl: regAvatarUrl, photos: [regAvatarUrl] } : {}),
@@ -1237,10 +1220,9 @@ export const OnboardingScreens: React.FC = () => {
               <LanguagePickerGrid
                 selected={verifLangs}
                 onChange={setVerifLangs}
-                maxSelect={3}
-                title="Languages (up to 3)"
+                maxSelect={0}
+                title="Languages (select multiple)"
                 subtitle="Select the languages you will stream, call & chat in"
-                onLimitReached={() => notify('You can select up to 3 languages', 'info')}
               />
             </div>
 
@@ -1470,7 +1452,7 @@ export const OnboardingScreens: React.FC = () => {
                     body: JSON.stringify({
                       nickname: nickname.trim(),
                       dob: verifDob.trim(),
-                      languages: normalizeLanguageList(verifLangs, 3),
+                      languages: normalizeLanguageList(verifLangs, 0),
                       selfieUrl,
                       idDocumentUrl: idDocUrl,
                       voiceVerificationUrl: voiceUrl,

@@ -28,7 +28,7 @@ export const LanguagePickerGrid: React.FC<LanguagePickerGridProps> = ({
       onChange(selected.filter((l) => normalizeLang(l) !== norm));
       return;
     }
-    if (selected.length >= maxSelect) {
+    if (maxSelect > 0 && selected.length >= maxSelect) {
       onLimitReached?.();
       return;
     }
@@ -43,7 +43,7 @@ export const LanguagePickerGrid: React.FC<LanguagePickerGridProps> = ({
           {subtitle && <p className="text-[11px] text-[#765C89] mt-0.5">{subtitle}</p>}
         </div>
         <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FCE5F4] text-[#7200D7] shrink-0">
-          {selected.length}/{maxSelect} selected
+          {maxSelect > 0 ? `${selected.length}/${maxSelect} selected` : `${selected.length} selected`}
         </span>
       </div>
 

@@ -1472,12 +1472,12 @@ export const AdminScreensPart1: React.FC = () => {
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="text-[#6B5082] font-semibold">Languages (up to 3) &amp; Specialties</div>
-                    <span className="text-[11px] font-bold text-[#7200D7]">{(viewingFemale.languages || []).length}/3</span>
+                    <div className="text-[#6B5082] font-semibold">Languages &amp; Specialties</div>
+                    <span className="text-[11px] font-bold text-[#7200D7]">{(viewingFemale.languages || []).length} selected</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {JOD_LANGUAGES.map((l) => {
-                      const current = normalizeLanguageList(viewingFemale.languages || [], 3);
+                      const current = normalizeLanguageList(viewingFemale.languages || [], 0);
                       const active = current.includes(l.name);
                       return (
                         <button
@@ -1489,10 +1489,6 @@ export const AdminScreensPart1: React.FC = () => {
                               : [...current, l.name];
                             if (next.length === 0) {
                               notify('At least 1 language is required', 'info');
-                              return;
-                            }
-                            if (next.length > 3) {
-                              notify('You can select up to 3 languages', 'info');
                               return;
                             }
                             try {
