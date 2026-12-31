@@ -81,6 +81,7 @@ export const OnboardingScreens: React.FC = () => {
   const [voiceSeconds, setVoiceSeconds] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceBlobRef = useRef<Blob | null>(null);
   const [selfieCamOpen, setSelfieCamOpen] = useState(false);
   const selfieVideoRef = useRef<HTMLVideoElement | null>(null);
   const selfieStreamRef = useRef<MediaStream | null>(null);
@@ -1185,20 +1186,23 @@ export const OnboardingScreens: React.FC = () => {
         recorder.onstop = async () => {
           stream.getTracks().forEach((t) => t.stop());
           setIsRecordingVoice(false);
-          const mimeType = recorder.mimeType || 'audio/webm';
-          const blob = new Blob(voiceChunksRef.current, { type: mimeType });
+          const rawMime = recorder.mimeType || 'audio/webm';
+          const cleanMime = rawMime.split(';')[0].trim() || 'audio/webm';
+          const blob = new Blob(voiceChunksRef.current, { type: cleanMime });
           if (blob.size < 500) {
             notify('Recording too short. Please read the full paragraph clearly.', 'error');
             return;
           }
+          voiceBlobRef.current = blob;
           const localUrl = URL.createObjectURL(blob);
           setVoicePreviewUrl(localUrl);
-          const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
-          const audioFile = new File([blob], `voice-verification.${ext}`, { type: mimeType });
+          const ext = cleanMime.includes('mp4') ? 'm4a' : cleanMime.includes('ogg') ? 'ogg' : 'webm';
+          const audioFile = new File([blob], `voice-verification.${ext}`, { type: cleanMime });
+          const uploadPortal = verifToken === getPortalToken('female') ? 'female' : 'onboarding';
           try {
             setBusy(true);
             notify('Uploading voice verification...', 'info');
-            const uploadedUrl = await uploadMedia(audioFile, 'kyc', 'onboarding');
+            const uploadedUrl = await uploadMedia(audioFile, 'kyc', uploadPortal);
             setVoiceUrl(uploadedUrl);
             notify('Voice recording uploaded!', 'success');
           } catch (err: any) {
@@ -1314,7 +1318,7 @@ export const OnboardingScreens: React.FC = () => {
                           try {
                             setBusy(true);
                             notify('Uploading selfie...', 'info');
-                            const url = await uploadMedia(file, 'kyc', 'onboarding');
+                            const url = await uploadMedia(file, 'kyc', verifToken === getPortalToken('female') ? 'female' : 'onboarding');
                             setSelfieUrl(url);
                             setSelfieCaptured(true);
                             notify('Selfie uploaded!', 'success');
@@ -1475,7 +1479,7 @@ export const OnboardingScreens: React.FC = () => {
                     try {
                       setBusy(true);
                       notify(`Uploading ${kycDocType}...`, 'info');
-                      const url = await uploadMedia(file, 'kyc', 'onboarding');
+                      const url = await uploadMedia(file, 'kyc', verifToken === getPortalToken('female') ? 'female' : 'onboarding');
                       setIdDocUrl(url);
                       setIdUploaded(true);
                       notify(`${kycDocType} uploaded!`, 'success');
@@ -1568,8 +1572,8 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please take/upload your selfie for verification.');
                   return;
                 }
-                if (!voiceUrl) {
-                  setErrorMsg('Please record and upload your voice verification.');
+                if (!voiceUrl && !voiceBlobRef.current) {
+                  setErrorMsg('Please record your voice verification.');
                   return;
                 }
                 if (!idDocUrl) {
@@ -1602,17 +1606,30 @@ export const OnboardingScreens: React.FC = () => {
                 }
                 setBusy(true);
                 try {
+                  const activePortal = verifToken === getPortalToken('female') ? 'female' : 'onboarding';
+                  let finalVoiceUrl = voiceUrl;
+                  if (!finalVoiceUrl && voiceBlobRef.current) {
+                    const blob = voiceBlobRef.current;
+                    const cleanMime = (blob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+                    const ext = cleanMime.includes('mp4') ? 'm4a' : cleanMime.includes('ogg') ? 'ogg' : 'webm';
+                    const audioFile = new File([blob], `voice-verification.${ext}`, { type: cleanMime });
+                    finalVoiceUrl = await uploadMedia(audioFile, 'kyc', activePortal);
+                    setVoiceUrl(finalVoiceUrl);
+                  }
                   await api('/api/auth/identity', {
                     method: 'POST',
-                    portalOverride: verifToken === getPortalToken('female') ? 'female' : 'onboarding',
+                    portalOverride: activePortal,
                     body: JSON.stringify({
                       nickname: nickname.trim(),
                       dob: verifDob.trim(),
-                      languages: normalizeLanguageList(verifLangs, 0),
+                      languages: normalizeLanguageList(
+                        verifLangs.length ? verifLangs : (activeFemaleApplicant?.languages || regLangs),
+                        0
+                      ),
                       selfieUrl,
                       idDocumentUrl: idDocUrl,
                       kycDocType,
-                      voiceVerificationUrl: voiceUrl,
+                      voiceVerificationUrl: finalVoiceUrl,
                       voicePromptText: voiceParagraph,
                       panNumber: panNumber.trim().toUpperCase(),
                       bankAccountNumber: bankAcc.trim(),
