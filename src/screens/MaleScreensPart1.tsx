@@ -32,6 +32,8 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { formatDuration, useJod } from '../client/JodContext';
@@ -78,7 +80,7 @@ export const MaleScreensPart1: React.FC = () => {
   const [chatText, setChatText] = useState('');
   const [liveComment, setLiveComment] = useState('');
   const [selectedGiftId, setSelectedGiftId] = useState('g-rose');
-  const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, rtc: maleRtc, enterPictureInPicture } = useCall();
+  const { micMuted: callMuted, setMicMuted: setCallMuted, camOff, setCamOff, speakerOn, setSpeakerOn, rtc: maleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
   const [showLiveGifts, setShowLiveGifts] = useState(false);
   const [showGroupGifts, setShowGroupGifts] = useState(false);
@@ -2280,6 +2282,23 @@ export const MaleScreensPart1: React.FC = () => {
               >
                 {callMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
+              {!isVideo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !speakerOn;
+                    setSpeakerOn(next);
+                    notify(next ? 'Speaker on' : 'Speaker off (earpiece)', 'info');
+                  }}
+                  className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition ${
+                    speakerOn ? 'bg-white text-[#7200D7] shadow-md' : 'bg-white/15 text-white'
+                  }`}
+                  title={speakerOn ? 'Speaker on' : 'Speaker off'}
+                  aria-label={speakerOn ? 'Turn speaker off' : 'Turn speaker on'}
+                >
+                  {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+                </button>
+              )}
               {isVideo && (
                 <button
                   type="button"

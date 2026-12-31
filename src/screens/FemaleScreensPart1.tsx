@@ -33,6 +33,8 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume2,
+  VolumeX,
   Wallet,
   X,
   Bell,
@@ -64,7 +66,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const { db, screenId, params, navigate, switchPortal, api, notify, femaleUser, getPortalToken } = useJod();
 
   const [chatText, setChatText] = useState('');
-  const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
+  const { micMuted, setMicMuted, camOff, setCamOff, speakerOn, setSpeakerOn, rtc: femaleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
   const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history' | 'explore'>('requests');
@@ -1699,6 +1701,23 @@ export const FemaleScreensPart1: React.FC = () => {
               >
                 {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
+              {!isVideo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !speakerOn;
+                    setSpeakerOn(next);
+                    notify(next ? 'Speaker on' : 'Speaker off (earpiece)', 'info');
+                  }}
+                  className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition ${
+                    speakerOn ? 'bg-white text-[#7200D7] shadow-md' : 'bg-white/15 text-white'
+                  }`}
+                  title={speakerOn ? 'Speaker on' : 'Speaker off'}
+                  aria-label={speakerOn ? 'Turn speaker off' : 'Turn speaker on'}
+                >
+                  {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+                </button>
+              )}
               {isVideo && (
                 <button
                   type="button"

@@ -9,6 +9,8 @@ interface CallContextValue {
   setMicMuted: React.Dispatch<React.SetStateAction<boolean>>;
   camOff: boolean;
   setCamOff: React.Dispatch<React.SetStateAction<boolean>>;
+  speakerOn: boolean;
+  setSpeakerOn: React.Dispatch<React.SetStateAction<boolean>>;
   rtc: ReturnType<typeof useWebRtcMedia>;
   isPipSupported: boolean;
   isPipActive: boolean;
@@ -21,6 +23,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { db, portal, maleUser, femaleUser, api, getPortalToken } = useJod();
   const [micMuted, setMicMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
   const [isPipActive, setIsPipActive] = useState(false);
 
   const pipVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -251,6 +254,28 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [activeSession, enterPictureInPicture]);
 
+  useEffect(() => {
+    const audioEl = rtc.remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!audioEl) return;
+    audioEl.volume = speakerOn ? 1.0 : 0.45;
+    if (typeof audioEl.setSinkId === 'function' && navigator.mediaDevices?.enumerateDevices) {
+      void navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) => {
+          const outputs = devices.filter((d) => d.kind === 'audiooutput');
+          if (outputs.length === 0) return;
+          const target = speakerOn
+            ? outputs.find((d) => /speaker/i.test(d.label)) || outputs.find((d) => d.deviceId === 'default')
+            : outputs.find((d) => /earpiece|communications|headset/i.test(d.label)) ||
+              outputs.find((d) => d.deviceId === 'default');
+          if (target && audioEl.setSinkId) {
+            return audioEl.setSinkId(target.deviceId).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+  }, [speakerOn, rtc.remoteAudioRef]);
+
   return (
     <CallContext.Provider
       value={{
@@ -260,6 +285,8 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setMicMuted,
         camOff,
         setCamOff,
+        speakerOn,
+        setSpeakerOn,
         rtc,
         isPipSupported,
         isPipActive,
