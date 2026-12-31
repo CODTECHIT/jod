@@ -79,7 +79,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [notifiedReqIds, setNotifiedReqIds] = useState<string[]>([]);
   const [historyFilter, setHistoryFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
-  const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank' | 'wallet'>('upi');
+  const [withdrawMethod, setWithdrawMethod] = useState<'upi' | 'bank'>('upi');
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
 
   const [swapVideoView, setSwapVideoView] = useState(false);
@@ -3724,29 +3724,22 @@ export const FemaleScreensPart1: React.FC = () => {
               </p>
             </div>
 
-            {/* 3 Withdrawal Method Cards */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* 2 Withdrawal Method Cards (UPI ID & Bank Account only) */}
+            <div className="grid grid-cols-2 gap-2.5">
               {[
                 {
                   id: 'upi' as const,
-                  title: 'UPI',
+                  title: 'UPI ID',
                   sub: '(Instant)',
                   icon: <Smartphone size={18} className="text-[#F97316]" />,
                   iconBg: 'bg-gradient-to-br from-[#FFF4E5] to-[#FFE1C2]',
                 },
                 {
                   id: 'bank' as const,
-                  title: 'Bank Transfer',
+                  title: 'Bank Account',
                   sub: '(1-3 Days)',
                   icon: <Landmark size={18} className="text-[#2563EB]" />,
                   iconBg: 'bg-gradient-to-br from-[#EBF4FF] to-[#DBEAFE]',
-                },
-                {
-                  id: 'wallet' as const,
-                  title: 'Wallet to Wallet',
-                  sub: '(Instant)',
-                  icon: <Wallet size={18} className="text-[#7200D7]" />,
-                  iconBg: 'bg-gradient-to-br from-[#F3E8FF] to-[#E9D5FF]',
                 },
               ].map((m) => {
                 const selected = withdrawMethod === m.id;
@@ -3823,12 +3816,15 @@ export const FemaleScreensPart1: React.FC = () => {
                   notify('Enter or select a withdrawal amount');
                   return;
                 }
+                if (amt < 100) {
+                  notify('Minimum withdrawal amount is ₹100.');
+                  return;
+                }
                 if (amt > walletBalance) {
                   notify('Amount exceeds available wallet balance');
                   return;
                 }
-                notify(`Withdrawal of ${formatInr(amt)} via ${withdrawMethod.toUpperCase()} initiated`);
-                navigate('F42');
+                navigate('F42', { amountInr: amt, method: withdrawMethod });
               }}
               className="w-full py-3 rounded-full bg-gradient-to-r from-[#FF0F80] via-[#D800A8] to-[#8400D6] text-white font-display font-bold text-[15px] shadow-[0_10px_22px_rgba(216,0,168,0.34)] hover:brightness-105 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
             >

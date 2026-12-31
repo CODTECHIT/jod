@@ -80,6 +80,7 @@ export const FemaleScreensPart2: React.FC = () => {
   // F42 withdrawal request
   const [withdrawAmount, setWithdrawAmount] = useState('100');
   const [selectedBankId, setSelectedBankId] = useState('');
+  const [payoutMode, setPayoutMode] = useState<'bank' | 'upi'>('bank');
 
   // F50 profile editor
   const [editName, setEditName] = useState(femaleUser?.displayName || '');
@@ -464,9 +465,15 @@ export const FemaleScreensPart2: React.FC = () => {
   if (screenId === 'F42') {
     const activeBank =
       creatorBanks.find((b) => b.id === (selectedBankId || params.bankAccountId)) || creatorBanks[0];
+    const resolvedUpi = activeBank?.upiId || femaleUser.upiId || '';
+    const effectiveMode: 'bank' | 'upi' =
+      params.method === 'upi' && resolvedUpi && payoutMode === 'bank'
+        ? 'upi'
+        : payoutMode;
+    const displayAmount = params.amountInr && withdrawAmount === '100' ? String(params.amountInr) : withdrawAmount;
 
     const handleReview = async () => {
-      const amt = Number(withdrawAmount);
+      const amt = Number(displayAmount);
       if (!Number.isFinite(amt) || amt < 100) {
         notify('Minimum withdrawal amount is ₹100.', 'error');
         return;
@@ -491,7 +498,7 @@ export const FemaleScreensPart2: React.FC = () => {
         }
         setBusy(true);
         try {
-          const res = await api<{ account: { id: string; accountNumberMasked: string } }>('/api/payouts/accounts', {
+          const res = await api<{ account: { id: string; accountNumberMasked: string; upiId?: string } }>('/api/payouts/accounts', {
             method: 'POST',
             body: JSON.stringify({
               accountHolder,
@@ -502,7 +509,7 @@ export const FemaleScreensPart2: React.FC = () => {
             }),
           });
           targetBank = res.account as typeof activeBank;
-          notify('Bank details saved!', 'success');
+          notify('Bank & UPI details saved for future withdrawals!', 'success');
         } catch (err: any) {
           notify(err?.message || 'Unable to save bank details', 'error');
           return;
@@ -510,10 +517,15 @@ export const FemaleScreensPart2: React.FC = () => {
           setBusy(false);
         }
       }
+      const chosenUpi = targetBank.upiId || upiId || femaleUser.upiId || '';
+      const chosenLabel =
+        effectiveMode === 'upi' && chosenUpi
+          ? `UPI (${chosenUpi})`
+          : `${targetBank.bankName || 'Bank'} ${targetBank.accountNumberMasked}`;
       navigate('F43', {
         amountInr: amt,
         bankAccountId: targetBank.id,
-        bankLabel: targetBank.accountNumberMasked,
+        bankLabel: chosenLabel,
       });
     };
 
@@ -529,14 +541,14 @@ export const FemaleScreensPart2: React.FC = () => {
               type="number"
               min={100}
               max={Math.floor(femaleUser.availableEarnings)}
-              value={withdrawAmount}
+              value={displayAmount}
               onChange={(e) => setWithdrawAmount(e.target.value)}
               placeholder="100"
             />
             {creatorBanks.length > 0 ? (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-[#301050]">Payout method</span>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#301050]">Choose payout method</span>
                   <button
                     type="button"
                     onClick={() => navigate('F41')}
@@ -545,17 +557,66 @@ export const FemaleScreensPart2: React.FC = () => {
                     + Add new bank
                   </button>
                 </div>
-                <select
-                  value={activeBank?.id || ''}
-                  onChange={(e) => setSelectedBankId(e.target.value)}
-                  className="w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050]"
-                >
-                  {creatorBanks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      Bank {b.accountNumberMasked} ({b.bankName}){b.upiId ? ` • ${b.upiId}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPayoutMode('bank')}
+                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                      effectiveMode === 'bank'
+                        ? 'bg-[#FFF3FA] border-[#F10082] shadow-xs'
+                        : 'bg-white border-[#EED9F0]'
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold text-[#250842]">Bank Account</div>
+                    <div className="text-[11px] text-[#6B5082] truncate mt-0.5">
+                      {activeBank?.bankName} {activeBank?.accountNumberMasked}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!resolvedUpi}
+                    onClick={() => setPayoutMode('upi')}
+                    className={`p-3 rounded-2xl border text-left transition ${
+                      !resolvedUpi
+                        ? 'bg-gray-50 border-gray-200 opacity-60 cursor-not-allowed'
+                        : effectiveMode === 'upi'
+                          ? 'bg-[#FFF3FA] border-[#F10082] shadow-xs cursor-pointer'
+                          : 'bg-white border-[#EED9F0] cursor-pointer'
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold text-[#250842]">UPI ID</div>
+                    <div className="text-[11px] text-[#6B5082] truncate mt-0.5">
+                      {resolvedUpi || 'No UPI saved'}
+                    </div>
+                  </button>
+                </div>
+                <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3 text-xs space-y-1">
+                  <div className="font-bold text-[#7200D7]">Saved Payout Details (Auto-fetched)</div>
+                  <div className="text-[#301050]">
+                    <span className="font-semibold">Holder:</span> {activeBank?.accountHolder}
+                  </div>
+                  <div className="text-[#301050]">
+                    <span className="font-semibold">Bank:</span> {activeBank?.bankName} ({activeBank?.accountNumberMasked}) • IFSC: {activeBank?.ifsc}
+                  </div>
+                  {resolvedUpi && (
+                    <div className="text-[#301050]">
+                      <span className="font-semibold">UPI ID:</span> {resolvedUpi}
+                    </div>
+                  )}
+                </div>
+                {creatorBanks.length > 1 && (
+                  <select
+                    value={activeBank?.id || ''}
+                    onChange={(e) => setSelectedBankId(e.target.value)}
+                    className="w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050]"
+                  >
+                    {creatorBanks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.bankName} {b.accountNumberMasked}{b.upiId ? ` • ${b.upiId}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             ) : (
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5 space-y-3">
