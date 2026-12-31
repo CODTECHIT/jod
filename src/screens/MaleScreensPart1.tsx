@@ -2217,7 +2217,6 @@ export const MaleScreensPart1: React.FC = () => {
                 muted
                 onClick={() => !swapVideoView && setSwapVideoView(true)}
                 className={
-                  `${maleRtc.facingMode === 'user' ? '-scale-x-100 ' : ''}` +
                   (swapVideoView
                     ? `absolute inset-0 w-full h-full object-cover z-0 ${camOff ? 'hidden' : 'block'}`
                     : `absolute top-3 right-3 w-22 h-32 rounded-2xl object-cover border-2 border-white/40 shadow-xl z-20 cursor-pointer ${camOff ? 'hidden' : 'block'}`)
@@ -2281,14 +2280,16 @@ export const MaleScreensPart1: React.FC = () => {
               >
                 {callMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
-              <button
-                type="button"
-                onClick={() => setCamOff(!camOff)}
-                className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
-                title={camOff ? 'Turn camera on' : 'Turn camera off'}
-              >
-                {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
-              </button>
+              {isVideo && (
+                <button
+                  type="button"
+                  onClick={() => setCamOff(!camOff)}
+                  className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"
+                  title={camOff ? 'Turn camera on' : 'Turn camera off'}
+                >
+                  {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                </button>
+              )}
               {isVideo && (
                 <button
                   type="button"
@@ -3162,7 +3163,7 @@ export const MaleScreensPart1: React.FC = () => {
                       autoPlay
                       playsInline
                       muted
-                      className={`w-full h-full object-cover ${maleLiveKit.facingMode === 'user' ? '-scale-x-100 ' : ''}${!camOff ? 'block' : 'hidden'}`}
+                      className={`w-full h-full object-cover ${!camOff ? 'block' : 'hidden'}`}
                     />
                     {camOff && (
                       <div className="w-full h-full flex flex-col items-center justify-center gap-1">
@@ -3388,7 +3389,7 @@ export const MaleScreensPart1: React.FC = () => {
                     autoPlay
                     playsInline
                     muted
-                    className={`w-full h-full object-cover ${maleLiveKit.facingMode === 'user' ? '-scale-x-100 ' : ''}${!camOff ? 'block' : 'hidden'}`}
+                    className={`w-full h-full object-cover ${!camOff ? 'block' : 'hidden'}`}
                   />
                   {camOff && (
                     <div className="w-full h-full flex items-center justify-center font-bold text-xl">

@@ -221,7 +221,7 @@ export const IncomingCallOverlay: React.FC = () => {
                   autoPlay
                   playsInline
                   muted
-                  className={`absolute top-2 right-2 w-10 h-14 rounded-lg object-cover border border-white/50 shadow-md z-20 ${rtc.facingMode === 'user' ? '-scale-x-100' : ''}`}
+                  className="absolute top-2 right-2 w-10 h-14 rounded-lg object-cover border border-white/50 shadow-md z-20"
                 />
               )}
             </>
