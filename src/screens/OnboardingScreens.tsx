@@ -1767,13 +1767,13 @@ export const OnboardingScreens: React.FC = () => {
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
                 <div className="font-bold text-sm text-[#250842]">Selfie &amp; Voice Verification</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  Selfie: {applicant?.selfieUrl ? 'Submitted' : 'Missing'} • Voice: {applicant?.voiceVerificationUrl ? 'Submitted' : 'Missing'}
+                  Selfie: {applicant?.selfieUrl || selfieUrl ? 'Submitted' : 'Missing'} • Voice: {applicant?.voiceVerificationUrl || voiceUrl ? 'Submitted' : 'Missing'}
                 </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
                 <div className="font-bold text-sm text-[#250842]">KYC, PAN, Bank &amp; UPI</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {applicant?.panNumber ? `PAN: ${applicant.panNumber}` : 'KYC Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || 'Payout Pending'}
+                  {(applicant?.panNumber || panNumber) ? `PAN: ${applicant?.panNumber || panNumber}` : 'KYC Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || bankUpi || bankAcc || 'Payout Pending'}
                 </div>
               </div>
             </div>
