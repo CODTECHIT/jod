@@ -66,6 +66,7 @@ export const OnboardingScreens: React.FC = () => {
   const [regAvatarUrl, setRegAvatarUrl] = useState('');
   const [selfieCaptured, setSelfieCaptured] = useState(false);
   const [selfieUrl, setSelfieUrl] = useState('');
+  const [selfiePreviewUrl, setSelfiePreviewUrl] = useState('');
   const [idUploaded, setIdUploaded] = useState(false);
   const [idDocUrl, setIdDocUrl] = useState('');
   const [nickname, setNickname] = useState('');
@@ -1300,6 +1301,8 @@ export const OnboardingScreens: React.FC = () => {
                             return;
                           }
                           stopSelfieCamera();
+                          const localPreview = URL.createObjectURL(blob);
+                          setSelfiePreviewUrl(localPreview);
                           const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' });
                           try {
                             setBusy(true);
@@ -1354,8 +1357,8 @@ export const OnboardingScreens: React.FC = () => {
                   className="flex flex-col items-center justify-center cursor-pointer group"
                 >
                   <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-2.5 overflow-hidden group-hover:scale-105 transition">
-                    {selfieUrl ? (
-                      <img src={withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
+                    {selfiePreviewUrl || selfieUrl ? (
+                      <img src={selfiePreviewUrl || withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
                     ) : selfieCaptured ? (
                       <CheckCircle2 className="w-10 h-10 text-[#117349]" />
                     ) : (
