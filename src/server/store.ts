@@ -268,7 +268,7 @@ class JodPgStore {
   private async loadFromPostgres(): Promise<void> {
     const base = createProductionConfigState(hashPassword(process.env.INITIAL_ADMIN_PASSWORD || 'Jod@2026'));
     const [usersRes, banksRes, coinRes, earnRes, auditRes, tablesRes, singletonsRes] = await Promise.all([
-      pool.query('SELECT * FROM users ORDER BY created_ts ASC'),
+      pool.query('SELECT * FROM users ORDER BY created_ts DESC'),
       pool.query('SELECT * FROM bank_accounts'),
       pool.query('SELECT * FROM coin_ledger ORDER BY created_ts DESC LIMIT 2000'),
       pool.query('SELECT * FROM earning_ledger ORDER BY created_ts DESC LIMIT 2000'),

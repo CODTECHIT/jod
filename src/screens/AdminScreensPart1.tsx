@@ -1260,16 +1260,17 @@ export const AdminScreensPart1: React.FC = () => {
     );
   }
 
-  // A06 • Female profile directory
+  // A06 • Female profile directory (Verified female creators only)
   if (screenId === 'A06') {
-    const todayActiveFemales = femaleUsers.filter(
+    const verifiedFemales = femaleUsers.filter((u) => u.verificationStatus === 'Approved');
+    const todayActiveFemales = verifiedFemales.filter(
       (u) =>
         u.availabilityStatus === 'Online' ||
         u.createdAt === '21 Dec' ||
         u.createdAt === 'Just now' ||
         u.createdAt === 'Today'
     );
-    const displayedFemales = femaleTab === 'today_active' ? todayActiveFemales : femaleUsers;
+    const displayedFemales = femaleTab === 'today_active' ? todayActiveFemales : verifiedFemales;
     const viewingFemale = viewingFemaleId ? femaleUsers.find((u) => u.id === viewingFemaleId) ?? null : null;
 
     return (
@@ -1335,7 +1336,7 @@ export const AdminScreensPart1: React.FC = () => {
                 : 'bg-white text-[#52356B] border border-[#EED9F0] hover:bg-[#FFF5FA]'
             }`}
           >
-            Female Profiles ({femaleUsers.length})
+            Female Profiles ({verifiedFemales.length})
           </button>
           <button
             type="button"
@@ -1645,8 +1646,9 @@ export const AdminScreensPart1: React.FC = () => {
     );
   }
 
-  // A08 • Female verification queue
+  // A08 • Female verification queue (Only unverified / pending / rejected profiles)
   if (screenId === 'A08') {
+    const verificationQueue = femaleUsers.filter((u) => u.verificationStatus !== 'Approved');
     const reviewingApp = reviewingAppId ? femaleUsers.find((u) => u.id === reviewingAppId) ?? null : null;
     const reviewingBankVerified = reviewingApp
       ? db.bankAccounts.some((b) => b.userId === reviewingApp.id && b.verified)
@@ -1656,21 +1658,36 @@ export const AdminScreensPart1: React.FC = () => {
       <AdminLayout
         section="Users"
         title="Female verification queue"
-        subtitle="Review earning activation requests"
+        subtitle="Only unverified / pending profiles appear here. Approving moves them to Female Profiles."
         primaryAction={{
           label: 'Review queue',
           onClick: () => {
-            const pending = femaleUsers.find((u) => u.verificationStatus === 'Pending') || femaleUsers[0];
+            const pending = verificationQueue.find((u) => u.verificationStatus === 'Pending') || verificationQueue[0];
+            if (!pending) {
+              notify('All female creator profiles are already verified!', 'info');
+              return;
+            }
             navigate('A09', { userId: pending.id });
           },
         }}
       >
         <AdminDataTable
-          rows={femaleUsers}
+          rows={verificationQueue}
           statusExtractor={(u) => u.verificationStatus}
           columns={[
             { key: 'app', label: 'Application', render: (u) => <span className="font-semibold">APP-{u.jodId.slice(-4)}</span> },
-            { key: 'creator', label: 'Creator', render: (u) => <span className="font-bold text-[#250842]">{u.displayName}</span> },
+            {
+              key: 'creator',
+              label: 'Creator',
+              render: (u) => (
+                <div>
+                  <div className="font-bold text-[#250842]">{u.nickname || u.displayName}</div>
+                  {u.name && u.name !== (u.nickname || u.displayName) && (
+                    <div className="text-[11px] text-[#6B5082]">Full name: {u.name}</div>
+                  )}
+                </div>
+              ),
+            },
             { key: 'sub', label: 'Submitted', render: (u) => u.createdAt },
             {
               key: 'action',
@@ -1899,7 +1916,7 @@ export const AdminScreensPart1: React.FC = () => {
   if (screenId === 'A09') {
     const applicant =
       femaleUsers.find((u) => u.id === params.userId) ||
-      femaleUsers.find((u) => u.verificationStatus === 'Pending') ||
+      femaleUsers.find((u) => u.verificationStatus !== 'Approved') ||
       femaleUsers[0];
     const applicantBank = db.bankAccounts.find((b) => b.userId === applicant.id && b.isPrimary) || db.bankAccounts.find((b) => b.userId === applicant.id);
     const hasBank = Boolean(applicantBank?.verified);
