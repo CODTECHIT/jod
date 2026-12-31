@@ -110,6 +110,7 @@ export interface UserAccount {
   voiceStatus?: 'Verified' | 'Pending' | 'Rejected';
   selfieUrl?: string;
   idDocumentUrl?: string;
+  kycDocType?: string;
   voiceVerificationUrl?: string;
   voicePromptText?: string;
   panNumber?: string;

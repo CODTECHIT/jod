@@ -1781,7 +1781,7 @@ export const AdminScreensPart1: React.FC = () => {
                   )}
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold mb-1.5">KYC Document (Click to view)</div>
+                  <div className="text-[#6B5082] font-semibold mb-1.5">KYC Document ({reviewingApp.kycDocType || 'Government ID'})</div>
                   {reviewingApp.idDocumentUrl ? (
                     <button
                       type="button"
@@ -1818,7 +1818,7 @@ export const AdminScreensPart1: React.FC = () => {
                     <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
                       <div className="text-[#7200D7] font-semibold">Submitted Bank &amp; UPI Details</div>
                       <div className="text-[#250842] font-bold mt-0.5">
-                        Bank Acc: {reviewingApp.bankAccountNumber || appBank?.accountNumberMasked || 'Not submitted'}
+                        Holder: {appBank?.accountHolder || reviewingApp.name} • Bank Acc: {reviewingApp.bankAccountNumber || appBank?.accountNumberMasked || 'Not submitted'}
                         {appBank?.ifsc ? ` • IFSC: ${appBank.ifsc}` : ''}
                         {(reviewingApp.upiId || appBank?.upiId) ? ` • UPI: ${reviewingApp.upiId || appBank?.upiId}` : ''}
                       </div>
@@ -1935,9 +1935,11 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Mobile', val: `${applicant.mobile || '—'} (${applicant.mobileVerified ? 'Verified' : 'Pending'})` },
       { label: 'Email', val: `${applicant.email || '—'} (${applicant.emailVerified ? 'Verified' : 'Pending'})` },
       { label: 'PAN Number', val: applicant.panNumber || 'Not submitted' },
+      { label: 'KYC Document Type', val: applicant.kycDocType || 'Government ID' },
+      { label: 'Account Holder Name', val: applicantBank?.accountHolder || applicant.name || 'Not submitted' },
       { label: 'Bank Account Number', val: applicant.bankAccountNumber || applicantBank?.accountNumberMasked || 'Not submitted' },
       { label: 'IFSC & Bank', val: applicantBank ? `${applicantBank.bankName} • ${applicantBank.ifsc}` : 'Not submitted' },
-      { label: 'UPI ID', val: applicant.upiId || applicantBank?.upiId || 'Not submitted' },
+      { label: 'UPI ID (Optional)', val: applicant.upiId || applicantBank?.upiId || 'Not provided' },
       { label: 'Selfie / KYC / Voice', val: `${applicant.selfieStatus} / ${applicant.identityStatus} / ${applicant.voiceStatus || 'Pending'}` },
       { label: 'Bank Verification', val: hasBank ? 'Verified' : 'Pending' },
     ];
@@ -1979,7 +1981,7 @@ export const AdminScreensPart1: React.FC = () => {
             </div>
             <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-[#765C89] font-medium">Uploaded KYC Document</span>
+                <span className="text-xs text-[#765C89] font-medium">Uploaded KYC ({applicant.kycDocType || 'Government ID'})</span>
                 {applicant.idDocumentUrl && (
                   <button
                     type="button"

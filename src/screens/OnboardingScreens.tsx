@@ -144,6 +144,9 @@ export const OnboardingScreens: React.FC = () => {
       setIdDocUrl(activeFemaleApplicant.idDocumentUrl);
       setIdUploaded(true);
     }
+    if (activeFemaleApplicant.kycDocType) {
+      setKycDocType(activeFemaleApplicant.kycDocType as typeof kycDocType);
+    }
     if (activeFemaleApplicant.voiceVerificationUrl && !voiceUrl) {
       setVoiceUrl(activeFemaleApplicant.voiceVerificationUrl);
     }
@@ -1608,6 +1611,7 @@ export const OnboardingScreens: React.FC = () => {
                       languages: normalizeLanguageList(verifLangs, 0),
                       selfieUrl,
                       idDocumentUrl: idDocUrl,
+                      kycDocType,
                       voiceVerificationUrl: voiceUrl,
                       voicePromptText: voiceParagraph,
                       panNumber: panNumber.trim().toUpperCase(),

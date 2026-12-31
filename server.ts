@@ -745,6 +745,7 @@ async function startServer() {
       languages,
       selfieUrl,
       idDocumentUrl,
+      kycDocType,
       voiceVerificationUrl,
       voicePromptText,
       panNumber,
@@ -759,6 +760,7 @@ async function startServer() {
       languages?: string[];
       selfieUrl?: string;
       idDocumentUrl?: string;
+      kycDocType?: string;
       voiceVerificationUrl?: string;
       voicePromptText?: string;
       panNumber?: string;
@@ -788,6 +790,7 @@ async function startServer() {
     }
     if (selfieUrl) user.selfieUrl = selfieUrl;
     if (idDocumentUrl) user.idDocumentUrl = idDocumentUrl;
+    if (kycDocType && kycDocType.trim()) user.kycDocType = kycDocType.trim();
     if (voiceVerificationUrl) {
       user.voiceVerificationUrl = voiceVerificationUrl;
       user.voiceStatus = 'Pending';
