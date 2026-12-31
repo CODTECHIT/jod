@@ -65,6 +65,7 @@ export const FemaleScreensPart1: React.FC = () => {
   const { micMuted, setMicMuted, camOff, setCamOff, rtc: femaleRtc, enterPictureInPicture } = useCall();
   const [showCallGifts, setShowCallGifts] = useState(false);
   const [liveDrawer, setLiveDrawer] = useState<'none' | 'viewers' | 'settings' | 'gifts'>('none');
+  const [connectTab, setConnectTab] = useState<'requests' | 'chats' | 'history'>('requests');
   const [reqFilter, setReqFilter] = useState<'all' | 'video' | 'audio' | 'chat' | 'missed'>('all');
   const [notifyingReqId, setNotifyingReqId] = useState<string | null>(null);
   const [notifiedReqIds, setNotifiedReqIds] = useState<string[]>([]);
@@ -521,26 +522,29 @@ export const FemaleScreensPart1: React.FC = () => {
     const missedRequests = (db?.requests || []).filter(
       (r) => r.femaleId === creator?.id && (r.status === 'Timed out' || r.status === 'Cancelled')
     );
+    const pastSessions = (db?.sessions || []).filter((s) => s.femaleId === creator?.id);
     const myConvs = [...(db?.conversations || []).filter((c) => c.femaleId === creator?.id)].sort(
       (a, b) => (b.unreadFemale || 0) - (a.unreadFemale || 0)
     );
+    const unreadChatsCount = myConvs.reduce((sum, c) => sum + (c.unreadFemale || 0), 0);
     const videoCount = pendingRequests.filter((r) => r.serviceType.includes('video')).length;
     const audioCount = pendingRequests.filter((r) => r.serviceType.includes('audio')).length;
     const chatCount = pendingRequests.filter((r) => r.serviceType.includes('chat')).length;
-    const visibleRequests =
-      reqFilter === 'missed'
-        ? missedRequests
-        : pendingRequests.filter((r) => {
-            if (reqFilter === 'video') return r.serviceType.includes('video');
-            if (reqFilter === 'audio') return r.serviceType.includes('audio');
-            if (reqFilter === 'chat') return r.serviceType.includes('chat');
-            return true;
-          });
-    const tiers = [
-      { label: 'VIP', bg: 'from-[#FFE066] to-[#F59E0B] text-[#301050]' },
-      { label: 'Gold', bg: 'from-amber-200 to-amber-400 text-[#301050]' },
-      { label: 'Premium', bg: 'from-[#9B00D7] to-[#7200D7] text-white' },
-    ];
+    const visibleRequests = pendingRequests.filter((r) => {
+      if (reqFilter === 'video') return r.serviceType.includes('video');
+      if (reqFilter === 'audio') return r.serviceType.includes('audio');
+      if (reqFilter === 'chat') return r.serviceType.includes('chat');
+      return true;
+    });
+    const visibleHistorySessions = pastSessions.filter((s) => {
+      if (historyFilter === 'missed') return false;
+      if (historyFilter === 'video') return s.serviceType.includes('video');
+      if (historyFilter === 'audio') return s.serviceType.includes('audio');
+      if (historyFilter === 'chat') return s.serviceType.includes('chat');
+      return true;
+    });
+    const showMissedHistory = historyFilter === 'all' || historyFilter === 'missed';
+
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="requests" />}>
         <MobileHeader
@@ -551,172 +555,348 @@ export const FemaleScreensPart1: React.FC = () => {
           onBellClick={() => navigate('F53')}
         />
         <div className="pb-6 space-y-3">
-          {/* Curvy Full-Bleed Call Requests Hero */}
-          <div className="relative overflow-hidden pt-2 pb-5 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_14px_32px_rgba(198,0,168,0.32)]" style={{ borderRadius: '0 0 34px 34px / 0 0 22px 22px' }}>
-            {/* Holographic Sweep & Plasma Orbs */}
+          {/* Compact Creator Connect Hub Header */}
+          <div
+            className="relative overflow-hidden pt-2.5 pb-4 px-4 text-white bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] shadow-[0_10px_24px_rgba(198,0,168,0.26)]"
+            style={{ borderRadius: '0 0 28px 28px / 0 0 18px 18px' }}
+          >
             <div className="jod-holo-sweep" />
-            <div className="absolute -top-6 left-1/4 w-48 h-16 rounded-full bg-white/15 blur-xl pointer-events-none" />
-            <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-[#38BDF8]/20 blur-2xl pointer-events-none" />
-            <Heart className="absolute right-14 top-2 w-4 h-4 text-[#FF85DF] fill-[#FF85DF]/70 drop-shadow-[0_0_8px_rgba(255,100,210,0.9)] jod-float-slow pointer-events-none" />
-            <Heart className="absolute right-6 bottom-3 w-3 h-3 text-[#FF85DF] fill-[#FF85DF]/60 pointer-events-none" />
-
-            <div className="relative flex items-center justify-between gap-2.5">
-              <div className="relative shrink-0">
-                <div className="w-[74px] h-[74px] rounded-full p-[2.5px] bg-gradient-to-br from-white/95 to-[#FF8CE0] shadow-lg">
-                  <img
-                    src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
-                    alt={creator?.displayName || 'Creator'}
-                    className="w-full h-full rounded-full object-cover"
-                  />
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg'}
+                  alt={creator?.displayName || 'Creator'}
+                  className="w-12 h-12 rounded-full object-cover border-2 border-white/85 shrink-0"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display font-extrabold text-[18px] leading-tight text-white">
+                    Connect &amp; History
+                  </h2>
+                  <p className="text-[11px] text-white/90 mt-0.5 truncate">
+                    {pendingRequests.length} Live • {myConvs.length} Chats • {pastSessions.length + missedRequests.length} History
+                  </p>
                 </div>
-                <span className="absolute -bottom-1 -left-0.5 w-7 h-7 rounded-full bg-gradient-to-br from-[#FF1B8D] to-[#9B00D7] border-2 border-white flex items-center justify-center shadow-md">
-                  <Crown className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-                </span>
               </div>
-
-              <div className="min-w-0 flex-1 pl-1">
-                <h2 className="font-display font-extrabold text-[20px] leading-tight text-white drop-shadow-xs">
-                  Call Requests
-                </h2>
-                <p className="text-[11.5px] text-white/90 leading-snug mt-0.5 font-medium">
-                  Men who want to connect with you
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#A855F7] to-[#7200D7] border border-white/40 shadow-[0_0_18px_rgba(168,85,247,0.75)] flex items-center justify-center mt-4">
-                  <Phone className="w-4.5 h-4.5 fill-white text-white" />
-                </span>
-                <span className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF3D9A] to-[#E6007A] border border-white/45 shadow-[0_0_20px_rgba(255,61,154,0.85)] flex items-center justify-center -mt-2">
-                  <Video className="w-5 h-5 fill-white text-white" />
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('F02')}
+                className="shrink-0 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 border border-white/40 text-[11px] font-bold text-white cursor-pointer"
+              >
+                Rates &amp; Mode
+              </button>
             </div>
           </div>
 
           <div className="px-3.5 space-y-3">
-          {/* Filter Chips + 1-Tap History */}
-          <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
-            {[
-              { id: 'all' as const, label: `All (${pendingRequests.length})`, icon: null },
-              { id: 'missed' as const, label: `Missed (${missedRequests.length})`, icon: Bell },
-              { id: 'video' as const, label: `Video (${videoCount})`, icon: Video },
-              { id: 'audio' as const, label: `Audio (${audioCount})`, icon: Phone },
-              { id: 'chat' as const, label: `Chat (${chatCount + myConvs.length})`, icon: MessageCircle },
-            ].map((chip) => {
-              const Icon = chip.icon;
-              const active = reqFilter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setReqFilter(chip.id)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition ${
-                    active
-                      ? 'bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white'
-                      : 'bg-white border border-[#E5C9E8] text-[#250842]'
-                  }`}
-                >
-                  {Icon && <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#250842]'}`} />}
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => navigate('F15')}
-              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-[#FCE5F4] border border-[#E5C9E8] text-[#7200D7] hover:bg-[#f7d4ec]"
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>History</span>
-            </button>
-          </div>
+            {/* 3 Primary Segmented Tabs: Requests | Chats | History */}
+            <div className="grid grid-cols-3 gap-1.5 bg-white/95 border border-[#EED9F0] p-1 rounded-2xl shadow-xs">
+              {(
+                [
+                  { id: 'requests' as const, label: 'Requests', count: pendingRequests.length, badge: pendingRequests.length > 0 },
+                  { id: 'chats' as const, label: 'Chats', count: myConvs.length, badge: unreadChatsCount > 0 },
+                  { id: 'history' as const, label: 'History', count: pastSessions.length + missedRequests.length, badge: false },
+                ] as const
+              ).map((tab) => {
+                const active = connectTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setConnectTab(tab.id)}
+                    className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-[#FF0F80] to-[#7200D7] text-white shadow-sm'
+                        : 'text-[#52356B] hover:bg-[#FFF5FA]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                        active
+                          ? 'bg-white/25 text-white'
+                          : tab.badge
+                            ? 'bg-[#F10082] text-white'
+                            : 'bg-[#F3E8FF] text-[#7200D7]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Request Cards */}
-          <div className="space-y-2.5">
             {!creator && (
               <div className="jod-gloss-card border border-[#F5C2E0] rounded-2xl p-4 text-center space-y-2.5">
-                <div className="font-display font-bold text-sm text-[#250842]">Sign in to receive live call requests</div>
-                <p className="text-xs text-[#6B5082]">Sign in as your Female Creator account in this tab first.</p>
+                <div className="font-display font-bold text-sm text-[#250842]">Sign in to view requests &amp; history</div>
                 <PrimaryButton onClick={() => switchPortal('onboarding', 'O04')}>
                   Sign in as Female Creator
                 </PrimaryButton>
               </div>
             )}
-            {visibleRequests.map((r, idx) => {
-              const caller = db?.users.find((u) => u.id === r.maleId);
-              const isVideo = r.serviceType.includes('video');
-              const isAudio = r.serviceType.includes('audio');
-              const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
-              const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
-              const tier = tiers[idx % tiers.length];
-              return (
-                <div
-                  key={r.id}
-                  onClick={() => navigate(targetScreenFor(r.serviceType, r.isRandom), { requestId: r.id })}
-                  className="bg-white/95 border border-[#F3CBE7] rounded-3xl p-3 shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2 cursor-pointer hover:border-[#F10082] transition"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="relative shrink-0">
-                      <img
-                        src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
-                        alt={r.maleName}
-                        className="w-13 h-13 rounded-full object-cover border-2 border-[#FCE5F4]"
-                      />
-                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#15994E] border-2 border-white" />
+
+            {/* TAB 1: LIVE INCOMING REQUESTS */}
+            {connectTab === 'requests' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'all' as const, label: `All (${pendingRequests.length})`, icon: null },
+                    { id: 'video' as const, label: `Video (${videoCount})`, icon: Video },
+                    { id: 'audio' as const, label: `Audio (${audioCount})`, icon: Phone },
+                    { id: 'chat' as const, label: `Chat (${chatCount})`, icon: MessageCircle },
+                  ].map((chip) => {
+                    const Icon = chip.icon;
+                    const active = reqFilter === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setReqFilter(chip.id)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition ${
+                          active
+                            ? 'bg-[#301050] text-white'
+                            : 'bg-white border border-[#E5C9E8] text-[#52356B]'
+                        }`}
+                      >
+                        {Icon && <Icon className="w-3 h-3" />}
+                        <span>{chip.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {visibleRequests.map((r) => {
+                  const caller = db?.users.find((u) => u.id === r.maleId);
+                  const isVideo = r.serviceType.includes('video');
+                  const isAudio = r.serviceType.includes('audio');
+                  const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
+                  const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
+                  return (
+                    <div
+                      key={r.id}
+                      onClick={() => navigate(targetScreenFor(r.serviceType, r.isRandom), { requestId: r.id })}
+                      className="bg-white/95 border border-[#F3CBE7] rounded-3xl p-3 shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2 cursor-pointer hover:border-[#F10082] transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative shrink-0">
+                          <img
+                            src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
+                            alt={r.maleName}
+                            className="w-12 h-12 rounded-full object-cover border-2 border-[#FCE5F4]"
+                          />
+                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-[13.5px] text-[#301050] truncate">
+                            {r.maleName}, {caller?.age || 25}
+                          </div>
+                          <div className="text-[11px] text-[#5E4E70] flex items-center gap-1 truncate mt-0.5">
+                            <SvcIcon className="w-3 h-3 text-[#F10082]" />
+                            <span>{svcLabel}</span>
+                            <span>•</span>
+                            <span className="font-bold text-[#301050]">₹{r.femaleRupeesPerMin}/min</span>
+                          </div>
+                          <div className="text-[10px] text-[#765C89] mt-0.5">
+                            {caller?.city || 'India'} • {r.createdAt}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              const res = await api(`/api/requests/${r.id}/respond`, {
+                                method: 'POST',
+                                body: JSON.stringify({ action: 'accept' }),
+                              });
+                              notify('Request accepted', 'success');
+                              const targetScreen = r.serviceType.includes('chat')
+                                ? 'F09'
+                                : r.serviceType.includes('video')
+                                  ? 'F13'
+                                  : 'F11';
+                              navigate(targetScreen, {
+                                requestId: r.id,
+                                sessionId: res.session?.id,
+                                conversationId: res.conversation?.id,
+                              });
+                            } catch (err: any) {
+                              notify(err?.message || 'Unable to accept request', 'error');
+                            }
+                          }}
+                          className="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#22C55E] to-[#15994E] text-white text-[11px] font-extrabold shadow-sm cursor-pointer"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await api(`/api/requests/${r.id}/respond`, {
+                                method: 'POST',
+                                body: JSON.stringify({ action: 'decline' }),
+                              });
+                              notify('Request declined', 'info');
+                            } catch (err: any) {
+                              notify(err?.message || 'Unable to decline request', 'error');
+                            }
+                          }}
+                          className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer"
+                          aria-label="Reject"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-[13.5px] text-[#301050] flex items-center gap-1 truncate">
-                        <span>{r.maleName}, {caller?.age || 28}</span>
-                        <span className="w-4 h-4 rounded-full bg-[#F10082] text-white flex items-center justify-center shrink-0">
-                          <Crown className="w-2.5 h-2.5 fill-white" />
+                  );
+                })}
+
+                {visibleRequests.length === 0 && (
+                  <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center space-y-2">
+                    <div className="font-display font-bold text-sm text-[#301050]">No live requests right now</div>
+                    <p className="text-xs text-[#765C89]">
+                      Incoming Video, Audio, and Chat requests will appear here immediately. Check <strong>Chats</strong> or <strong>History</strong> for past connections.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: CHATS INBOX (WhatsApp / Instagram style) */}
+            {connectTab === 'chats' && (
+              <div className="space-y-2">
+                {myConvs.map((conv) => {
+                  const sender = db?.users.find((u) => u.id === conv.maleId);
+                  const unread = conv.unreadFemale || 0;
+                  return (
+                    <div
+                      key={conv.id}
+                      onClick={() => {
+                        if (unread > 0) {
+                          void api(`/api/chats/${conv.id}/read`, { method: 'POST' }).catch(() => {});
+                        }
+                        navigate('F09', { conversationId: conv.id });
+                      }}
+                      className={`bg-white/95 rounded-[20px] p-3 border shadow-[0_6px_18px_rgba(48,16,80,0.05)] flex items-center justify-between gap-2.5 cursor-pointer transition hover:border-[#F10082] ${
+                        unread > 0 ? 'border-[#F10082] ring-1 ring-[#F10082]/20' : 'border-[#F1D5EA]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative shrink-0">
+                          {sender?.avatarUrl ? (
+                            <img
+                              src={sender.avatarUrl}
+                              alt={sender.displayName}
+                              className="w-11 h-11 rounded-full object-cover border border-[#EED9F0]"
+                            />
+                          ) : (
+                            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center">
+                              {(sender?.displayName || 'U')[0]}
+                            </div>
+                          )}
+                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#15994E] border-2 border-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-display font-bold text-sm text-[#250842] truncate">
+                              {sender?.displayName || 'User'}
+                            </span>
+                            {unread > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shrink-0">
+                                {unread} new
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#6B5082] truncate mt-0.5">
+                            {conv.lastMessage || 'Tap to open chat history'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="text-[10px] text-[#765C89]">{conv.lastMessageAt}</span>
+                        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold">
+                          Open
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#5E4E70] flex items-center gap-0.5 truncate mt-0.5">
-                        <MapPin className="w-3 h-3 text-[#F10082] shrink-0" />
-                        <span>{caller?.city || 'Hyderabad'}</span>
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-0.5 mt-1 px-2 py-0.5 rounded-full bg-gradient-to-r ${tier.bg} text-[9.5px] font-extrabold shadow-2xs`}
+                    </div>
+                  );
+                })}
+                {myConvs.length === 0 && (
+                  <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
+                    No chat conversations yet.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: UNIFIED CALL & CHAT HISTORY (Video, Audio, Chats & Missed) */}
+            {connectTab === 'history' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {(
+                    [
+                      ['all', `All (${pastSessions.length + missedRequests.length})`],
+                      ['missed', `Missed (${missedRequests.length})`],
+                      ['video', 'Video'],
+                      ['audio', 'Audio'],
+                      ['chat', 'Chats'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setHistoryFilter(id)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 cursor-pointer ${
+                        historyFilter === id
+                          ? 'bg-[#301050] text-white'
+                          : 'bg-white border border-[#EED9F0] text-[#5E4E70]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {showMissedHistory &&
+                  missedRequests.map((r) => {
+                    const caller = db?.users.find((u) => u.id === r.maleId);
+                    const isVideo = r.serviceType.includes('video');
+                    const isAudio = r.serviceType.includes('audio');
+                    const svcLabel = isVideo ? 'Missed Video' : isAudio ? 'Missed Audio' : 'Missed Chat';
+                    const isNotified =
+                      notifiedReqIds.includes(r.id) ||
+                      Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
+                    return (
+                      <div
+                        key={r.id}
+                        className="bg-white/95 border border-[#F3D1E6] rounded-2xl p-3 flex items-center justify-between gap-2.5"
                       >
-                        <Star className="w-2.5 h-2.5 fill-current" /> {tier.label}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-center shrink-0 px-1">
-                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#F10082] text-[10px] font-bold">
-                      <SvcIcon className="w-3 h-3 fill-[#F10082]" />
-                      <span>{svcLabel}</span>
-                    </div>
-                    <div className="font-display font-extrabold text-[13px] text-[#301050] tabular-nums mt-0.5">
-                      ₹{r.femaleRupeesPerMin}/min
-                    </div>
-                    <div className="text-[9.5px] text-[#765C89] flex items-center justify-center gap-0.5 mt-0.5">
-                      <Clock className="w-2.5 h-2.5" /> {r.status === 'Timed out' || r.status === 'Cancelled' ? `${r.status} • ${r.createdAt}` : r.createdAt}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {r.status === 'Timed out' || r.status === 'Cancelled' ? (
-                      (() => {
-                        const isNotified =
-                          notifiedReqIds.includes(r.id) ||
-                          Boolean((r as { notifiedAvailableAt?: string }).notifiedAvailableAt);
-                        if (isNotified) {
-                          return (
-                            <span className="px-3 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Notified</span>
-                            </span>
-                          );
-                        }
-                        return (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={caller?.avatarUrl || '/src/assets/images/profile_male_onboarding.jpg'}
+                            alt={r.maleName}
+                            className="w-10 h-10 rounded-full object-cover border border-[#F3D1E6] shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#301050] truncate">{r.maleName}</div>
+                            <div className="text-[11px] text-[#9D174D] font-semibold">
+                              {svcLabel} ({r.status}) • {r.createdAt}
+                            </div>
+                          </div>
+                        </div>
+                        {isNotified ? (
+                          <span className="shrink-0 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" /> Notified
+                          </span>
+                        ) : (
                           <button
                             type="button"
                             disabled={notifyingReqId === r.id}
-                            onClick={async (e) => {
-                              e.stopPropagation();
+                            onClick={async () => {
                               setNotifyingReqId(r.id);
                               try {
                                 await api('/api/users/notify-available', {
@@ -731,159 +911,64 @@ export const FemaleScreensPart1: React.FC = () => {
                                 setNotifyingReqId(null);
                               }
                             }}
-                            className="px-3 py-2 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-[0_4px_12px_rgba(241,0,130,0.32)] cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                            className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-60 flex items-center gap-1"
                           >
-                            <Bell className="w-3.5 h-3.5" />
+                            <Bell className="w-3 h-3" />
                             <span>{notifyingReqId === r.id ? 'Sending…' : 'Notify Available'}</span>
                           </button>
-                        );
-                      })()
-                    ) : (
-                      <>
-                    <button
-                      type="button"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        try {
-                          const res = await api(`/api/requests/${r.id}/respond`, {
-                            method: 'POST',
-                            body: JSON.stringify({ action: 'accept' }),
-                          });
-                          notify('Request accepted', 'success');
-                          const targetScreen = r.serviceType.includes('chat')
-                            ? 'F09'
-                            : r.serviceType.includes('video')
-                              ? 'F13'
-                              : 'F11';
-                          navigate(targetScreen, {
-                            requestId: r.id,
-                            sessionId: res.session?.id,
-                            conversationId: res.conversation?.id,
-                          });
-                        } catch (err: any) {
-                          notify(err?.message || 'Unable to accept request', 'error');
-                        }
-                      }}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer"
-                    >
-                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#22C55E] to-[#15994E] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(21,153,78,0.38)]">
-                        <SvcIcon className="w-4 h-4 fill-white" />
-                      </span>
-                      <span className="text-[10px] font-bold text-[#301050]">Accept</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        try {
-                          await api(`/api/requests/${r.id}/respond`, {
-                            method: 'POST',
-                            body: JSON.stringify({ action: 'decline' }),
-                          });
-                          notify('Request declined', 'info');
-                        } catch (err: any) {
-                          notify(err?.message || 'Unable to decline request', 'error');
-                        }
-                      }}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer"
-                    >
-                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF3B5C] to-[#E11D48] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(225,29,72,0.35)]">
-                        <X className="w-4 h-4 stroke-[2.8]" />
-                      </span>
-                      <span className="text-[10px] font-bold text-[#301050]">Reject</span>
-                    </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            {visibleRequests.length === 0 && !((reqFilter === 'all' || reqFilter === 'chat') && myConvs.length > 0) && (
-              <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
-                {reqFilter === 'missed'
-                  ? 'No missed or unanswered calls right now.'
-                  : 'No pending requests in this category right now.'}
-              </div>
-            )}
+                        )}
+                      </div>
+                    );
+                  })}
 
-            {(reqFilter === 'all' || reqFilter === 'chat') && myConvs.length > 0 && (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between">
-                  <div className="font-display font-bold text-sm text-[#301050] flex items-center gap-1.5">
-                    <MessageCircle className="w-4 h-4 text-[#F10082]" />
-                    <span>Messages &amp; Active Chats ({myConvs.length})</span>
-                  </div>
-                </div>
-                {myConvs.map((conv) => {
-                  const sender = db?.users.find((u) => u.id === conv.maleId);
-                  const unread = conv.unreadFemale || 0;
+                {visibleHistorySessions.map((c) => {
+                  const caller = db?.users.find((u) => u.id === c.maleId);
+                  const isVideo = c.serviceType.includes('video');
+                  const isAudio = c.serviceType.includes('audio');
+                  const SvcIcon = isVideo ? Video : isAudio ? Phone : MessageCircle;
+                  const svcLabel = isVideo ? 'Video Call' : isAudio ? 'Audio Call' : 'Chat';
+                  const conv = myConvs.find((cv) => cv.maleId === c.maleId);
                   return (
                     <div
-                      key={conv.id}
+                      key={c.id}
                       onClick={() => {
-                        if (unread > 0) {
-                          void api(`/api/chats/${conv.id}/read`, { method: 'POST' }).catch(() => {});
-                        }
-                        navigate('F09', { conversationId: conv.id });
+                        if (conv) navigate('F09', { conversationId: conv.id });
+                        else navigate('F15');
                       }}
-                      className={`bg-white/95 rounded-[22px] p-3.5 border shadow-[0_6px_18px_rgba(48,16,80,0.06)] flex items-center justify-between gap-2.5 cursor-pointer transition hover:border-[#F10082] ${
-                        unread > 0 ? 'border-[#F10082] ring-1 ring-[#F10082]/20' : 'border-[#F1D5EA]'
-                      }`}
+                      className="bg-white/95 border border-[#EED9F0] rounded-2xl p-3 flex items-center justify-between gap-2.5 cursor-pointer hover:border-[#F10082] transition"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF0F80] to-[#7200D7] text-white font-display font-bold text-base flex items-center justify-center shrink-0">
-                          {(sender?.displayName || 'M')[0]}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-10 h-10 rounded-full bg-[#FCE5F4] text-[#7200D7] flex items-center justify-center shrink-0">
+                          <SvcIcon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-display font-bold text-sm text-[#250842] truncate">
-                              {sender?.displayName || 'Male User'}
-                            </span>
-                            {unread > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#F10082] text-white text-[10px] font-extrabold shrink-0">
-                                {unread} new
-                              </span>
-                            )}
+                          <div className="font-display font-bold text-sm text-[#301050] truncate">
+                            {c.maleName || caller?.displayName || 'User'}
                           </div>
-                          <div className="text-xs text-[#6B5082] truncate mt-0.5">
-                            {conv.lastMessage || 'Tap to view conversation'}
+                          <div className="text-[11px] text-[#6B5082] truncate">
+                            {svcLabel} • {formatDuration(c.durationSeconds)} • {c.startedAt}
                           </div>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-[10px] text-[#765C89]">{conv.lastMessageAt}</span>
-                        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold">
-                          Reply
-                        </span>
+                      <div className="text-right shrink-0">
+                        <div className="font-display font-extrabold text-sm text-[#117349] tabular-nums">
+                          +₹{Math.round(c.femaleEarningsInr)}
+                        </div>
+                        <div className="text-[10px] font-bold text-[#7200D7]">
+                          {conv ? 'Open Chat' : c.status}
+                        </div>
                       </div>
                     </div>
                   );
                 })}
+
+                {visibleHistorySessions.length === 0 && (!showMissedHistory || missedRequests.length === 0) && (
+                  <div className="bg-white/95 border border-[#EED9F0] rounded-2xl p-6 text-center text-sm text-[#765C89]">
+                    No call or chat history in this filter yet.
+                  </div>
+                )}
               </div>
             )}
-          </div>
-
-          {/* Bottom Promotional Banner */}
-          <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#FF0F80] via-[#C600A8] to-[#4A0096] p-3.5 text-white flex items-center justify-between gap-2.5 shadow-[0_14px_30px_rgba(198,0,168,0.3)] border border-white/25">
-            <div className="jod-holo-sweep" />
-            <div className="relative z-10 flex items-center gap-3 min-w-0">
-              <Crown className="w-9 h-9 fill-[#FFD646] text-[#F59E0B] shrink-0 drop-shadow-[0_4px_10px_rgba(255,214,70,0.5)] jod-float-slow" />
-              <div className="min-w-0">
-                <div className="font-display font-extrabold text-[15px] leading-tight">You&apos;re Earning!</div>
-                <div className="text-[11px] text-white/90 leading-snug mt-0.5">
-                  Accept more calls &amp; increase your earnings.
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('F33')}
-              className="shrink-0 bg-white text-[#250842] font-extrabold text-[11.5px] px-3.5 py-2 rounded-full flex items-center gap-1 shadow-[0_6px_14px_rgba(0,0,0,0.16)] cursor-pointer hover:bg-[#FFF5FC] transition"
-            >
-              <span>View Earnings</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#250842]" />
-            </button>
-          </div>
           </div>
         </div>
       </MobileShell>
