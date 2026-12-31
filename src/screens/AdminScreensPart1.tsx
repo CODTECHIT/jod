@@ -1093,7 +1093,9 @@ export const AdminScreensPart1: React.FC = () => {
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Age & City</div>
-                  <div className="text-[#250842] font-bold mt-0.5">{viewingMale.age} yrs • {viewingMale.city || '—'}</div>
+                  <div className="text-[#250842] font-bold mt-0.5">
+                    {viewingMale.age && viewingMale.age >= 18 ? `${viewingMale.age} yrs` : 'Age not set'} • {viewingMale.city || '—'}
+                  </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Total Coins</div>
@@ -1105,9 +1107,9 @@ export const AdminScreensPart1: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Verification Status</div>
+                  <div className="text-[#6B5082] font-semibold">Email Verification</div>
                   <div className="mt-0.5">
-                    <StatusText status={viewingMale.mobileVerified ? 'Verified' : 'Pending'} />
+                    <StatusText status={viewingMale.emailVerified ? 'Verified' : 'Pending'} />
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
@@ -1297,7 +1299,8 @@ export const AdminScreensPart1: React.FC = () => {
               ? 'Gold Member'
               : 'Standard Member'),
       },
-      { label: 'Contact', val: u.mobileVerified ? 'Verified / masked' : 'Pending verification' },
+      { label: 'Age', val: u.age && u.age >= 18 ? `${u.age} yrs` : 'Not set' },
+      { label: 'Email Verification', val: u.emailVerified ? 'Verified' : 'Pending verification' },
       { label: 'Balance', val: `${Math.floor(u.purchasedCoins + u.bonusCoins).toLocaleString('en-IN')} coins` },
       { label: 'Registration', val: u.createdAt },
       { label: 'Calls', val: String(callCount) },
@@ -1846,16 +1849,22 @@ export const AdminScreensPart1: React.FC = () => {
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB] flex items-center gap-3">
                   {reviewingApp.avatarUrl ? (
-                    <img
-                      src={withAdminMediaToken(reviewingApp.avatarUrl)}
-                      alt={reviewingApp.displayName}
-                      className="w-16 h-16 object-cover rounded-2xl border border-[#EED9F0] shrink-0"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(withAdminMediaToken(reviewingApp.avatarUrl))}
+                      className="cursor-pointer shrink-0 group"
+                    >
+                      <img
+                        src={withAdminMediaToken(reviewingApp.avatarUrl)}
+                        alt={reviewingApp.displayName}
+                        className="w-16 h-16 object-cover rounded-2xl border border-[#EED9F0] group-hover:opacity-90"
+                      />
+                    </button>
                   ) : null}
                   <div>
-                    <div className="text-[#6B5082] font-semibold">Selected Profile Avatar</div>
+                    <div className="text-[#6B5082] font-semibold">Profile Image / Avatar</div>
                     <div className="text-xs font-bold text-[#250842] mt-0.5">
-                      {reviewingApp.avatarUrl ? 'AI-generated avatar selected by creator' : 'No avatar selected'}
+                      {reviewingApp.avatarUrl ? 'Uploaded photo or selected avatar (click to view)' : 'No profile image'}
                     </div>
                   </div>
                 </div>
@@ -1872,19 +1881,15 @@ export const AdminScreensPart1: React.FC = () => {
                     <div className="text-[#765C89]">No voice recording uploaded yet</div>
                   )}
                 </div>
-                {(() => {
-                  const appBank = db.bankAccounts.find((b) => b.userId === reviewingApp.id && b.isPrimary) || db.bankAccounts.find((b) => b.userId === reviewingApp.id);
-                  return (
-                    <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
-                      <div className="text-[#7200D7] font-semibold">Submitted Bank &amp; UPI Details</div>
-                      <div className="text-[#250842] font-bold mt-0.5">
-                        Holder: {appBank?.accountHolder || reviewingApp.name} • Bank Acc: {reviewingApp.bankAccountNumber || appBank?.accountNumberMasked || 'Not submitted'}
-                        {appBank?.ifsc ? ` • IFSC: ${appBank.ifsc}` : ''}
-                        {(reviewingApp.upiId || appBank?.upiId) ? ` • UPI: ${reviewingApp.upiId || appBank?.upiId}` : ''}
-                      </div>
-                    </div>
-                  );
-                })()}
+                <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
+                  <div className="text-[#7200D7] font-semibold">PAN &amp; UPI Details</div>
+                  <div className="text-[#250842] font-bold mt-0.5">
+                    PAN: {reviewingApp.panNumber || 'Not submitted'} • UPI: {reviewingApp.upiId || 'Not provided'}
+                  </div>
+                  <div className="text-[11px] text-[#6B5082] mt-0.5">
+                    Bank account details are collected later when the creator requests a withdrawal.
+                  </div>
+                </div>
               </div>
 
               <div className="px-5 pt-3 pb-2 bg-[#FDF8FC] border-t border-[#F1DCF4]">
@@ -1896,7 +1901,7 @@ export const AdminScreensPart1: React.FC = () => {
                     type="text"
                     value={decisionNote}
                     onChange={(e) => setDecisionNote(e.target.value)}
-                    placeholder="Enter reason (e.g. Unclear KYC document / Voice mismatch)"
+                    placeholder="Enter reason (e.g. Voice mismatch / Invalid PAN)"
                     className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-xl px-3 py-2 text-xs text-[#301050]"
                   />
                 </label>
@@ -2054,42 +2059,47 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Full Name & ID', val: `${applicant.name} (${applicant.jodId})` },
       { label: 'Date of Birth & Age', val: `${applicant.dob || '—'} (${applicant.age} yrs • 18+)` },
       { label: 'Languages', val: (applicant.languages || []).join(', ') || '—' },
-      { label: 'Mobile', val: `${applicant.mobile || '—'} (${applicant.mobileVerified ? 'Verified' : 'Pending'})` },
+      { label: 'Mobile', val: applicant.mobile || '—' },
       { label: 'Email', val: `${applicant.email || '—'} (${applicant.emailVerified ? 'Verified' : 'Pending'})` },
       { label: 'PAN Number', val: applicant.panNumber || 'Not submitted' },
-      { label: 'Account Holder Name', val: applicantBank?.accountHolder || applicant.name || 'Not submitted' },
-      { label: 'Bank Account Number', val: applicant.bankAccountNumber || applicantBank?.accountNumberMasked || 'Not submitted' },
-      { label: 'IFSC & Bank', val: applicantBank ? `${applicantBank.bankName} • ${applicantBank.ifsc}` : 'Not submitted' },
-      { label: 'UPI ID (Optional)', val: applicant.upiId || applicantBank?.upiId || 'Not provided' },
+      { label: 'UPI ID', val: applicant.upiId || applicantBank?.upiId || 'Not provided' },
       { label: 'Voice Verification', val: applicant.voiceStatus || 'Pending' },
-      { label: 'Bank Verification', val: hasBank ? 'Verified' : 'Pending' },
+      { label: 'Payout Bank Status', val: hasBank ? 'Verified (Withdrawal ready)' : 'Added at withdrawal' },
     ];
 
     return (
       <AdminLayout
         section="Users"
         title="Verification review"
-        subtitle="Listen to voice, inspect avatar & PAN/bank details, and approve or reject creator"
+        subtitle="Listen to voice, inspect profile image & PAN/UPI details, and approve or reject creator"
         primaryAction={{ label: 'Approve creator', onClick: () => void decide('Approved') }}
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
             <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4 flex items-center gap-4">
               {applicant.avatarUrl ? (
-                <img
-                  src={withAdminMediaToken(applicant.avatarUrl)}
-                  alt={applicant.displayName}
-                  className="w-24 h-24 object-cover rounded-2xl border border-[#EED9F0] shrink-0"
-                />
+                <button
+                  type="button"
+                  onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.avatarUrl))}
+                  className="cursor-pointer shrink-0 group"
+                >
+                  <img
+                    src={withAdminMediaToken(applicant.avatarUrl)}
+                    alt={applicant.displayName}
+                    className="w-24 h-24 object-cover rounded-2xl border border-[#EED9F0] group-hover:opacity-90"
+                  />
+                </button>
               ) : (
                 <div className="w-24 h-24 rounded-2xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89] shrink-0">
-                  No avatar
+                  No image
                 </div>
               )}
               <div>
-                <div className="text-xs text-[#765C89] font-medium">Selected Profile Avatar</div>
+                <div className="text-xs text-[#765C89] font-medium">Profile Image / Avatar</div>
                 <div className="font-display font-bold text-base text-[#301050] mt-1">{applicant.displayName}</div>
-                <div className="text-xs text-[#6B5082] mt-0.5">AI-generated creator avatar</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">
+                  {applicant.avatarUrl ? 'Click photo to view full image' : 'No image uploaded'}
+                </div>
               </div>
             </div>
             <div className="bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] rounded-2xl p-4">
