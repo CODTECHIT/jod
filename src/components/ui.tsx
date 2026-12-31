@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -55,11 +55,89 @@ export const JodLogo: React.FC<{
   );
 };
 
+const FixedBrandBarContext = createContext(false);
+
+export const FemaleBrandHeader: React.FC = () => {
+  const { db, femaleUser, navigate } = useJod();
+  const unreadNotifs = useMemo(
+    () => (db?.notifications || []).filter((n) => n.userId === femaleUser?.id && !n.read).length,
+    [db, femaleUser]
+  );
+  const onlineStatus = femaleUser?.availabilityStatus || 'Offline';
+
+  return (
+    <header className="shrink-0 z-30 flex items-center justify-between px-4 py-2.5 bg-white/85 backdrop-blur-md border-b border-[#F2DCF6]">
+      <button
+        type="button"
+        onClick={() => navigate('F01')}
+        className="shrink-0 flex items-center cursor-pointer"
+        aria-label="JOD Creator Home"
+      >
+        <JodLogo
+          variant="horizontal"
+          className="h-10 w-auto drop-shadow-[0_2px_6px_rgba(241,0,130,0.22)]"
+        />
+      </button>
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => navigate('F02')}
+          className={`px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
+            onlineStatus === 'Online'
+              ? 'bg-[#15994E] text-white'
+              : onlineStatus === 'Busy'
+                ? 'bg-amber-500 text-white'
+                : 'bg-[#FCE5F4] text-[#765C89]'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              onlineStatus === 'Online'
+                ? 'bg-emerald-300'
+                : onlineStatus === 'Busy'
+                  ? 'bg-amber-200 animate-pulse'
+                  : 'bg-[#765C89]/50'
+            }`}
+          />
+          {onlineStatus}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('F53')}
+          className="relative p-2 rounded-full hover:bg-[#FCE5F4] text-[#301050] cursor-pointer transition"
+          aria-label="Notifications"
+        >
+          <Bell className="w-5 h-5" />
+          {unreadNotifs > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#F10082] text-white text-[10px] font-bold flex items-center justify-center">
+              {unreadNotifs}
+            </span>
+          )}
+        </button>
+      </div>
+    </header>
+  );
+};
+
+export const OnboardingBrandHeader: React.FC = () => {
+  return (
+    <header className="shrink-0 z-30 flex items-center justify-between px-4 py-2.5 bg-white/85 backdrop-blur-md border-b border-[#F2DCF6]">
+      <JodLogo
+        variant="horizontal"
+        className="h-9 w-auto drop-shadow-[0_2px_6px_rgba(241,0,130,0.22)]"
+      />
+    </header>
+  );
+};
+
 export const MobileShell: React.FC<{
   children: React.ReactNode;
   dark?: boolean;
   bottomNav?: React.ReactNode;
 }> = ({ children, dark = false, bottomNav }) => {
+  const { screenId } = useJod();
+  const showFixedBrandBar = !dark && (screenId.startsWith('M') || screenId.startsWith('F') || screenId.startsWith('O'));
+
   return (
     <div className="h-full w-full flex items-center justify-center jod-studio-bg px-0 sm:px-4 sm:py-4 overflow-hidden">
       <div
@@ -67,7 +145,18 @@ export const MobileShell: React.FC<{
           dark ? 'jod-dark-gradient text-white' : 'jod-studio-bg text-[#301050]'
         }`}
       >
-        <div className={`flex-1 min-h-0 flex flex-col overflow-y-auto ${bottomNav ? 'pb-24' : ''}`}>{children}</div>
+        {showFixedBrandBar && (
+          screenId.startsWith('M') ? (
+            <MaleBrandHeader standalone />
+          ) : screenId.startsWith('F') ? (
+            <FemaleBrandHeader />
+          ) : (
+            <OnboardingBrandHeader />
+          )
+        )}
+        <FixedBrandBarContext.Provider value={showFixedBrandBar}>
+          <div className={`flex-1 min-h-0 flex flex-col overflow-y-auto ${bottomNav ? 'pb-24' : ''}`}>{children}</div>
+        </FixedBrandBarContext.Provider>
         {bottomNav && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-3">
             {bottomNav}
@@ -78,7 +167,8 @@ export const MobileShell: React.FC<{
   );
 };
 
-export const MaleBrandHeader: React.FC = () => {
+export const MaleBrandHeader: React.FC<{ standalone?: boolean }> = ({ standalone = false }) => {
+  const hasFixedBrandBar = useContext(FixedBrandBarContext);
   const { db, maleUser, navigate } = useJod();
   const unreadNotifs = useMemo(
     () => (db?.notifications || []).filter((n) => n.userId === maleUser?.id && !n.read).length,
@@ -86,8 +176,10 @@ export const MaleBrandHeader: React.FC = () => {
   );
   const coinBalance = maleUser ? Math.floor((maleUser.purchasedCoins || 0) + (maleUser.bonusCoins || 0)) : 0;
 
+  if (!standalone && hasFixedBrandBar) return null;
+
   return (
-    <header className="sticky top-0 z-20 shrink-0 flex items-center justify-between px-4 py-2.5 bg-white/75 backdrop-blur-md">
+    <header className="shrink-0 z-30 flex items-center justify-between px-4 py-2.5 bg-white/85 backdrop-blur-md border-b border-[#F2DCF6]">
       <button
         type="button"
         onClick={() => navigate('M01')}
@@ -171,8 +263,10 @@ export const MobileHeader: React.FC<{
   onStatusClick,
 }) => {
   const { goBack } = useJod();
+  const hasFixedBrandBar = useContext(FixedBrandBarContext);
 
   if (brandMode) {
+    if (hasFixedBrandBar) return null;
     return (
       <header className="sticky top-0 z-20 shrink-0 flex items-center justify-between px-4 py-2.5 bg-white/75 backdrop-blur-md">
         <JodLogo
