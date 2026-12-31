@@ -1844,7 +1844,22 @@ export const AdminScreensPart1: React.FC = () => {
                 })()}
               </div>
 
-              <div className="px-5 py-4 bg-[#FDF8FC] border-t border-[#F1DCF4] flex flex-wrap items-center justify-end gap-2">
+              <div className="px-5 pt-3 pb-2 bg-[#FDF8FC] border-t border-[#F1DCF4]">
+                <label className="block">
+                  <span className="text-[11px] font-bold text-[#6B5082] block mb-1">
+                    Reason / Note (Required for Re-verification or Reject)
+                  </span>
+                  <input
+                    type="text"
+                    value={decisionNote}
+                    onChange={(e) => setDecisionNote(e.target.value)}
+                    placeholder="Enter reason (e.g. Unclear KYC document / Voice mismatch)"
+                    className="w-full bg-white border border-[#EED9F0] focus:border-[#F10082] focus:outline-none rounded-xl px-3 py-2 text-xs text-[#301050]"
+                  />
+                </label>
+              </div>
+
+              <div className="px-5 py-3.5 bg-[#FDF8FC] flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1866,6 +1881,7 @@ export const AdminScreensPart1: React.FC = () => {
                         method: 'POST',
                         body: JSON.stringify({ decision: 'Approved' }),
                       });
+                      setDecisionNote('');
                       setReviewingAppId(null);
                       notify(`${name} approved for earning!`, 'success');
                     } catch (err: any) {
@@ -1879,13 +1895,47 @@ export const AdminScreensPart1: React.FC = () => {
                 <button
                   type="button"
                   onClick={async () => {
+                    if (!decisionNote.trim()) {
+                      notify('Please enter a reason before requesting Re-verification.', 'error');
+                      return;
+                    }
                     const uid = reviewingApp.id;
                     const name = reviewingApp.displayName;
                     try {
                       await api(`/api/admin/verification/${uid}`, {
                         method: 'POST',
-                        body: JSON.stringify({ decision: 'Rejected', reason: 'Rejected during queue review' }),
+                        body: JSON.stringify({
+                          decision: 'Re-verification',
+                          reason: decisionNote.trim(),
+                          nextStep: 'Please update your verification details and resubmit',
+                        }),
                       });
+                      setDecisionNote('');
+                      setReviewingAppId(null);
+                      notify(`${name} sent for re-verification`, 'info');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to request re-verification', 'error');
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-100 cursor-pointer"
+                >
+                  Re-verification
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!decisionNote.trim()) {
+                      notify('Please enter a reason before rejecting.', 'error');
+                      return;
+                    }
+                    const uid = reviewingApp.id;
+                    const name = reviewingApp.displayName;
+                    try {
+                      await api(`/api/admin/verification/${uid}`, {
+                        method: 'POST',
+                        body: JSON.stringify({ decision: 'Rejected', reason: decisionNote.trim() }),
+                      });
+                      setDecisionNote('');
                       setReviewingAppId(null);
                       notify(`${name} verification rejected`, 'info');
                     } catch (err: any) {
@@ -1898,7 +1948,10 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setReviewingAppId(null)}
+                  onClick={() => {
+                    setDecisionNote('');
+                    setReviewingAppId(null);
+                  }}
                   className="px-4 py-2 rounded-full bg-white border border-[#EED9F0] text-[#52356B] text-xs font-bold hover:bg-[#FFF5FA] cursor-pointer"
                 >
                   Close
@@ -1921,20 +1974,29 @@ export const AdminScreensPart1: React.FC = () => {
     const applicantBank = db.bankAccounts.find((b) => b.userId === applicant.id && b.isPrimary) || db.bankAccounts.find((b) => b.userId === applicant.id);
     const hasBank = Boolean(applicantBank?.verified);
 
-    const decide = async (decision: 'Approved' | 'Rejected') => {
+    const decide = async (decision: 'Approved' | 'Rejected' | 'Re-verification') => {
+      if ((decision === 'Rejected' || decision === 'Re-verification') && !decisionNote.trim()) {
+        notify('Please enter a reason before rejecting or requesting re-verification.', 'error');
+        return;
+      }
       try {
         await api(`/api/admin/verification/${applicant.id}`, {
           method: 'POST',
           body: JSON.stringify({
             decision,
-            reason: decisionNote || (decision === 'Rejected' ? 'Face not fully visible' : 'All checks passed'),
-            nextStep: 'Retake selfie in good light',
+            reason: decisionNote.trim() || 'All checks passed',
+            nextStep:
+              decision === 'Re-verification'
+                ? 'Please update your verification details and resubmit'
+                : 'Retake selfie in good light',
           }),
         });
         notify(
           decision === 'Approved'
             ? `${applicant.displayName} approved! Earning profile activated (Availability starts Offline).`
-            : `${applicant.displayName} verification rejected with feedback.`,
+            : decision === 'Re-verification'
+              ? `${applicant.displayName} sent for re-verification with feedback.`
+              : `${applicant.displayName} verification rejected with feedback.`,
           decision === 'Approved' ? 'success' : 'info'
         );
         setDecisionNote('');
@@ -2058,6 +2120,9 @@ export const AdminScreensPart1: React.FC = () => {
             <PrimaryButton fullWidth={false} onClick={() => void decide('Approved')} className="px-7">
               Approve
             </PrimaryButton>
+            <OutlineButton fullWidth={false} onClick={() => void decide('Re-verification')} className="px-7">
+              Re-verification
+            </OutlineButton>
             <OutlineButton fullWidth={false} onClick={() => void decide('Rejected')} className="px-7">
               Reject
             </OutlineButton>

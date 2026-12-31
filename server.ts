@@ -2300,7 +2300,7 @@ async function startServer() {
 
   app.post('/api/admin/verification/:id', requireAdmin, (req: AuthedRequest, res) => {
     const { decision, reason, nextStep } = req.body as {
-      decision?: 'Approved' | 'Rejected';
+      decision?: 'Approved' | 'Rejected' | 'Re-verification';
       reason?: string;
       nextStep?: string;
     };
@@ -2310,8 +2310,12 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid verification decision' });
       return;
     }
-    u.verificationStatus = decision;
+    if ((decision === 'Rejected' || decision === 'Re-verification') && !reason?.trim()) {
+      res.status(400).json({ error: 'Please provide a reason for rejection or re-verification.' });
+      return;
+    }
     if (decision === 'Approved') {
+      u.verificationStatus = 'Approved';
       u.status = 'Active';
       u.selfieStatus = 'Verified';
       u.identityStatus = 'Verified';
@@ -2333,15 +2337,34 @@ async function startServer() {
         targetScreen: 'F01',
       });
     } else {
+      u.verificationStatus = 'Rejected';
       u.selfieStatus = 'Rejected';
       u.identityStatus = 'Rejected';
       u.voiceStatus = 'Rejected';
-      u.verificationRejectionReason = reason?.trim() || 'Verification details need correction';
-      u.verificationNextStep = nextStep?.trim() || 'Retake selfie / voice note and resubmit';
+      u.verificationRejectionReason = reason!.trim();
+      u.verificationNextStep =
+        nextStep?.trim() ||
+        (decision === 'Re-verification'
+          ? 'Please update your verification details and resubmit'
+          : 'Verification rejected by admin');
       u.availabilityStatus = 'Offline';
       u.availability.online = false;
+      s.notifications.unshift({
+        id: `n-${Date.now()}`,
+        userId: u.id,
+        title: decision === 'Re-verification' ? 'Re-verification requested' : 'Verification rejected',
+        body: reason!.trim(),
+        timeLabel: formatDateTime(),
+        createdAtMs: Date.now(),
+        read: false,
+        targetScreen: 'O16',
+      });
     }
-    store.addAudit(getAdminActor(req), 'Users', `${decision} creator ${u.displayName}`);
+    store.addAudit(
+      getAdminActor(req),
+      'Users',
+      `${decision} creator ${u.displayName}${reason?.trim() ? `: ${reason.trim()}` : ''}`
+    );
     store.commit('state:updated', { type: 'verification-decided', userId: u.id });
     res.json({ user: store.sanitizeUser(u) });
   });
