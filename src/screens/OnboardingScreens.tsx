@@ -1017,26 +1017,71 @@ export const OnboardingScreens: React.FC = () => {
   // O11 • Male profile setup & O12 • Female profile details
   if (screenId === 'O11' || screenId === 'O12') {
     const isFemale = screenId === 'O12';
-    const defaultAvatarUrl = isFemale ? FEMALE_AVATAR_PRESETS[0].url : MALE_AVATAR_PRESETS[0].url;
-    const chosenAvatarUrl = regAvatarUrl || defaultAvatarUrl;
+    const chosenAvatarUrl = isFemale ? regAvatarUrl : regAvatarUrl || MALE_AVATAR_PRESETS[0].url;
     return (
       <MobileShell>
         <MobileHeader title={isFemale ? 'Female profile details' : 'Male profile setup'} />
         <div className="flex-1 flex flex-col justify-between gap-6 p-5">
           <div>
-            <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
-              {isFemale ? 'Build your creator profile' : 'Complete your profile'}
-            </h2>
+            {!isFemale && (
+              <h2 className="font-display font-bold text-2xl text-[#301050] mb-4">
+                Complete your profile
+              </h2>
+            )}
             <div className="space-y-3.5">
-              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5">
-                <AvatarPickerGrid
-                  role={isFemale ? 'female' : 'male'}
-                  selectedUrl={chosenAvatarUrl}
-                  onSelect={setRegAvatarUrl}
-                  title={isFemale ? 'Choose your creator avatar' : 'Choose your profile avatar'}
-                  subtitle="Select an AI-generated avatar for your profile picture"
-                />
-              </div>
+              {isFemale ? (
+                <div>
+                  <span className="block text-xs font-bold text-[#301050] mb-1.5">
+                    Profile image
+                  </span>
+                  <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
+                    <div className="flex items-center gap-3">
+                      {regAvatarUrl ? (
+                        <img
+                          src={regAvatarUrl}
+                          alt="Profile"
+                          className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0]"
+                        />
+                      ) : null}
+                      <span className="text-sm text-[#6B5082]">
+                        {regAvatarUrl ? 'Profile image uploaded ✓' : 'Upload profile image'}
+                      </span>
+                    </div>
+                    <Upload className="w-4 h-4 text-[#F10082]" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          setBusy(true);
+                          notify('Uploading profile image...', 'info');
+                          const url = await uploadMedia(file, 'avatars', 'onboarding');
+                          setRegAvatarUrl(url);
+                          notify('Profile image uploaded!', 'success');
+                        } catch (err: any) {
+                          notify(err?.message || 'Unable to upload image', 'error');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5">
+                  <AvatarPickerGrid
+                    role="male"
+                    selectedUrl={chosenAvatarUrl}
+                    onSelect={setRegAvatarUrl}
+                    title="Choose your profile avatar"
+                    subtitle="Select an AI-generated avatar for your profile picture"
+                  />
+                </div>
+              )}
               <FormInput
                 label="Display name"
                 placeholder="Your name"
@@ -1107,8 +1152,7 @@ export const OnboardingScreens: React.FC = () => {
                       languages: normalizeLanguageList(regLangs, isFemale ? 0 : 3),
                       bio: bio || 'Friendly conversations and music.',
                       interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
-                      avatarUrl: chosenAvatarUrl,
-                      photos: [chosenAvatarUrl],
+                      ...(chosenAvatarUrl ? { avatarUrl: chosenAvatarUrl, photos: [chosenAvatarUrl] } : {}),
                     }),
                   });
                   notify('Profile saved!', 'success');
