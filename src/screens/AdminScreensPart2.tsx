@@ -639,7 +639,10 @@ export const AdminScreensPart2: React.FC = () => {
       { label: 'UPI ID', val: bd.upiId },
       { label: 'PAN Number', val: bd.panNumber },
       { label: 'Identity', val: creator?.verificationStatus === 'Approved' ? 'Verified' : 'Pending' },
-      { label: 'Risk check', val: 'Passed' },
+      {
+        label: 'Risk check',
+        val: wd.bankVerified && creator?.verificationStatus === 'Approved' ? 'Passed (Verified)' : 'Review Bank / KYC',
+      },
     ];
 
     return (

@@ -3550,11 +3550,13 @@ export const FemaleScreensPart1: React.FC = () => {
   // ============== F33–F35 • Earnings Analytics, Transactions & Detail ==============
   if (screenId === 'F33') {
     const walletBalance = creator?.availableEarnings ?? 0;
-    const totalEarnings = creator?.lifetimeEarnings ?? 38650;
-    const liveEarningsVal = (creatorEarnings.live || 100) + 8260;
-    const giftsEarningsVal = (creatorEarnings.gifts || 150) + 3300;
-    const bonusEarningsVal = 640;
-    const thisWeekVal = 7936;
+    const totalEarnings = creator?.lifetimeEarnings ?? 0;
+    const liveEarningsVal = creatorEarnings.live || 0;
+    const giftsEarningsVal = creatorEarnings.gifts || 0;
+    const bonusEarningsVal = creatorEarnings.entries
+      .filter((e) => e.service.toLowerCase().includes('bonus'))
+      .reduce((sum, e) => sum + e.amountInr, 0);
+    const thisWeekVal = creatorEarnings.entries.reduce((sum, e) => sum + e.amountInr, 0);
     const avatarSrc = creator?.avatarUrl || '/src/assets/images/profile_ananya_1797869167398.jpg';
 
     return (

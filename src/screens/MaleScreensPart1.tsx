@@ -288,7 +288,29 @@ export const MaleScreensPart1: React.FC = () => {
 
   // ============== M01 • Home dashboard (Exact rich reference style) ==============
   if (screenId === 'M01') {
-    const heroBanners = [
+    const adminBanners = (db?.banners || [])
+      .filter((b) => b.status === 'Active' && (b.audience === 'Male' || b.audience === 'All users'))
+      .map((b) => ({
+        id: b.id,
+        gradient: 'from-[#5D009B] via-[#8F00A8] to-[#D4008C]',
+        image: b.imageUrl || '/src/assets/images/jod_hero_woman_1797869168496.jpg',
+        titleTop: 'Featured',
+        titleMid: b.title,
+        titleBotPrefix: 'on ',
+        titleBotScript: 'Jod',
+        subtitle: `${b.placement} • ${b.actionTarget}`,
+        cta: 'Explore Now',
+        target:
+          b.actionTarget.toLowerCase().includes('coin') || b.actionTarget.toLowerCase().includes('recharge')
+            ? 'M40'
+            : b.actionTarget.toLowerCase().includes('live')
+              ? 'M27'
+              : b.actionTarget.toLowerCase().includes('talk')
+                ? 'M47'
+                : 'M02',
+      }));
+
+    const defaultHeroBanners = [
       {
         id: 'meet',
         gradient: 'from-[#5D009B] via-[#8F00A8] to-[#D4008C]',
@@ -338,7 +360,8 @@ export const MaleScreensPart1: React.FC = () => {
         target: 'M40',
       },
     ];
-    const currentBanner = heroBanners[activeBanner] || heroBanners[0];
+    const heroBanners = [...adminBanners, ...defaultHeroBanners];
+    const currentBanner = heroBanners[activeBanner % heroBanners.length] || heroBanners[0];
 
     const quickServices = [
       { label: 'Random Connect', icon: Shuffle, badge: 'Hot', screen: 'M09', color: 'text-[#F10082]' },
@@ -1530,7 +1553,7 @@ export const MaleScreensPart1: React.FC = () => {
             <div className="flex items-center justify-between gap-1.5 pt-1">
               {[
                 { label: 'All', active: chatTab === 'All', onClick: () => setChatTab('All') },
-                { label: 'Unread', badge: totalUnread || 12, active: chatTab === 'Unread', onClick: () => setChatTab('Unread') },
+                { label: 'Unread', badge: totalUnread > 0 ? totalUnread : undefined, active: chatTab === 'Unread', onClick: () => setChatTab('Unread') },
                 { label: 'Online', dot: true, active: chatTab === 'Online', onClick: () => setChatTab('Online') },
                 { label: 'Calls', icon: <Phone className="w-3.5 h-3.5 text-[#F10082] fill-[#F10082]" />, active: false, onClick: () => navigate('M26') },
               ].map((chip) => (

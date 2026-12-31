@@ -571,7 +571,7 @@ export const MaleScreensPart2: React.FC = () => {
               icon={<MessageCircle className="w-4.5 h-4.5" />}
               onClick={() => navigate('M14')}
             />
-            <CardRow title="Expires" subtitle={maleUser?.freeTalkExpiry || '24 Dec'} icon={<Clock className="w-4.5 h-4.5" />} showChevron={false} />
+            <CardRow title="Expires" subtitle={maleUser?.freeTalkExpiry || 'Not active'} icon={<Clock className="w-4.5 h-4.5" />} showChevron={false} />
           </div>
           <PrimaryButton onClick={() => navigate('M02')}>Use free talk time</PrimaryButton>
         </div>

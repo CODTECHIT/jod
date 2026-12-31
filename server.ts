@@ -2566,10 +2566,13 @@ async function startServer() {
       overrideRate?: string;
     };
     const s = store.getState();
+    const matchedCreator = s.users.find(
+      (u) => u.role === 'female' && u.displayName.toLowerCase() === (creatorName || '').trim().toLowerCase()
+    );
     const ov = {
       id: `ov-${Date.now()}`,
-      creatorId: 'u-f1042',
-      creatorName: creatorName || 'Ananya',
+      creatorId: matchedCreator?.id || '',
+      creatorName: matchedCreator?.displayName || creatorName || 'Creator',
       service: service || 'Video call',
       globalRate: globalRate || '₹8/min',
       overrideRate: overrideRate || '₹10/min',
