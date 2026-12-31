@@ -117,7 +117,7 @@ export const MaleScreensPart2: React.FC = () => {
 
   // ============== M35–M38 • Gifts ==============
   if (screenId === 'M35') {
-    const gifts = db?.gifts || [];
+    const gifts = (db?.gifts || []).filter((g) => g.status === 'Active');
     const targetCreator =
       approvedCreators.find((c) => c.id === params.creatorId) || approvedCreators[0];
     return (
@@ -166,7 +166,8 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M36') {
-    const gift = db?.gifts.find((g) => g.id === (params.giftId || selectedGiftId)) || db?.gifts[0];
+    const activeGifts = (db?.gifts || []).filter((g) => g.status === 'Active');
+    const gift = activeGifts.find((g) => g.id === (params.giftId || selectedGiftId)) || activeGifts[0];
     const targetCreator =
       approvedCreators.find((c) => c.id === params.creatorId) || approvedCreators[0];
     const after = coinBalance - (gift?.coins || 0);
@@ -479,7 +480,7 @@ export const MaleScreensPart2: React.FC = () => {
 
   // ============== M45–M47 • Daily Rewards & Free Talk Time ==============
   if (screenId === 'M45') {
-    const dailyCampaign = db?.freeCoinCampaigns.find((c) => c.name.toLowerCase().includes('daily'));
+    const dailyCampaign = db?.freeCoinCampaigns.find((c) => c.status === 'Active' && c.name.toLowerCase().includes('daily'));
     const rewardCoins = dailyCampaign?.rewardCoins || 25;
     return (
       <MobileShell bottomNav={<MaleBottomNav active="home" />}>

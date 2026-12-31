@@ -2582,6 +2582,37 @@ async function startServer() {
     res.json({ override: ov });
   });
 
+  app.put('/api/admin/rate-overrides/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const ov = s.rateOverrides.find((x) => x.id === req.params.id);
+    if (!ov) {
+      res.status(404).json({ error: 'Rate override not found.' });
+      return;
+    }
+    const { creatorName, service, globalRate, overrideRate, status } = req.body as Partial<typeof ov>;
+    if (creatorName) ov.creatorName = creatorName;
+    if (service) ov.service = service;
+    if (globalRate) ov.globalRate = globalRate;
+    if (overrideRate) ov.overrideRate = overrideRate;
+    if (status) ov.status = status;
+    store.addAudit(getAdminActor(req), 'Pricing', `Updated rate override for ${ov.creatorName}`);
+    store.commit('state:updated', { type: 'override-updated' });
+    res.json({ override: ov });
+  });
+
+  app.delete('/api/admin/rate-overrides/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const ov = s.rateOverrides.find((x) => x.id === req.params.id);
+    if (!ov) {
+      res.status(404).json({ error: 'Rate override not found.' });
+      return;
+    }
+    s.rateOverrides = s.rateOverrides.filter((x) => x.id !== ov.id);
+    store.addAudit(getAdminActor(req), 'Pricing', `Deleted rate override for ${ov.creatorName}`);
+    store.commit('state:updated', { type: 'override-deleted' });
+    res.json({ ok: true });
+  });
+
   app.post('/api/admin/coin-packages', requireAdmin, (req: AuthedRequest, res) => {
     const pkg = req.body as {
       id?: string;
@@ -2684,6 +2715,33 @@ async function startServer() {
     res.json({ campaign: item });
   });
 
+  app.put('/api/admin/campaigns/coins/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = s.freeCoinCampaigns.find((c) => c.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Campaign not found.' });
+      return;
+    }
+    Object.assign(item, req.body);
+    if (req.body.rewardCoins !== undefined) item.rewardCoins = Number(req.body.rewardCoins) || item.rewardCoins;
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Updated free coin campaign ${item.name}`);
+    store.commit('state:updated', { type: 'campaign-updated' });
+    res.json({ campaign: item });
+  });
+
+  app.delete('/api/admin/campaigns/coins/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = s.freeCoinCampaigns.find((c) => c.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Campaign not found.' });
+      return;
+    }
+    s.freeCoinCampaigns = s.freeCoinCampaigns.filter((c) => c.id !== item.id);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Deleted free coin campaign ${item.name}`);
+    store.commit('state:updated', { type: 'campaign-deleted' });
+    res.json({ ok: true });
+  });
+
   app.post('/api/admin/campaigns/talk', requireAdmin, (req: AuthedRequest, res) => {
     const s = store.getState();
     const item = {
@@ -2696,12 +2754,41 @@ async function startServer() {
       creatorPaid: 'Platform funded' as const,
       claimLimit: req.body.claimLimit || 'Once',
       expiry: req.body.expiry || '7 days',
-      status: 'Active' as const,
+      status: req.body.status || ('Active' as const),
     };
     s.freeTalkOffers.unshift(item);
     store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Published free talk offer ${item.name}`);
     store.commit('state:updated', { type: 'talk-offer-created' });
     res.json({ offer: item });
+  });
+
+  app.put('/api/admin/campaigns/talk/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = s.freeTalkOffers.find((o) => o.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Talk offer not found.' });
+      return;
+    }
+    Object.assign(item, req.body);
+    if (req.body.allowanceSeconds !== undefined) {
+      item.allowanceSeconds = Number(req.body.allowanceSeconds) || item.allowanceSeconds;
+    }
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Updated free talk offer ${item.name}`);
+    store.commit('state:updated', { type: 'talk-offer-updated' });
+    res.json({ offer: item });
+  });
+
+  app.delete('/api/admin/campaigns/talk/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const item = s.freeTalkOffers.find((o) => o.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Talk offer not found.' });
+      return;
+    }
+    s.freeTalkOffers = s.freeTalkOffers.filter((o) => o.id !== item.id);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Deleted free talk offer ${item.name}`);
+    store.commit('state:updated', { type: 'talk-offer-deleted' });
+    res.json({ ok: true });
   });
 
   app.post('/api/admin/withdrawals/:id/review', requireAdmin, (req: AuthedRequest, res) => {
@@ -2823,6 +2910,19 @@ async function startServer() {
     s.banners.unshift(bn);
     store.addAudit(getAdminActor(req), 'Marketing', `Published banner ${bn.title}`);
     store.commit('state:updated', { type: 'banner-created' });
+    res.json({ banner: bn });
+  });
+
+  app.put('/api/admin/banners/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const bn = s.banners.find((b) => b.id === req.params.id);
+    if (!bn) {
+      res.status(404).json({ error: 'Banner not found.' });
+      return;
+    }
+    Object.assign(bn, req.body);
+    store.addAudit(getAdminActor(req), 'Marketing', `Updated banner ${bn.title}`);
+    store.commit('state:updated', { type: 'banner-updated' });
     res.json({ banner: bn });
   });
 
@@ -3142,6 +3242,45 @@ async function startServer() {
     store.addAudit(getAdminActor(req), 'Pricing', `Deleted coin package ${target.name}`);
     store.commit('state:updated', { type: 'packages-updated' });
     res.json({ coinPackages: s.coinPackages });
+  });
+
+  app.put('/api/admin/coin-packages/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.coinPackages.find((p) => p.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Coin package not found.' });
+      return;
+    }
+    Object.assign(target, req.body);
+    store.addAudit(getAdminActor(req), 'Pricing', `Updated coin package ${target.name}`);
+    store.commit('state:updated', { type: 'packages-updated' });
+    res.json({ coinPackages: s.coinPackages });
+  });
+
+  app.put('/api/admin/gifts/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.gifts.find((g) => g.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Gift not found.' });
+      return;
+    }
+    Object.assign(target, req.body);
+    store.addAudit(getAdminActor(req), 'Gifts & Rewards', `Updated gift ${target.name}`);
+    store.commit('state:updated', { type: 'gifts-updated' });
+    res.json({ gifts: s.gifts });
+  });
+
+  app.delete('/api/admin/settings/ai-style/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const s = store.getState();
+    const target = s.aiAvatarStyles.find((st) => st.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'AI avatar style not found.' });
+      return;
+    }
+    s.aiAvatarStyles = s.aiAvatarStyles.filter((st) => st.id !== target.id);
+    store.addAudit(getAdminActor(req), 'Safety', `Deleted AI avatar style ${target.name}`);
+    store.commit('state:updated', { type: 'ai-style-deleted' });
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/gifts/:id', requireAdmin, (req: AuthedRequest, res) => {

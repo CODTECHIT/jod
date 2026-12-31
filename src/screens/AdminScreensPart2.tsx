@@ -108,6 +108,7 @@ export const AdminScreensPart2: React.FC = () => {
   const [supportReply, setSupportReply] = useState('');
 
   // A62 banner form
+  const [bnId, setBnId] = useState<string | undefined>(undefined);
   const [bnTitle, setBnTitle] = useState('Free talk time');
   const [bnAudience, setBnAudience] = useState('Male');
   const [bnPlacement, setBnPlacement] = useState('Home');
@@ -1472,19 +1473,31 @@ export const AdminScreensPart2: React.FC = () => {
               <div className="text-sm text-[#765C89] mt-1">
                 {st.enabled ? 'Enabled' : 'Disabled'} • {st.cost}
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await api('/api/admin/settings/ai-style', {
-                    method: 'PUT',
-                    body: JSON.stringify({ id: st.id, enabled: !st.enabled }),
-                  });
-                  notify(`${st.name} ${st.enabled ? 'disabled' : 'enabled'}.`, 'info');
-                }}
-                className="mt-3 px-4 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
-              >
-                {st.enabled ? 'Disable' : 'Enable'}
-              </button>
+              <div className="flex items-center gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api('/api/admin/settings/ai-style', {
+                      method: 'PUT',
+                      body: JSON.stringify({ id: st.id, enabled: !st.enabled }),
+                    });
+                    notify(`${st.name} ${st.enabled ? 'disabled' : 'enabled'}.`, 'info');
+                  }}
+                  className="px-3.5 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                >
+                  {st.enabled ? 'Disable' : 'Enable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api(`/api/admin/settings/ai-style/${st.id}`, { method: 'DELETE' });
+                    notify(`Deleted ${st.name}.`, 'info');
+                  }}
+                  className="px-3.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -2018,7 +2031,34 @@ export const AdminScreensPart2: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => navigate('A62')}
+                    onClick={async () => {
+                      const nextStatus = b.status === 'Active' ? 'Inactive' : 'Active';
+                      await api(`/api/admin/banners/${b.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ status: nextStatus }),
+                      });
+                      notify(`Banner "${b.title}" ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      b.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                    }`}
+                  >
+                    {b.status === 'Active' ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBnId(b.id);
+                      setBnTitle(b.title);
+                      setBnImage(b.imageUrl || '');
+                      setBnAudience(b.audience);
+                      setBnPlacement(b.placement);
+                      setBnAction(b.actionTarget);
+                      setBnStart(b.startDate);
+                      setBnExpiry(b.expiryDate);
+                      setBnStatus(b.status === 'Completed' ? 'Inactive' : b.status);
+                      navigate('A62');
+                    }}
                     className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer hover:brightness-95"
                   >
                     Edit
@@ -2062,20 +2102,38 @@ export const AdminScreensPart2: React.FC = () => {
     };
 
     const publishBanner = async () => {
-      await api('/api/admin/banners', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: bnTitle,
-          imageUrl: bnImage || undefined,
-          audience: bnAudience,
-          placement: bnPlacement,
-          actionTarget: bnAction,
-          startDate: bnStart,
-          expiryDate: bnExpiry,
-          status: bnStatus,
-        }),
-      });
-      notify(`Banner "${bnTitle}" published.`, 'success');
+      if (bnId) {
+        await api(`/api/admin/banners/${bnId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: bnTitle,
+            imageUrl: bnImage || undefined,
+            audience: bnAudience,
+            placement: bnPlacement,
+            actionTarget: bnAction,
+            startDate: bnStart,
+            expiryDate: bnExpiry,
+            status: bnStatus,
+          }),
+        });
+        notify(`Banner "${bnTitle}" updated.`, 'success');
+      } else {
+        await api('/api/admin/banners', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: bnTitle,
+            imageUrl: bnImage || undefined,
+            audience: bnAudience,
+            placement: bnPlacement,
+            actionTarget: bnAction,
+            startDate: bnStart,
+            expiryDate: bnExpiry,
+            status: bnStatus,
+          }),
+        });
+        notify(`Banner "${bnTitle}" published.`, 'success');
+      }
+      setBnId(undefined);
       navigate('A61');
     };
 

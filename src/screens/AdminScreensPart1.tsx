@@ -192,6 +192,7 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A16 override form
   const [showOverrideForm, setShowOverrideForm] = useState(false);
+  const [ovId, setOvId] = useState<string | undefined>(undefined);
   const [ovCreator, setOvCreator] = useState('Ananya');
   const [ovService, setOvService] = useState('Video call');
   const [ovGlobal, setOvGlobal] = useState('₹8/min');
@@ -237,6 +238,7 @@ export const AdminScreensPart1: React.FC = () => {
   const [giftImage, setGiftImage] = useState<string>(params.gift?.icon || '');
 
   // A36 free coin campaign form
+  const [fcId, setFcId] = useState<string | undefined>(undefined);
   const [fcName, setFcName] = useState('Daily check-in');
   const [fcReward, setFcReward] = useState('25');
   const [fcAudience, setFcAudience] = useState('Male users');
@@ -246,6 +248,7 @@ export const AdminScreensPart1: React.FC = () => {
   const [fcStatus, setFcStatus] = useState<'Active' | 'Pending' | 'Inactive'>('Active');
 
   // A38 free talk offer form
+  const [ftId, setFtId] = useState<string | undefined>(undefined);
   const [ftName, setFtName] = useState('Welcome talk time');
   const [ftType, setFtType] = useState<'Audio' | 'Video' | 'Chat'>('Audio');
   const [ftAllowance, setFtAllowance] = useState('3 min');
@@ -2614,7 +2617,13 @@ export const AdminScreensPart1: React.FC = () => {
         title="Profile-specific earning rates"
         subtitle="Approve exceptions to global earning rates"
         subLinks={PRICING_LINKS}
-        primaryAction={{ label: 'Add override', onClick: () => setShowOverrideForm((v) => !v) }}
+        primaryAction={{
+          label: 'Add override',
+          onClick: () => {
+            setOvId(undefined);
+            setShowOverrideForm((v) => !v);
+          },
+        }}
       >
         {showOverrideForm && (
           <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-5 mb-5 grid md:grid-cols-5 gap-3 items-end">
@@ -2634,20 +2643,34 @@ export const AdminScreensPart1: React.FC = () => {
             <FormInput label="Override rate" value={ovRate} onChange={(e) => setOvRate(e.target.value)} />
             <PrimaryButton
               onClick={async () => {
-                await api('/api/admin/rate-overrides', {
-                  method: 'POST',
-                  body: JSON.stringify({
-                    creatorName: ovCreator,
-                    service: ovService,
-                    globalRate: ovGlobal,
-                    overrideRate: ovRate,
-                  }),
-                });
-                notify('Profile rate override added.', 'success');
+                if (ovId) {
+                  await api(`/api/admin/rate-overrides/${ovId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                      creatorName: ovCreator,
+                      service: ovService,
+                      globalRate: ovGlobal,
+                      overrideRate: ovRate,
+                    }),
+                  });
+                  notify('Profile rate override updated.', 'success');
+                } else {
+                  await api('/api/admin/rate-overrides', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      creatorName: ovCreator,
+                      service: ovService,
+                      globalRate: ovGlobal,
+                      overrideRate: ovRate,
+                    }),
+                  });
+                  notify('Profile rate override added.', 'success');
+                }
+                setOvId(undefined);
                 setShowOverrideForm(false);
               }}
             >
-              Save
+              {ovId ? 'Update' : 'Save'}
             </PrimaryButton>
           </div>
         )}
@@ -2660,10 +2683,54 @@ export const AdminScreensPart1: React.FC = () => {
             { key: 'global', label: 'Global rate', render: (r) => r.globalRate },
             { key: 'override', label: 'Override', render: (r) => <span className="font-bold text-[#7200D7]">{r.overrideRate}</span> },
             { key: 'date', label: 'Effective date', render: (r) => r.effectiveDate },
+            { key: 'status', label: 'Status', render: (r) => <StatusText status={r.status} /> },
             {
               key: 'action',
-              label: 'Action',
-              render: (r) => <StatusText status={r.status} />,
+              label: 'Actions',
+              render: (r) => (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextStatus = r.status === 'Active' ? 'Inactive' : 'Active';
+                      await api(`/api/admin/rate-overrides/${r.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ status: nextStatus }),
+                      });
+                      notify(`Rate override ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      r.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                    }`}
+                  >
+                    {r.status === 'Active' ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOvId(r.id);
+                      setOvCreator(r.creatorName);
+                      setOvService(r.service);
+                      setOvGlobal(r.globalRate);
+                      setOvRate(r.overrideRate);
+                      setShowOverrideForm(true);
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api(`/api/admin/rate-overrides/${r.id}`, { method: 'DELETE' });
+                      notify('Rate override deleted.', 'info');
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              ),
             },
           ]}
         />
@@ -2854,6 +2921,22 @@ export const AdminScreensPart1: React.FC = () => {
               label: 'Actions',
               render: (p) => (
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextStatus = p.status === 'Active' ? 'Inactive' : 'Active';
+                      await api(`/api/admin/coin-packages/${p.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ status: nextStatus }),
+                      });
+                      notify(`${p.name} ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      p.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                    }`}
+                  >
+                    {p.status === 'Active' ? 'Disable' : 'Enable'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -4288,11 +4371,30 @@ export const AdminScreensPart1: React.FC = () => {
               <div className="text-sm text-[#765C89] mt-1 tabular-nums">
                 {g.coins} coins • ₹{g.creatorRupees}
               </div>
-              <div className="flex items-center gap-2 mt-3">
+              <div className="mt-1.5">
+                <StatusText status={g.status} />
+              </div>
+              <div className="flex items-center gap-1.5 mt-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nextStatus = g.status === 'Active' ? 'Inactive' : 'Active';
+                    await api(`/api/admin/gifts/${g.id}`, {
+                      method: 'PUT',
+                      body: JSON.stringify({ status: nextStatus }),
+                    });
+                    notify(`${g.name} ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                    g.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                  }`}
+                >
+                  {g.status === 'Active' ? 'Disable' : 'Enable'}
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate('A33', { gift: g })}
-                  className="px-4 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
                 >
                   Edit
                 </button>
@@ -4306,7 +4408,7 @@ export const AdminScreensPart1: React.FC = () => {
                       notify(err.message, 'error');
                     }
                   }}
-                  className="px-4 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
                 >
                   Delete
                 </button>
@@ -4465,7 +4567,20 @@ export const AdminScreensPart1: React.FC = () => {
         title="Free coin campaigns"
         subtitle="Manage daily and promotional coin offers"
         subLinks={GIFT_LINKS}
-        primaryAction={{ label: 'Create campaign', onClick: () => navigate('A36') }}
+        primaryAction={{
+          label: 'Create campaign',
+          onClick: () => {
+            setFcId(undefined);
+            setFcName('Daily check-in');
+            setFcReward('25');
+            setFcAudience('Male users');
+            setFcLimit('1/day');
+            setFcElig('Verified accounts');
+            setFcExpiry('24 hours');
+            setFcStatus('Active');
+            navigate('A36');
+          },
+        }}
       >
         <AdminDataTable
           rows={db.freeCoinCampaigns}
@@ -4479,15 +4594,53 @@ export const AdminScreensPart1: React.FC = () => {
             { key: 'status', label: 'Status', render: (c) => <StatusText status={c.status} /> },
             {
               key: 'action',
-              label: 'Action',
-              render: () => (
-                <button
-                  type="button"
-                  onClick={() => navigate('A36')}
-                  className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#F10082] text-xs font-bold cursor-pointer"
-                >
-                  View
-                </button>
+              label: 'Actions',
+              render: (c) => (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextStatus = c.status === 'Active' ? 'Inactive' : 'Active';
+                      await api(`/api/admin/campaigns/coins/${c.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ status: nextStatus }),
+                      });
+                      notify(`${c.name} ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      c.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                    }`}
+                  >
+                    {c.status === 'Active' ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFcId(c.id);
+                      setFcName(c.name);
+                      setFcReward(String(c.rewardCoins));
+                      setFcAudience(c.audience);
+                      setFcLimit(c.claimLimit);
+                      setFcElig(c.eligibility);
+                      setFcExpiry(c.expiry);
+                      setFcStatus(c.status === 'Completed' ? 'Inactive' : c.status);
+                      navigate('A36');
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api(`/api/admin/campaigns/coins/${c.id}`, { method: 'DELETE' });
+                      notify(`Deleted ${c.name}`, 'info');
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
               ),
             },
           ]}
@@ -4496,22 +4649,39 @@ export const AdminScreensPart1: React.FC = () => {
     );
   }
 
-  // A36 • Create free coin offer
+  // A36 • Create / edit free coin offer
   if (screenId === 'A36') {
     const publishCoinOffer = async () => {
-      await api('/api/admin/campaigns/coins', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: fcName,
-          rewardCoins: Number(fcReward) || 25,
-          audience: fcAudience,
-          claimLimit: fcLimit,
-          eligibility: fcElig,
-          expiry: fcExpiry,
-          status: fcStatus,
-        }),
-      });
-      notify(`Free coin campaign "${fcName}" published.`, 'success');
+      if (fcId) {
+        await api(`/api/admin/campaigns/coins/${fcId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: fcName,
+            rewardCoins: Number(fcReward) || 25,
+            audience: fcAudience,
+            claimLimit: fcLimit,
+            eligibility: fcElig,
+            expiry: fcExpiry,
+            status: fcStatus,
+          }),
+        });
+        notify(`Free coin campaign "${fcName}" updated.`, 'success');
+      } else {
+        await api('/api/admin/campaigns/coins', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: fcName,
+            rewardCoins: Number(fcReward) || 25,
+            audience: fcAudience,
+            claimLimit: fcLimit,
+            eligibility: fcElig,
+            expiry: fcExpiry,
+            status: fcStatus,
+          }),
+        });
+        notify(`Free coin campaign "${fcName}" published.`, 'success');
+      }
+      setFcId(undefined);
       navigate('A35');
     };
 
@@ -4578,7 +4748,19 @@ export const AdminScreensPart1: React.FC = () => {
         title="Free talk time offers"
         subtitle="Control new male signup free talk time, welcome bonus & promotional offers"
         subLinks={GIFT_LINKS}
-        primaryAction={{ label: 'Create offer', onClick: () => navigate('A38') }}
+        primaryAction={{
+          label: 'Create offer',
+          onClick: () => {
+            setFtId(undefined);
+            setFtName('Welcome talk time');
+            setFtType('Audio');
+            setFtAllowance('3 min');
+            setFtAudience('New males');
+            setFtLimit('Once');
+            setFtExpiry('7 days');
+            navigate('A38');
+          },
+        }}
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-5 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -4653,28 +4835,95 @@ export const AdminScreensPart1: React.FC = () => {
             { key: 'paid', label: 'Creator paid', render: (o) => <span className="text-[#7200D7] font-semibold">{o.creatorPaid}</span> },
             { key: 'exp', label: 'Expiry', render: (o) => o.expiry },
             { key: 'status', label: 'Status', render: (o) => <StatusText status={o.status} /> },
+            {
+              key: 'action',
+              label: 'Actions',
+              render: (o) => (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextStatus = o.status === 'Active' ? 'Inactive' : 'Active';
+                      await api(`/api/admin/campaigns/talk/${o.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ status: nextStatus }),
+                      });
+                      notify(`${o.name} ${nextStatus === 'Active' ? 'enabled' : 'disabled'}.`, 'info');
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      o.status === 'Active' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-[#117349] border border-emerald-200'
+                    }`}
+                  >
+                    {o.status === 'Active' ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFtId(o.id);
+                      setFtName(o.name);
+                      setFtType(o.service);
+                      setFtAllowance(o.allowanceLabel);
+                      setFtAudience(o.audience);
+                      setFtLimit(o.claimLimit);
+                      setFtExpiry(o.expiry);
+                      navigate('A38');
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-bold cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api(`/api/admin/campaigns/talk/${o.id}`, { method: 'DELETE' });
+                      notify(`Deleted ${o.name}`, 'info');
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              ),
+            },
           ]}
         />
       </AdminLayout>
     );
   }
 
-  // A38 • Create free talk offer
+  // A38 • Create / edit free talk offer
   if (screenId === 'A38') {
     const publishTalkOffer = async () => {
-      await api('/api/admin/campaigns/talk', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: ftName,
-          service: ftType,
-          allowanceLabel: ftAllowance,
-          allowanceSeconds: (parseInt(ftAllowance, 10) || 3) * 60,
-          audience: ftAudience,
-          claimLimit: ftLimit,
-          expiry: ftExpiry,
-        }),
-      });
-      notify(`Free talk time offer "${ftName}" published (Platform funded).`, 'success');
+      if (ftId) {
+        await api(`/api/admin/campaigns/talk/${ftId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: ftName,
+            service: ftType,
+            allowanceLabel: ftAllowance,
+            allowanceSeconds: (parseInt(ftAllowance, 10) || 3) * 60,
+            audience: ftAudience,
+            claimLimit: ftLimit,
+            expiry: ftExpiry,
+          }),
+        });
+        notify(`Free talk time offer "${ftName}" updated.`, 'success');
+      } else {
+        await api('/api/admin/campaigns/talk', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: ftName,
+            service: ftType,
+            allowanceLabel: ftAllowance,
+            allowanceSeconds: (parseInt(ftAllowance, 10) || 3) * 60,
+            audience: ftAudience,
+            claimLimit: ftLimit,
+            expiry: ftExpiry,
+          }),
+        });
+        notify(`Free talk time offer "${ftName}" published (Platform funded).`, 'success');
+      }
+      setFtId(undefined);
       navigate('A37');
     };
 

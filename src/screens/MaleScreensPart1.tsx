@@ -2882,7 +2882,7 @@ export const MaleScreensPart1: React.FC = () => {
 
   if (screenId === 'M30') {
     const live = db?.liveStreams.find((l) => l.id === params.liveId) || liveStreams[0];
-    const gifts = db?.gifts || [];
+    const gifts = (db?.gifts || []).filter((g) => g.status === 'Active');
     return (
       <MobileShell bottomNav={<MaleBottomNav active="live" />}>
         <MobileHeader title="Live send gift" />

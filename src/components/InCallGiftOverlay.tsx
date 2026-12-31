@@ -30,7 +30,7 @@ export const InCallGiftOverlay: React.FC<InCallGiftOverlayProps> = ({
 
   if (!open || !db) return null;
 
-  const gifts = db.gifts || [];
+  const gifts = (db.gifts || []).filter((g) => g.status === 'Active');
   const selectedGift = gifts.find((g) => g.id === selectedGiftId) || gifts[0];
   const coinBalance = maleUser ? Math.floor(maleUser.purchasedCoins + maleUser.bonusCoins) : 0;
 
