@@ -1339,13 +1339,6 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M59') {
-    const topics = [
-      'Account & verification',
-      'Payment or payout',
-      'Calls & chats',
-      'Safety & privacy',
-      'Contact support',
-    ];
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
         <MobileHeader
@@ -1361,19 +1354,58 @@ export const MaleScreensPart2: React.FC = () => {
           }
         />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <h2 className="font-display font-bold text-xl text-[#301050]">How can we help?</h2>
-            {topics.map((t) => (
-              <CardRow
-                key={t}
-                title={t}
-                subtitle={t === 'Contact support' ? 'Create ticket (Free)' : 'Open'}
-                icon={<Check className="w-4 h-4" />}
-                onClick={() => navigate('M60', { category: t })}
+            <CardRow
+              title="Contact support"
+              subtitle="Create ticket (Free)"
+              icon={<Check className="w-4 h-4" />}
+              onClick={() => navigate('M60')}
+            />
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 space-y-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                Tell us the issue
+              </div>
+              <SelectInput
+                label="Category"
+                value={ticketCategory}
+                onChange={(e) => setTicketCategory(e.target.value)}
+                options={['Account & verification', 'Payment or payout', 'Calls & chats', 'Safety & privacy']}
               />
-            ))}
+              <FormInput
+                label="Subject"
+                placeholder="Enter title"
+                value={ticketSubject}
+                onChange={(e) => setTicketSubject(e.target.value)}
+              />
+              <FormInput
+                label="Description"
+                placeholder="Explain issue"
+                value={ticketDesc}
+                onChange={(e) => setTicketDesc(e.target.value)}
+              />
+            </div>
           </div>
-          <PrimaryButton onClick={() => navigate('M60')}>Create ticket</PrimaryButton>
+          <PrimaryButton
+            onClick={async () => {
+              try {
+                const res = await api<{ ticket: any }>('/api/tickets', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    category: ticketCategory,
+                    subject: ticketSubject || 'Account & wallet assistance',
+                    description: ticketDesc || 'Please assist with my request.',
+                  }),
+                });
+                notify('Free support ticket created!', 'success');
+                navigate('M62', { ticketId: res.ticket.id });
+              } catch (err: any) {
+                notify(err.message, 'error');
+              }
+            }}
+          >
+            Create ticket
+          </PrimaryButton>
         </div>
       </MobileShell>
     );

@@ -1663,42 +1663,76 @@ export const FemaleScreensPart2: React.FC = () => {
   if (screenId === 'F63') {
     return (
       <MobileShell bottomNav={<FemaleBottomNav active="account" />}>
-        <MobileHeader title="Help & support" />
+        <MobileHeader
+          title="Help & support"
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => navigate('F65')}
+              className="text-xs font-bold text-[#F10082] cursor-pointer"
+            >
+              My tickets
+            </button>
+          }
+        />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <h2 className="font-display font-bold text-xl text-[#301050]">How can we help?</h2>
             <CardRow
               icon={<Check className="w-4 h-4" />}
-              title="Account & verification"
-              subtitle="Open"
-              onClick={() => navigate('F64', { category: 'Account & verification' })}
+              title="Contact support"
+              subtitle="Create ticket (Free)"
+              onClick={() => navigate('F64')}
             />
-            <CardRow
-              icon={<Check className="w-4 h-4" />}
-              title="Payment or payout"
-              subtitle="Open"
-              onClick={() => navigate('F64', { category: 'Payment or payout' })}
-            />
-            <CardRow
-              icon={<Check className="w-4 h-4" />}
-              title="Calls & chats"
-              subtitle="Open"
-              onClick={() => navigate('F64', { category: 'Calls & chats' })}
-            />
-            <CardRow
-              icon={<Check className="w-4 h-4" />}
-              title="Safety & privacy"
-              subtitle="Open"
-              onClick={() => navigate('F61')}
-            />
-            <CardRow
-              icon={<HelpCircle className="w-4 h-4" />}
-              title="My support tickets"
-              subtitle={`${creatorTickets.length} tickets • Free support`}
-              onClick={() => navigate('F65')}
-            />
+            <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 space-y-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                Tell us the issue
+              </div>
+              <SelectInput
+                label="Category"
+                value={ticketCat}
+                onChange={(e) => setTicketCat(e.target.value)}
+                options={['Payment or payout', 'Account & verification', 'Calls & chats', 'Safety & privacy']}
+              />
+              <FormInput
+                label="Subject"
+                placeholder="Enter title"
+                value={ticketSubject}
+                onChange={(e) => setTicketSubject(e.target.value)}
+              />
+              <FormInput
+                label="Description"
+                placeholder="Explain issue"
+                value={ticketDesc}
+                onChange={(e) => setTicketDesc(e.target.value)}
+              />
+            </div>
           </div>
-          <PrimaryButton onClick={() => navigate('F64')}>Create ticket</PrimaryButton>
+          <PrimaryButton
+            disabled={busy}
+            onClick={async () => {
+              if (!ticketSubject.trim()) {
+                notify('Please enter a ticket subject.', 'error');
+                return;
+              }
+              const res = await api('/api/tickets', {
+                method: 'POST',
+                body: JSON.stringify({
+                  category: ticketCat,
+                  subject: ticketSubject,
+                  description: ticketDesc || ticketSubject,
+                  attachmentUrl: ticketAttachmentUrl || undefined,
+                }),
+              });
+              setTicketSubject('');
+              setTicketDesc('');
+              setTicketAttachmentUrl('');
+              notify(`Free support ticket ${res.ticket.code} created.`, 'success');
+              navigate('F66', { ticketId: res.ticket.id });
+            }}
+          >
+            Create ticket
+          </PrimaryButton>
         </div>
       </MobileShell>
     );
