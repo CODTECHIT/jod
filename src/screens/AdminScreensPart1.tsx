@@ -1763,14 +1763,6 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#250842] font-bold mt-0.5">{reviewingApp.panNumber || 'Not submitted'}</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Identity KYC</div>
-                  <div className="mt-0.5"><StatusText status={reviewingApp.identityStatus} /></div>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold">Live Selfie</div>
-                  <div className="mt-0.5"><StatusText status={reviewingApp.selfieStatus} /></div>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
                   <div className="text-[#6B5082] font-semibold">Voice Verification</div>
                   <div className="mt-0.5"><StatusText status={reviewingApp.voiceStatus || 'Pending'} /></div>
                 </div>
@@ -1778,43 +1770,20 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Overall Status</div>
                   <div className="mt-0.5"><StatusText status={reviewingApp.verificationStatus} /></div>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold mb-1.5">Selfie Photo (Click to view)</div>
-                  {reviewingApp.selfieUrl ? (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewImageUrl(withAdminMediaToken(reviewingApp.selfieUrl))}
-                      className="w-full text-left cursor-pointer group"
-                    >
-                      <img
-                        src={withAdminMediaToken(reviewingApp.selfieUrl)}
-                        alt="Selfie"
-                        className="w-full h-28 object-cover rounded-xl border border-[#EED9F0] group-hover:opacity-90"
-                      />
-                      <span className="inline-block mt-1 text-[11px] font-bold text-[#7200D7] underline">Open full image</span>
-                    </button>
-                  ) : (
-                    <div className="text-[#765C89]">No selfie uploaded</div>
-                  )}
-                </div>
-                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
-                  <div className="text-[#6B5082] font-semibold mb-1.5">KYC Document ({reviewingApp.kycDocType || 'Government ID'})</div>
-                  {reviewingApp.idDocumentUrl ? (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewImageUrl(withAdminMediaToken(reviewingApp.idDocumentUrl))}
-                      className="w-full text-left cursor-pointer group"
-                    >
-                      <img
-                        src={withAdminMediaToken(reviewingApp.idDocumentUrl)}
-                        alt="KYC Document"
-                        className="w-full h-28 object-cover rounded-xl border border-[#EED9F0] group-hover:opacity-90"
-                      />
-                      <span className="inline-block mt-1 text-[11px] font-bold text-[#7200D7] underline">Open full image</span>
-                    </button>
-                  ) : (
-                    <div className="text-[#765C89]">No KYC document uploaded</div>
-                  )}
+                <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB] flex items-center gap-3">
+                  {reviewingApp.avatarUrl ? (
+                    <img
+                      src={withAdminMediaToken(reviewingApp.avatarUrl)}
+                      alt={reviewingApp.displayName}
+                      className="w-16 h-16 object-cover rounded-2xl border border-[#EED9F0] shrink-0"
+                    />
+                  ) : null}
+                  <div>
+                    <div className="text-[#6B5082] font-semibold">Selected Profile Avatar</div>
+                    <div className="text-xs font-bold text-[#250842] mt-0.5">
+                      {reviewingApp.avatarUrl ? 'AI-generated avatar selected by creator' : 'No avatar selected'}
+                    </div>
+                  </div>
                 </div>
                 <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
                   <div className="text-[#7200D7] font-semibold mb-1">Voice Verification Recording</div>
@@ -1988,7 +1957,7 @@ export const AdminScreensPart1: React.FC = () => {
             nextStep:
               decision === 'Re-verification'
                 ? 'Please update your verification details and resubmit'
-                : 'Retake selfie in good light',
+                : 'Update your voice recording or PAN/bank details and resubmit',
           }),
         });
         notify(
@@ -2014,12 +1983,11 @@ export const AdminScreensPart1: React.FC = () => {
       { label: 'Mobile', val: `${applicant.mobile || '—'} (${applicant.mobileVerified ? 'Verified' : 'Pending'})` },
       { label: 'Email', val: `${applicant.email || '—'} (${applicant.emailVerified ? 'Verified' : 'Pending'})` },
       { label: 'PAN Number', val: applicant.panNumber || 'Not submitted' },
-      { label: 'KYC Document Type', val: applicant.kycDocType || 'Government ID' },
       { label: 'Account Holder Name', val: applicantBank?.accountHolder || applicant.name || 'Not submitted' },
       { label: 'Bank Account Number', val: applicant.bankAccountNumber || applicantBank?.accountNumberMasked || 'Not submitted' },
       { label: 'IFSC & Bank', val: applicantBank ? `${applicantBank.bankName} • ${applicantBank.ifsc}` : 'Not submitted' },
       { label: 'UPI ID (Optional)', val: applicant.upiId || applicantBank?.upiId || 'Not provided' },
-      { label: 'Selfie / KYC / Voice', val: `${applicant.selfieStatus} / ${applicant.identityStatus} / ${applicant.voiceStatus || 'Pending'}` },
+      { label: 'Voice Verification', val: applicant.voiceStatus || 'Pending' },
       { label: 'Bank Verification', val: hasBank ? 'Verified' : 'Pending' },
     ];
 
@@ -2027,64 +1995,30 @@ export const AdminScreensPart1: React.FC = () => {
       <AdminLayout
         section="Users"
         title="Verification review"
-        subtitle="Listen to voice, inspect selfie & KYC photos, and approve or reject creator"
+        subtitle="Listen to voice, inspect avatar & PAN/bank details, and approve or reject creator"
         primaryAction={{ label: 'Approve creator', onClick: () => void decide('Approved') }}
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
-            <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-[#765C89] font-medium">Uploaded Selfie</span>
-                {applicant.selfieUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.selfieUrl))}
-                    className="text-xs font-bold text-[#7200D7] underline cursor-pointer"
-                  >
-                    Open full image
-                  </button>
-                )}
-              </div>
-              {applicant.selfieUrl ? (
+            <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4 flex items-center gap-4">
+              {applicant.avatarUrl ? (
                 <img
-                  src={withAdminMediaToken(applicant.selfieUrl)}
-                  alt="Applicant selfie"
-                  onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.selfieUrl))}
-                  className="w-full h-44 object-cover rounded-xl border border-[#EED9F0] cursor-pointer hover:opacity-90"
+                  src={withAdminMediaToken(applicant.avatarUrl)}
+                  alt={applicant.displayName}
+                  className="w-24 h-24 object-cover rounded-2xl border border-[#EED9F0] shrink-0"
                 />
               ) : (
-                <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
-                  No selfie uploaded yet
+                <div className="w-24 h-24 rounded-2xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89] shrink-0">
+                  No avatar
                 </div>
               )}
-            </div>
-            <div className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-[#765C89] font-medium">Uploaded KYC ({applicant.kycDocType || 'Government ID'})</span>
-                {applicant.idDocumentUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.idDocumentUrl))}
-                    className="text-xs font-bold text-[#7200D7] underline cursor-pointer"
-                  >
-                    Open full image
-                  </button>
-                )}
+              <div>
+                <div className="text-xs text-[#765C89] font-medium">Selected Profile Avatar</div>
+                <div className="font-display font-bold text-base text-[#301050] mt-1">{applicant.displayName}</div>
+                <div className="text-xs text-[#6B5082] mt-0.5">AI-generated creator avatar</div>
               </div>
-              {applicant.idDocumentUrl ? (
-                <img
-                  src={withAdminMediaToken(applicant.idDocumentUrl)}
-                  alt="Applicant ID"
-                  onClick={() => setPreviewImageUrl(withAdminMediaToken(applicant.idDocumentUrl))}
-                  className="w-full h-44 object-cover rounded-xl border border-[#EED9F0] cursor-pointer hover:opacity-90"
-                />
-              ) : (
-                <div className="h-44 rounded-xl border border-dashed border-[#D7B6EF] flex items-center justify-center text-xs text-[#765C89]">
-                  No ID document uploaded yet
-                </div>
-              )}
             </div>
-            <div className="md:col-span-2 bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] rounded-2xl p-4">
+            <div className="bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] rounded-2xl p-4">
               <div className="text-xs text-[#7200D7] font-bold mb-1">Voice Verification Recording (Verify Female Voice)</div>
               {applicant.voiceVerificationUrl ? (
                 <div className="space-y-2">

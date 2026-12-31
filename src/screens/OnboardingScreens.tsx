@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Check, CheckCircle2, ChevronRight, Eye, EyeOff, Mic, Radio, RotateCcw, ShieldCheck, Square, Upload } from 'lucide-react';
 import { useJod } from '../client/JodContext';
+import { AvatarPickerGrid } from '../components/AvatarPickerGrid';
 import { CityAutocompleteInput } from '../components/CityAutocompleteInput';
 import { LanguagePickerGrid } from '../components/LanguagePickerGrid';
+import { FEMALE_AVATAR_PRESETS, MALE_AVATAR_PRESETS } from '../shared/avatars';
 import { normalizeLanguageList } from '../shared/languages';
 import {
   FormInput,
@@ -64,13 +66,6 @@ export const OnboardingScreens: React.FC = () => {
   const [bio, setBio] = useState('');
   const [interests, setInterests] = useState('');
   const [regAvatarUrl, setRegAvatarUrl] = useState('');
-  const [selfieCaptured, setSelfieCaptured] = useState(false);
-  const [selfieUrl, setSelfieUrl] = useState('');
-  const [selfiePreviewUrl, setSelfiePreviewUrl] = useState('');
-  const [idUploaded, setIdUploaded] = useState(false);
-  const [idDocUrl, setIdDocUrl] = useState('');
-  const [idDocPreviewUrl, setIdDocPreviewUrl] = useState('');
-  const [kycDocType, setKycDocType] = useState<'Aadhaar Card' | 'PAN Card' | 'Passport' | 'Voter ID'>('Aadhaar Card');
   const [nickname, setNickname] = useState('');
   const [verifDob, setVerifDob] = useState('');
   const [verifLangs, setVerifLangs] = useState<string[]>([]);
@@ -82,9 +77,6 @@ export const OnboardingScreens: React.FC = () => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const voiceBlobRef = useRef<Blob | null>(null);
-  const [selfieCamOpen, setSelfieCamOpen] = useState(false);
-  const selfieVideoRef = useRef<HTMLVideoElement | null>(null);
-  const selfieStreamRef = useRef<MediaStream | null>(null);
   const [bankHolder, setBankHolder] = useState('');
   const [bankAcc, setBankAcc] = useState('');
   const [bankConfirm, setBankConfirm] = useState('');
@@ -137,17 +129,6 @@ export const OnboardingScreens: React.FC = () => {
     if (!nickname) setNickname(activeFemaleApplicant.nickname || activeFemaleApplicant.displayName || '');
     if (activeFemaleApplicant.dob) setVerifDob(formatDobInput(activeFemaleApplicant.dob));
     if (activeFemaleApplicant.languages?.length) setVerifLangs(activeFemaleApplicant.languages);
-    if (activeFemaleApplicant.selfieUrl && !selfieUrl) {
-      setSelfieUrl(activeFemaleApplicant.selfieUrl);
-      setSelfieCaptured(true);
-    }
-    if (activeFemaleApplicant.idDocumentUrl && !idDocUrl) {
-      setIdDocUrl(activeFemaleApplicant.idDocumentUrl);
-      setIdUploaded(true);
-    }
-    if (activeFemaleApplicant.kycDocType) {
-      setKycDocType(activeFemaleApplicant.kycDocType as typeof kycDocType);
-    }
     if (activeFemaleApplicant.voiceVerificationUrl && !voiceUrl) {
       setVoiceUrl(activeFemaleApplicant.voiceVerificationUrl);
     }
@@ -161,29 +142,6 @@ export const OnboardingScreens: React.FC = () => {
     const t = setInterval(() => setVoiceSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [isRecordingVoice]);
-
-  const stopSelfieCamera = () => {
-    if (selfieStreamRef.current) {
-      selfieStreamRef.current.getTracks().forEach((t) => t.stop());
-      selfieStreamRef.current = null;
-    }
-    setSelfieCamOpen(false);
-  };
-
-  useEffect(() => {
-    if (selfieCamOpen && selfieVideoRef.current && selfieStreamRef.current) {
-      selfieVideoRef.current.srcObject = selfieStreamRef.current;
-      selfieVideoRef.current.play().catch(() => {});
-    }
-  }, [selfieCamOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (selfieStreamRef.current) {
-        selfieStreamRef.current.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, [screenId]);
 
   useEffect(() => {
     setErrorMsg('');
@@ -1036,6 +994,8 @@ export const OnboardingScreens: React.FC = () => {
   // O11 • Male profile setup & O12 • Female profile details
   if (screenId === 'O11' || screenId === 'O12') {
     const isFemale = screenId === 'O12';
+    const defaultAvatarUrl = isFemale ? FEMALE_AVATAR_PRESETS[0].url : MALE_AVATAR_PRESETS[0].url;
+    const chosenAvatarUrl = regAvatarUrl || defaultAvatarUrl;
     return (
       <MobileShell>
         <MobileHeader title={isFemale ? 'Female profile details' : 'Male profile setup'} />
@@ -1045,41 +1005,14 @@ export const OnboardingScreens: React.FC = () => {
               {isFemale ? 'Build your creator profile' : 'Complete your profile'}
             </h2>
             <div className="space-y-3.5">
-              <div>
-                <span className="block text-xs font-bold text-[#301050] mb-1.5">
-                  {isFemale ? 'Profile photos' : 'Profile photo'}
-                </span>
-                <label className="jod-gloss-card border border-[#EED9F0] rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#F10082] transition">
-                  <div className="flex items-center gap-3">
-                    {regAvatarUrl ? (
-                      <img src={regAvatarUrl} alt="Profile" className="w-10 h-10 rounded-xl object-cover border border-[#EED9F0]" />
-                    ) : null}
-                    <span className="text-sm text-[#6B5082]">
-                      {regAvatarUrl ? 'Photo uploaded ✓' : isFemale ? 'Upload portrait photo' : 'Upload photo (optional)'}
-                    </span>
-                  </div>
-                  <Upload className="w-4 h-4 text-[#F10082]" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        setBusy(true);
-                        notify('Uploading photo...', 'info');
-                        const url = await uploadMedia(file, 'avatars', 'onboarding');
-                        setRegAvatarUrl(url);
-                        notify('Photo uploaded!', 'success');
-                      } catch (err: any) {
-                        notify(err?.message || 'Unable to upload photo', 'error');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                </label>
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5">
+                <AvatarPickerGrid
+                  role={isFemale ? 'female' : 'male'}
+                  selectedUrl={chosenAvatarUrl}
+                  onSelect={setRegAvatarUrl}
+                  title={isFemale ? 'Choose your creator avatar' : 'Choose your profile avatar'}
+                  subtitle="Select an AI-generated avatar for your profile picture"
+                />
               </div>
               <FormInput
                 label="Display name"
@@ -1137,7 +1070,8 @@ export const OnboardingScreens: React.FC = () => {
                     languages: normalizeLanguageList(regLangs, isFemale ? 0 : 3),
                     bio: bio || 'Friendly conversations and music.',
                     interests: interests.split(',').map((x) => x.trim()).filter(Boolean),
-                    ...(regAvatarUrl ? { avatarUrl: regAvatarUrl, photos: [regAvatarUrl] } : {}),
+                    avatarUrl: chosenAvatarUrl,
+                    photos: [chosenAvatarUrl],
                   }),
                 });
                 notify('Profile saved!', 'success');
@@ -1233,7 +1167,7 @@ export const OnboardingScreens: React.FC = () => {
             <div>
               <h2 className="font-display font-bold text-2xl text-[#301050] mb-1">Verify your creator profile</h2>
               <p className="text-xs text-[#6B5082]">
-                Complete all details below. Our admin team verifies your selfie, voice recording, and KYC within 24–48 hours.
+                Complete all details below. Our admin team verifies your voice recording, PAN, and payout details within 24–48 hours.
               </p>
             </div>
 
@@ -1261,130 +1195,6 @@ export const OnboardingScreens: React.FC = () => {
                 subtitle="Select the languages you will stream, call & chat in"
               />
             </div>
-
-            {/* Take Selfie (Direct Front Camera) */}
-            {selfieCamOpen ? (
-              <div className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
-                    Front Camera Active
-                  </span>
-                  <button
-                    type="button"
-                    onClick={stopSelfieCamera}
-                    className="text-xs font-bold text-[#6B5082] hover:text-[#F10082] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4] max-h-72 mx-auto">
-                  <video
-                    ref={selfieVideoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full h-full object-cover scale-x-[-1]"
-                  />
-                </div>
-                <div className="flex items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      const video = selfieVideoRef.current;
-                      if (!video || !video.videoWidth || !video.videoHeight) {
-                        notify('Camera is still initializing, please wait a moment.', 'info');
-                        return;
-                      }
-                      const canvas = document.createElement('canvas');
-                      canvas.width = video.videoWidth;
-                      canvas.height = video.videoHeight;
-                      const ctx = canvas.getContext('2d');
-                      if (ctx) {
-                        ctx.translate(canvas.width, 0);
-                        ctx.scale(-1, 1);
-                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                      }
-                      canvas.toBlob(
-                        async (blob) => {
-                          if (!blob) {
-                            notify('Unable to capture photo. Please try again.', 'error');
-                            return;
-                          }
-                          stopSelfieCamera();
-                          const localPreview = URL.createObjectURL(blob);
-                          setSelfiePreviewUrl(localPreview);
-                          const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' });
-                          try {
-                            setBusy(true);
-                            notify('Uploading selfie...', 'info');
-                            const url = await uploadMedia(file, 'kyc', verifToken === getPortalToken('female') ? 'female' : 'onboarding');
-                            setSelfieUrl(url);
-                            setSelfieCaptured(true);
-                            notify('Selfie uploaded!', 'success');
-                          } catch (err: any) {
-                            notify(err?.message || 'Unable to upload selfie', 'error');
-                          } finally {
-                            setBusy(false);
-                          }
-                        },
-                        'image/jpeg',
-                        0.92
-                      );
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full jod-gradient text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-60"
-                  >
-                    <Camera className="w-4 h-4" />
-                    <span>Capture Selfie</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="w-full jod-gloss-card border border-[#EED9F0] rounded-3xl py-6 px-4 flex flex-col items-center justify-center">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={async () => {
-                    try {
-                      if (!navigator.mediaDevices?.getUserMedia) {
-                        notify('Camera access is not supported in this browser.', 'error');
-                        return;
-                      }
-                      let stream: MediaStream;
-                      try {
-                        stream = await navigator.mediaDevices.getUserMedia({
-                          video: { facingMode: { ideal: 'user' } },
-                          audio: false,
-                        });
-                      } catch {
-                        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                      }
-                      selfieStreamRef.current = stream;
-                      setSelfieCamOpen(true);
-                    } catch (err: any) {
-                      notify(err?.message || 'Camera permission denied. Please allow camera access.', 'error');
-                    }
-                  }}
-                  className="flex flex-col items-center justify-center cursor-pointer group"
-                >
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFE4F3] to-[#F3E8FF] border-2 border-white shadow-sm text-[#7200D7] flex items-center justify-center mb-2.5 overflow-hidden group-hover:scale-105 transition">
-                    {selfiePreviewUrl || selfieUrl ? (
-                      <img src={selfiePreviewUrl || withToken(selfieUrl)} alt="Selfie" className="w-full h-full object-cover" />
-                    ) : selfieCaptured ? (
-                      <CheckCircle2 className="w-10 h-10 text-[#117349]" />
-                    ) : (
-                      <Camera className="w-9 h-9" />
-                    )}
-                  </div>
-                  <span className="font-bold text-sm text-[#F10082]">
-                    {selfieUrl ? 'Selfie uploaded ✓ (Tap to retake)' : 'Take selfie'}
-                  </span>
-                  <span className="text-[11px] text-[#6B5082] mt-0.5">
-                    Opens front camera directly for live verification
-                  </span>
-                </button>
-              </div>
-            )}
 
             {/* Voice Verification */}
             <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3">
@@ -1431,69 +1241,19 @@ export const OnboardingScreens: React.FC = () => {
               )}
             </div>
 
-            {/* KYC & Payout Details */}
+            {/* PAN & Payout Details */}
             <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 space-y-3.5">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
-                  KYC &amp; Payout Details
+                  PAN &amp; Payout Details
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FCE5F4] text-[#7200D7]">
                   100% Encrypted
                 </span>
               </div>
 
-              <SelectInput
-                label="Government ID Type"
-                value={kycDocType}
-                onChange={(e) => setKycDocType(e.target.value as typeof kycDocType)}
-                options={['Aadhaar Card', 'PAN Card', 'Passport', 'Voter ID']}
-              />
-
-              <label className="w-full text-left bg-[#FFF8FD] border border-dashed border-[#D7B6EF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:border-[#F10082] transition">
-                <div className="flex items-center gap-3 min-w-0">
-                  {idDocPreviewUrl || idDocUrl ? (
-                    <img
-                      src={idDocPreviewUrl || withToken(idDocUrl)}
-                      alt="KYC Preview"
-                      className="w-11 h-11 rounded-xl object-cover border border-[#EED9F0] shrink-0"
-                    />
-                  ) : null}
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#250842] truncate">
-                      {idUploaded || idDocUrl ? `${kycDocType} uploaded ✓` : `Upload ${kycDocType}`}
-                    </div>
-                    <div className="text-[11px] text-[#6B5082] mt-0.5">
-                      {idUploaded || idDocUrl ? 'Tap to replace document photo' : 'Clear front photo (JPG / PNG)'}
-                    </div>
-                  </div>
-                </div>
-                <Upload className="w-4 h-4 text-[#7200D7] shrink-0" />
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setIdDocPreviewUrl(URL.createObjectURL(file));
-                    try {
-                      setBusy(true);
-                      notify(`Uploading ${kycDocType}...`, 'info');
-                      const url = await uploadMedia(file, 'kyc', verifToken === getPortalToken('female') ? 'female' : 'onboarding');
-                      setIdDocUrl(url);
-                      setIdUploaded(true);
-                      notify(`${kycDocType} uploaded!`, 'success');
-                    } catch (err: any) {
-                      notify(err?.message || 'Unable to upload document', 'error');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
-              </label>
-
               <FormInput
-                label="PAN Number"
+                label="PAN Card Number"
                 placeholder="ABCDE1234F"
                 maxLength={10}
                 value={panNumber}
@@ -1568,16 +1328,8 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please select at least 1 language.');
                   return;
                 }
-                if (!selfieUrl) {
-                  setErrorMsg('Please take/upload your selfie for verification.');
-                  return;
-                }
                 if (!voiceUrl && !voiceBlobRef.current) {
                   setErrorMsg('Please record your voice verification.');
-                  return;
-                }
-                if (!idDocUrl) {
-                  setErrorMsg('Please upload your KYC identity document.');
                   return;
                 }
                 if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panNumber.trim())) {
@@ -1626,9 +1378,6 @@ export const OnboardingScreens: React.FC = () => {
                         verifLangs.length ? verifLangs : (activeFemaleApplicant?.languages || regLangs),
                         0
                       ),
-                      selfieUrl,
-                      idDocumentUrl: idDocUrl,
-                      kycDocType,
                       voiceVerificationUrl: finalVoiceUrl,
                       voicePromptText: voiceParagraph,
                       panNumber: panNumber.trim().toUpperCase(),
@@ -1756,7 +1505,7 @@ export const OnboardingScreens: React.FC = () => {
             <StatusCircle variant="success" />
             <div className="space-y-3 mt-2">
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
-                Please wait 24 to 48 hours while our admin team verifies your profile, selfie, voice recording, and KYC details. You cannot access the app until verification is approved.
+                Please wait 24 to 48 hours while our admin team verifies your profile, voice recording, PAN, and payout details. You cannot access the app until verification is approved.
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
                 <div className="font-bold text-sm text-[#250842]">Nick name &amp; DOB</div>
@@ -1765,15 +1514,15 @@ export const OnboardingScreens: React.FC = () => {
                 </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">Selfie &amp; Voice Verification</div>
+                <div className="font-bold text-sm text-[#250842]">Voice Verification</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  Selfie: {applicant?.selfieUrl || selfieUrl ? 'Submitted' : 'Missing'} • Voice: {applicant?.voiceVerificationUrl || voiceUrl ? 'Submitted' : 'Missing'}
+                  Voice recording: {applicant?.voiceVerificationUrl || voiceUrl ? 'Submitted ✓' : 'Missing'}
                 </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
-                <div className="font-bold text-sm text-[#250842]">KYC, PAN, Bank &amp; UPI</div>
+                <div className="font-bold text-sm text-[#250842]">PAN, Bank &amp; UPI</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {(applicant?.panNumber || panNumber) ? `PAN: ${applicant?.panNumber || panNumber}` : 'KYC Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || bankUpi || bankAcc || 'Payout Pending'}
+                  {(applicant?.panNumber || panNumber) ? `PAN: ${applicant?.panNumber || panNumber}` : 'PAN Pending'} • {applicant?.upiId || applicant?.bankAccountNumber || bankUpi || bankAcc || 'Payout Pending'}
                 </div>
               </div>
             </div>
@@ -1825,18 +1574,18 @@ export const OnboardingScreens: React.FC = () => {
             <StatusCircle variant="danger" />
             <div className="space-y-3 mt-2">
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4 text-sm font-bold text-[#250842]">
-                Your selfie needs to be clearer.
+                Please update your verification details and resubmit.
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
                 <div className="font-bold text-sm text-[#250842]">Reason</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {rejectedUser?.verificationRejectionReason || 'Face not fully visible'}
+                  {rejectedUser?.verificationRejectionReason || 'Verification details need an update'}
                 </div>
               </div>
               <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-4">
                 <div className="font-bold text-sm text-[#250842]">Next step</div>
                 <div className="text-xs text-[#6B5082] mt-0.5">
-                  {rejectedUser?.verificationNextStep || 'Retake selfie in good light'}
+                  {rejectedUser?.verificationNextStep || 'Update your voice recording or PAN/bank details and resubmit'}
                 </div>
               </div>
             </div>

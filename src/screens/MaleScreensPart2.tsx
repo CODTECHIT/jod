@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AvatarPickerGrid } from '../components/AvatarPickerGrid';
+import { MALE_AVATAR_PRESETS } from '../shared/avatars';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -1003,45 +1005,19 @@ export const MaleScreensPart2: React.FC = () => {
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="font-display font-bold text-sm text-[#250842]">Profile Photo</div>
+                  <div className="font-display font-bold text-sm text-[#250842]">Profile Avatar</div>
                   <div className="text-[11px] text-[#6B5082]">
-                    {maleUser?.photos?.length ? `${maleUser.photos.length} photo(s) uploaded` : 'No photo uploaded'}
+                    {maleUser?.avatarUrl ? 'AI avatar selected' : 'Choose an avatar'}
                   </div>
                 </div>
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
-                <label className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold text-center cursor-pointer shadow-xs">
-                  Upload
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      try {
-                        notify('Uploading photo...', 'info');
-                        const url = await uploadMedia(file, 'avatars', 'male');
-                        const nextPhotos = [url, ...(maleUser?.photos || []).filter((p) => p !== url)];
-                        await api('/api/users/profile', {
-                          method: 'PATCH',
-                          portalOverride: 'male',
-                          body: JSON.stringify({ avatarUrl: url, photos: nextPhotos }),
-                        });
-                        notify('Profile photo updated!', 'success');
-                      } catch (err: any) {
-                        notify(err?.message || 'Unable to upload photo', 'error');
-                      }
-                    }}
-                  />
-                </label>
                 <button
                   type="button"
                   onClick={() => navigate('M53')}
-                  className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF0F80] to-[#9B00D7] text-white text-[11px] font-bold text-center cursor-pointer shadow-xs"
                 >
-                  All Photos
+                  Change Avatar
                 </button>
               </div>
             </div>
@@ -1101,108 +1077,27 @@ export const MaleScreensPart2: React.FC = () => {
   }
 
   if (screenId === 'M53') {
-    const malePhotos = maleUser?.photos?.length
-      ? maleUser.photos
-      : maleUser?.avatarUrl
-        ? [maleUser.avatarUrl]
-        : [];
-    const saveMalePhotos = async (nextPhotos: string[], msg: string) => {
+    const selectedAvatar = maleUser?.avatarUrl || maleUser?.photos?.[0] || MALE_AVATAR_PRESETS[0].url;
+    const saveMaleAvatar = async (url: string) => {
       await api('/api/users/profile', {
         method: 'PATCH',
         portalOverride: 'male',
-        body: JSON.stringify({ photos: nextPhotos, avatarUrl: nextPhotos[0] || '' }),
+        body: JSON.stringify({ photos: [url], avatarUrl: url }),
       });
-      notify(msg, 'success');
+      notify('Profile avatar updated!', 'success');
     };
     return (
       <MobileShell bottomNav={<MaleBottomNav active="account" />}>
-        <MobileHeader title="Manage photos" />
+        <MobileHeader title="Choose avatar" />
         <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-          <div>
-            <h2 className="font-display font-bold text-xl text-[#301050] mb-3">Your profile photos</h2>
-            <div className="grid grid-cols-2 gap-3">
-              {malePhotos.map((img, idx) => (
-                <div key={`${img}-${idx}`} className="jod-gloss-card border border-[#EED9F0] rounded-3xl overflow-hidden text-center shadow-[0_6px_16px_rgba(48,16,80,0.05)] flex flex-col">
-                  <img src={img} alt={`Photo ${idx + 1}`} className="w-full h-28 object-cover" />
-                  <div className="p-2.5 space-y-2">
-                    <div>
-                      <div className="font-display font-bold text-xs text-[#250842]">
-                        {idx === 0 ? 'Primary photo' : `Photo ${idx + 1}`}
-                      </div>
-                      <div className="text-[11px] text-[#6B5082]">{idx === 0 ? 'Shown on profile' : 'Visible'}</div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-1">
-                      {idx !== 0 && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const next = [img, ...malePhotos.filter((_, i) => i !== idx)];
-                            await saveMalePhotos(next, 'Primary photo updated!');
-                          }}
-                          className="px-2 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-[10px] font-bold cursor-pointer"
-                        >
-                          Set Primary
-                        </button>
-                      )}
-                      <label className="px-2 py-1 rounded-full bg-[#F3E8FF] text-[#7200D7] text-[10px] font-bold cursor-pointer">
-                        Change
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = '';
-                            if (!file) return;
-                            try {
-                              notify('Uploading new photo...', 'info');
-                              const url = await uploadMedia(file, 'avatars', 'male');
-                              const next = malePhotos.map((p, i) => (i === idx ? url : p));
-                              await saveMalePhotos(next, 'Photo changed!');
-                            } catch (err: any) {
-                              notify(err?.message || 'Unable to change photo', 'error');
-                            }
-                          }}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const next = malePhotos.filter((_, i) => i !== idx);
-                          await saveMalePhotos(next, 'Photo removed');
-                        }}
-                        className="px-2 py-1 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <label className="jod-tile-gloss border-2 border-dashed border-[#D7B6EF] rounded-3xl flex flex-col items-center justify-center p-4 gap-2 cursor-pointer hover:border-[#F10082] transition min-h-[160px]">
-                <Upload className="w-6 h-6 text-[#F10082]" />
-                <div className="font-bold text-xs text-[#301050]">Add photo</div>
-                <div className="text-[11px] text-[#765C89]">Upload</div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    try {
-                      notify('Uploading photo...', 'info');
-                      const url = await uploadMedia(file, 'avatars', 'male');
-                      const nextPhotos = [...malePhotos, url];
-                      await saveMalePhotos(nextPhotos, 'Photo uploaded and saved!');
-                    } catch (err: any) {
-                      notify(err?.message || 'Unable to upload photo', 'error');
-                    }
-                  }}
-                />
-              </label>
-            </div>
+          <div className="jod-gloss-card border border-[#EED9F0] rounded-3xl p-4">
+            <AvatarPickerGrid
+              role="male"
+              selectedUrl={selectedAvatar}
+              onSelect={(url) => void saveMaleAvatar(url)}
+              title="Your profile avatar"
+              subtitle="Choose one of our AI-generated avatars for your profile"
+            />
           </div>
           <PrimaryButton onClick={() => navigate('M48')}>
             Done

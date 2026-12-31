@@ -832,7 +832,7 @@ async function startServer() {
       }
     }
 
-    user.selfieStatus = 'Pending';
+    user.selfieStatus = 'Verified';
     user.identityStatus = 'Pending';
     if (!user.voiceStatus) user.voiceStatus = 'Pending';
     user.verificationStatus = 'Pending';

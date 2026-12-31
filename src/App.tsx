@@ -259,7 +259,7 @@ const ScreenRouter: React.FC = () => {
       const target =
         femaleUser.verificationStatus === 'Rejected'
           ? 'O16'
-          : !femaleUser.selfieUrl || !femaleUser.voiceVerificationUrl
+          : !femaleUser.voiceVerificationUrl
             ? 'O13'
             : 'O15';
       navigate(target, { role: 'female' }, 'onboarding');
