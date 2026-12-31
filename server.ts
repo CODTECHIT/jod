@@ -853,8 +853,20 @@ async function startServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const { displayName, city, latitude, longitude, locationLabel, languages, interests, bio, avatarUrl, photos } = req.body as Partial<UserAccount>;
+    const { displayName, age, city, latitude, longitude, locationLabel, languages, interests, bio, avatarUrl, photos } = req.body as Omit<Partial<UserAccount>, 'age'> & { age?: number | string | null };
     if (displayName) user.displayName = displayName.trim();
+    if (age !== undefined) {
+      if (age === null || age === '' || Number(age) === 0) {
+        user.age = 0;
+      } else {
+        const parsedAge = Math.floor(Number(age));
+        if (!Number.isFinite(parsedAge) || parsedAge < 18) {
+          res.status(400).json({ error: 'Age must be at least 18.' });
+          return;
+        }
+        user.age = parsedAge;
+      }
+    }
     if (city) user.city = city.trim();
     if (typeof latitude === 'number') user.latitude = latitude;
     if (typeof longitude === 'number') user.longitude = longitude;

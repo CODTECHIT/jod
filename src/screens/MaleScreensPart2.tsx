@@ -86,6 +86,7 @@ export const MaleScreensPart2: React.FC = () => {
   const [ticketDesc, setTicketDesc] = useState('');
   const [ticketReply, setTicketReply] = useState('');
   const [editName, setEditName] = useState(maleUser?.displayName || '');
+  const [editAge, setEditAge] = useState(maleUser?.age && maleUser.age >= 18 ? String(maleUser.age) : '');
   const [editBio, setEditBio] = useState(maleUser?.bio || '');
   const [editCity, setEditCity] = useState(maleUser?.city || '');
   const [editLat, setEditLat] = useState<number | undefined>(maleUser?.latitude);
@@ -98,6 +99,7 @@ export const MaleScreensPart2: React.FC = () => {
   useEffect(() => {
     if (!maleUser) return;
     setEditName(maleUser.displayName || '');
+    setEditAge(maleUser.age && maleUser.age >= 18 ? String(maleUser.age) : '');
     setEditBio(maleUser.bio || '');
     setEditCity(maleUser.city || '');
     setEditLat(maleUser.latitude);
@@ -650,11 +652,11 @@ export const MaleScreensPart2: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <div className="font-display font-extrabold text-[19px] leading-tight flex items-center gap-1.5 truncate">
-                  <span>{maleUser?.displayName || 'User'}{maleUser?.age ? `, ${maleUser.age}` : ''}</span>
+                  <span>{maleUser?.displayName || 'User'}{maleUser?.age && maleUser.age >= 18 ? `, ${maleUser.age}` : ''}</span>
                   <BadgeCheck className="w-4.5 h-4.5 fill-[#1DA1F2] text-white shrink-0" />
                 </div>
                 <div className="text-xs text-white/90 font-medium truncate mt-0.5">
-                  @{(maleUser?.displayName || 'user').toLowerCase().replace(/\s+/g, '')}{maleUser?.age || ''}
+                  @{(maleUser?.displayName || 'user').toLowerCase().replace(/\s+/g, '')}{maleUser?.age && maleUser.age >= 18 ? maleUser.age : ''}
                 </div>
                 <div className="flex items-center gap-1.5 text-[11.5px] text-white font-semibold mt-1">
                   <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
@@ -754,7 +756,7 @@ export const MaleScreensPart2: React.FC = () => {
             <div className="bg-white/95 border border-[#F0DDF4] rounded-2xl divide-y divide-[#F5E6F7] px-3.5 shadow-[0_4px_16px_rgba(48,16,80,0.05)]">
               {[
                 { label: 'Gender', value: 'Male', icon: User },
-                { label: 'Age', value: maleUser?.age ? `${maleUser.age} Years` : '—', icon: Calendar },
+                { label: 'Age', value: maleUser?.age && maleUser.age >= 18 ? `${maleUser.age} Years` : '—', icon: Calendar },
                 { label: 'Location', value: maleUser?.city ? `${maleUser.city}, India` : '—', icon: MapPin },
                 {
                   label: 'Languages',
@@ -980,6 +982,11 @@ export const MaleScreensPart2: React.FC = () => {
   if (screenId === 'M52') {
     const profileImg = maleUser?.avatarUrl || maleUser?.photos?.[0] || '';
     const handleSaveProfile = async () => {
+      const trimmedAge = editAge.trim();
+      if (trimmedAge && Number(trimmedAge) < 18) {
+        notify('Age must be at least 18.', 'error');
+        return;
+      }
       setSavingProfile(true);
       try {
         await api('/api/users/profile', {
@@ -987,6 +994,7 @@ export const MaleScreensPart2: React.FC = () => {
           portalOverride: 'male',
           body: JSON.stringify({
             displayName: editName.trim() || maleUser?.displayName,
+            age: trimmedAge ? Number(trimmedAge) : 0,
             bio: editBio.trim(),
             city: editCity.trim() || maleUser?.city,
             latitude: editLat,
@@ -1050,6 +1058,15 @@ export const MaleScreensPart2: React.FC = () => {
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="Enter your name"
+            />
+
+            <FormInput
+              label="Age (Optional)"
+              value={editAge}
+              inputMode="numeric"
+              onChange={(e) => setEditAge(e.target.value.replace(/\D/g, ''))}
+              placeholder="Enter age (18+)"
+              helper="Optional — leave blank if you don't want to show your age. Minimum 18."
             />
 
             <CityAutocompleteInput

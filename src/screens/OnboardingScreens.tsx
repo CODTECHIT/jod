@@ -63,6 +63,7 @@ export const OnboardingScreens: React.FC = () => {
   const [forgotReturnScreen, setForgotReturnScreen] = useState<'O03' | 'O04'>('O03');
   const [consents, setConsents] = useState({ age18: false, tos: false, privacy: false, guidelines: false });
   const [displayName, setDisplayName] = useState('');
+  const [regAge, setRegAge] = useState('');
   const [bio, setBio] = useState('');
   const [interests, setInterests] = useState('');
   const [regAvatarUrl, setRegAvatarUrl] = useState('');
@@ -576,6 +577,14 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLocationLabel(loc.label);
                     }}
                   />
+                  <FormInput
+                    label="Age (Optional)"
+                    placeholder="Enter age (18+)"
+                    inputMode="numeric"
+                    value={regAge}
+                    onChange={(e) => setRegAge(e.target.value.replace(/\D/g, ''))}
+                    helper="Optional — leave blank if you don't want to set age. Minimum 18."
+                  />
                 </>
               ) : (
                 <>
@@ -597,6 +606,14 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLng(loc.longitude);
                       setRegLocationLabel(loc.label);
                     }}
+                  />
+                  <FormInput
+                    label="Age (Optional)"
+                    placeholder="Enter age (18+)"
+                    inputMode="numeric"
+                    value={regAge}
+                    onChange={(e) => setRegAge(e.target.value.replace(/\D/g, ''))}
+                    helper="Optional — leave blank if you don't want to set age. Minimum 18."
                   />
                 </>
               )}
@@ -1048,6 +1065,14 @@ export const OnboardingScreens: React.FC = () => {
                       setRegLocationLabel(loc.label);
                     }}
                   />
+                  <FormInput
+                    label="Age (Optional)"
+                    placeholder="Enter age (18+)"
+                    inputMode="numeric"
+                    value={regAge}
+                    onChange={(e) => setRegAge(e.target.value.replace(/\D/g, ''))}
+                    helper="Optional — leave blank if you don't want to set age. Minimum 18."
+                  />
                 </>
               )}
               <FormInput
@@ -1063,6 +1088,10 @@ export const OnboardingScreens: React.FC = () => {
             <PrimaryButton
               disabled={busy}
               onClick={async () => {
+                if (!isFemale && regAge.trim() && Number(regAge.trim()) < 18) {
+                  notify('Age must be at least 18.', 'error');
+                  return;
+                }
                 setBusy(true);
                 try {
                   await api('/api/users/profile', {
@@ -1070,6 +1099,7 @@ export const OnboardingScreens: React.FC = () => {
                     portalOverride: 'onboarding',
                     body: JSON.stringify({
                       displayName: displayName || onboardingUser?.displayName || '',
+                      ...(!isFemale ? { age: regAge.trim() ? Number(regAge.trim()) : 0 } : {}),
                       city: regCity,
                       latitude: regLat,
                       longitude: regLng,
