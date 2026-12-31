@@ -650,6 +650,12 @@ export interface AppSettingsConfig {
   maintenanceMode: boolean;
   minimumVersion: string;
   femaleVerificationRequired: boolean;
+  signupFreeTalkEnabled?: boolean;
+  signupFreeAudioMinutes?: number;
+  signupFreeVideoMinutes?: number;
+  signupFreeChatMessages?: number;
+  signupBonusCoins?: number;
+  signupFreeTalkExpiryDays?: number;
 }
 
 export interface PolicyDocument {

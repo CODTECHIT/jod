@@ -1784,6 +1784,12 @@ export function createSeedState(defaultPass = 'demo-pass'): DatabaseState {
       maintenanceMode: false,
       minimumVersion: '1.0.0',
       femaleVerificationRequired: true,
+      signupFreeTalkEnabled: true,
+      signupFreeAudioMinutes: 3,
+      signupFreeVideoMinutes: 2,
+      signupFreeChatMessages: 15,
+      signupBonusCoins: 50,
+      signupFreeTalkExpiryDays: 7,
     },
     policies: [
       { id: 'pol-tos', title: 'Terms of service', subtitle: 'Platform terms & 18+ eligibility', status: 'Published', updatedAt: '21 Dec', content: 'JOD is strictly an 18+ adult social and creator platform. All users must verify age eligibility and follow respectful conduct across chats, calls, live streams, and group rooms.' },

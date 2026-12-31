@@ -252,11 +252,23 @@ export const AdminScreensPart1: React.FC = () => {
   const [ftAudience, setFtAudience] = useState('New males');
   const [ftLimit, setFtLimit] = useState('Once');
   const [ftExpiry, setFtExpiry] = useState('7 days');
+  const [signupFreeEnabled, setSignupFreeEnabled] = useState(true);
+  const [signupFreeAudioMin, setSignupFreeAudioMin] = useState('3');
+  const [signupFreeVideoMin, setSignupFreeVideoMin] = useState('2');
+  const [signupFreeChatMsgs, setSignupFreeChatMsgs] = useState('15');
+  const [signupBonusCoins, setSignupBonusCoins] = useState('50');
+  const [signupExpiryDays, setSignupExpiryDays] = useState('7');
 
   useEffect(() => {
     if (db) {
       setDraftRates(db.serviceRates);
       setCommModel(db.commissionRules.model);
+      setSignupFreeEnabled(db.appSettings.signupFreeTalkEnabled !== false);
+      setSignupFreeAudioMin(String(db.appSettings.signupFreeAudioMinutes ?? 3));
+      setSignupFreeVideoMin(String(db.appSettings.signupFreeVideoMinutes ?? 2));
+      setSignupFreeChatMsgs(String(db.appSettings.signupFreeChatMessages ?? 15));
+      setSignupBonusCoins(String(db.appSettings.signupBonusCoins ?? 50));
+      setSignupExpiryDays(String(db.appSettings.signupFreeTalkExpiryDays ?? 7));
       setFemaleShare(String(db.commissionRules.femaleSharePct));
       setPlatformShare(String(db.commissionRules.platformGrossSharePct));
       setGiftShare(String(db.commissionRules.giftSharePct));
@@ -4541,14 +4553,95 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A37 • Free talk time offers
   if (screenId === 'A37') {
+    const saveSignupFreeTalk = async () => {
+      try {
+        await api('/api/admin/settings/app', {
+          method: 'PUT',
+          body: JSON.stringify({
+            signupFreeTalkEnabled: signupFreeEnabled,
+            signupFreeAudioMinutes: Math.max(0, Number(signupFreeAudioMin) || 0),
+            signupFreeVideoMinutes: Math.max(0, Number(signupFreeVideoMin) || 0),
+            signupFreeChatMessages: Math.max(0, Number(signupFreeChatMsgs) || 0),
+            signupBonusCoins: Math.max(0, Number(signupBonusCoins) || 0),
+            signupFreeTalkExpiryDays: Math.max(1, Number(signupExpiryDays) || 7),
+          }),
+        });
+        notify('Signup free talk time & welcome bonus settings saved!', 'success');
+      } catch (err: any) {
+        notify(err?.message || 'Unable to save free talk settings', 'error');
+      }
+    };
+
     return (
       <AdminLayout
         section="Gifts & Rewards"
         title="Free talk time offers"
-        subtitle="Configure subsidized conversation allowances"
+        subtitle="Control new male signup free talk time, welcome bonus & promotional offers"
         subLinks={GIFT_LINKS}
         primaryAction={{ label: 'Create offer', onClick: () => navigate('A38') }}
       >
+        <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-5 mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="font-display font-bold text-base text-[#250842]">New Male Signup Free Talk Time &amp; Welcome Bonus</h3>
+              <p className="text-xs text-[#6B5082]">
+                Applied automatically when a new male user registers on JOD.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSignupFreeEnabled((v) => !v)}
+              className={`px-4 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${
+                signupFreeEnabled
+                  ? 'bg-emerald-100 text-[#117349] border border-emerald-300'
+                  : 'bg-rose-100 text-rose-700 border border-rose-300'
+              }`}
+            >
+              {signupFreeEnabled ? 'Enabled (ON)' : 'Disabled (OFF)'}
+            </button>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+            <FormInput
+              label="Free Audio (mins)"
+              inputMode="numeric"
+              value={signupFreeAudioMin}
+              onChange={(e) => setSignupFreeAudioMin(e.target.value.replace(/\D/g, ''))}
+              disabled={!signupFreeEnabled}
+            />
+            <FormInput
+              label="Free Video (mins)"
+              inputMode="numeric"
+              value={signupFreeVideoMin}
+              onChange={(e) => setSignupFreeVideoMin(e.target.value.replace(/\D/g, ''))}
+              disabled={!signupFreeEnabled}
+            />
+            <FormInput
+              label="Free Chat Messages"
+              inputMode="numeric"
+              value={signupFreeChatMsgs}
+              onChange={(e) => setSignupFreeChatMsgs(e.target.value.replace(/\D/g, ''))}
+              disabled={!signupFreeEnabled}
+            />
+            <FormInput
+              label="Expiry (Days)"
+              inputMode="numeric"
+              value={signupExpiryDays}
+              onChange={(e) => setSignupExpiryDays(e.target.value.replace(/\D/g, ''))}
+              disabled={!signupFreeEnabled}
+            />
+            <FormInput
+              label="Welcome Bonus Coins"
+              inputMode="numeric"
+              value={signupBonusCoins}
+              onChange={(e) => setSignupBonusCoins(e.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+          <div className="flex justify-end">
+            <PrimaryButton fullWidth={false} onClick={() => void saveSignupFreeTalk()} className="px-6">
+              Save Signup Settings
+            </PrimaryButton>
+          </div>
+        </div>
         <AdminDataTable
           rows={db.freeTalkOffers}
           statusExtractor={(o) => o.status}

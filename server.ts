@@ -556,6 +556,17 @@ async function startServer() {
     }
 
     const s = store.getState();
+    const cfg = s.appSettings;
+    const freeEnabled = cfg.signupFreeTalkEnabled !== false;
+    const freeAudioSec = freeEnabled ? Math.max(0, Math.round((cfg.signupFreeAudioMinutes ?? 3) * 60)) : 0;
+    const freeVideoSec = freeEnabled ? Math.max(0, Math.round((cfg.signupFreeVideoMinutes ?? 2) * 60)) : 0;
+    const freeChatMsgs = freeEnabled ? Math.max(0, Math.round(cfg.signupFreeChatMessages ?? 15)) : 0;
+    const welcomeCoins = Math.max(0, Math.round(cfg.signupBonusCoins ?? 50));
+    const expiryDays = Math.max(1, Math.round(cfg.signupFreeTalkExpiryDays ?? 7));
+    const expiryLabel = new Date(Date.now() + expiryDays * 86400000).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+    });
     const num = store.nextId('user');
     const prefix = role === 'female' ? 'F' : 'M';
     const newUser: UserAccount = {
@@ -589,11 +600,11 @@ async function startServer() {
       membershipTier: role === 'male' ? 'Standard Member' : undefined,
       totalRechargedInr: 0,
       purchasedCoins: 0,
-      bonusCoins: role === 'male' ? 50 : 0,
-      freeAudioSeconds: role === 'male' ? 180 : 0,
-      freeVideoSeconds: role === 'male' ? 120 : 0,
-      freeChatMessages: role === 'male' ? 15 : 0,
-      freeTalkExpiry: '28 Dec',
+      bonusCoins: role === 'male' ? welcomeCoins : 0,
+      freeAudioSeconds: role === 'male' ? freeAudioSec : 0,
+      freeVideoSeconds: role === 'male' ? freeVideoSec : 0,
+      freeChatMessages: role === 'male' ? freeChatMsgs : 0,
+      freeTalkExpiry: freeEnabled ? expiryLabel : 'Disabled',
       dailyCheckInDay: 1,
       favourites: [],
       verificationStatus: role === 'female' ? 'Pending' : 'Approved',
