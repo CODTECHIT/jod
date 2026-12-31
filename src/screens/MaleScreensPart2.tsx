@@ -578,9 +578,18 @@ export const MaleScreensPart2: React.FC = () => {
 
   // ============== M48–M65 • Account, AI Avatar, Safety, FREE Support & Legal ==============
   if (screenId === 'M48') {
-    const interests = maleUser?.interests?.length
-      ? maleUser.interests
-      : ['Travel', 'Movies', 'Fitness', 'Music', 'Food'];
+    const interests = maleUser?.interests?.length ? maleUser.interests : [];
+    const completenessChecks = [
+      Boolean(maleUser?.avatarUrl),
+      Boolean(maleUser?.displayName),
+      Boolean(maleUser?.age),
+      Boolean(maleUser?.city),
+      Boolean(maleUser?.languages?.length),
+      Boolean(maleUser?.interests?.length),
+    ];
+    const completenessPct = Math.round(
+      (completenessChecks.filter(Boolean).length / completenessChecks.length) * 100
+    );
     const interestIcon = (tag: string) => {
       const t = tag.toLowerCase();
       if (t.includes('travel')) return Plane;
@@ -701,10 +710,13 @@ export const MaleScreensPart2: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-[#301050]">
               <span>Profile Completeness</span>
-              <span className="font-extrabold">90%</span>
+              <span className="font-extrabold">{completenessPct}%</span>
             </div>
             <div className="h-2 rounded-full bg-[#F7D9EE] overflow-hidden">
-              <div className="h-full w-[90%] bg-gradient-to-r from-[#FF0F80] to-[#D400A5] rounded-full" />
+              <div
+                className="h-full bg-gradient-to-r from-[#FF0F80] to-[#D400A5] rounded-full transition-all"
+                style={{ width: `${completenessPct}%` }}
+              />
             </div>
             <button
               type="button"
@@ -742,43 +754,21 @@ export const MaleScreensPart2: React.FC = () => {
             <div className="bg-white/95 border border-[#F0DDF4] rounded-2xl divide-y divide-[#F5E6F7] px-3.5 shadow-[0_4px_16px_rgba(48,16,80,0.05)]">
               {[
                 { label: 'Gender', value: 'Male', icon: User },
-                { label: 'Age', value: `${maleUser?.age || 28} Years`, icon: Calendar },
-                { label: 'Location', value: `${maleUser?.city || 'Hyderabad'}, India`, icon: MapPin },
-                { label: 'Height', value: '5\'11" (180 cm)', icon: ArrowUpDown },
-                { label: 'Relationship Goal', value: 'Long Term', icon: Heart },
+                { label: 'Age', value: maleUser?.age ? `${maleUser.age} Years` : '—', icon: Calendar },
+                { label: 'Location', value: maleUser?.city ? `${maleUser.city}, India` : '—', icon: MapPin },
+                {
+                  label: 'Languages',
+                  value: maleUser?.languages?.length ? maleUser.languages.join(', ') : 'Not selected',
+                  icon: Sparkles,
+                },
               ].map((row) => {
                 const Icon = row.icon;
                 return (
-                  <div key={row.label} className="py-2.5 flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 text-[#5E4E70] font-semibold">
+                  <div key={row.label} className="py-2.5 flex items-center justify-between text-xs gap-2">
+                    <span className="flex items-center gap-2 text-[#5E4E70] font-semibold shrink-0">
                       <Icon className="w-4 h-4 text-[#7200D7]" /> {row.label}
                     </span>
-                    <span className="font-bold text-[#301050]">{row.value}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Personal Details */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#301050]">
-              <Briefcase className="w-4 h-4 text-[#7200D7] fill-[#7200D7]/15" /> Personal Details
-            </div>
-            <div className="bg-white/95 border border-[#F0DDF4] rounded-2xl divide-y divide-[#F5E6F7] px-3.5 shadow-[0_4px_16px_rgba(48,16,80,0.05)]">
-              {[
-                { label: 'Education', value: 'B.Tech', icon: GraduationCap },
-                { label: 'Profession', value: 'Software Engineer', icon: Briefcase },
-                { label: 'Company', value: 'IT Solutions Pvt. Ltd.', icon: Building2 },
-                { label: 'Annual Income', value: '₹12,00,000+', icon: IndianRupee },
-              ].map((row) => {
-                const Icon = row.icon;
-                return (
-                  <div key={row.label} className="py-2.5 flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 text-[#5E4E70] font-semibold">
-                      <Icon className="w-4 h-4 text-[#7200D7]" /> {row.label}
-                    </span>
-                    <span className="font-bold text-[#301050]">{row.value}</span>
+                    <span className="font-bold text-[#301050] text-right">{row.value}</span>
                   </div>
                 );
               })}
@@ -790,20 +780,26 @@ export const MaleScreensPart2: React.FC = () => {
             <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#301050]">
               <Star className="w-4 h-4 text-[#F10082]" /> Interests
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {interests.map((tag) => {
-                const TagIcon = interestIcon(tag);
-                return (
-                  <span
-                    key={tag}
-                    className="px-2.5 py-1.5 rounded-full bg-white border border-[#F3CBE7] text-[11.5px] font-bold text-[#250842] shadow-[0_2px_8px_rgba(48,16,80,0.04)] inline-flex items-center gap-1"
-                  >
-                    <TagIcon className="w-3.5 h-3.5 text-[#F10082]" />
-                    <span>{tag}</span>
-                  </span>
-                );
-              })}
-            </div>
+            {interests.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {interests.map((tag) => {
+                  const TagIcon = interestIcon(tag);
+                  return (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1.5 rounded-full bg-white border border-[#F3CBE7] text-[11.5px] font-bold text-[#250842] shadow-[0_2px_8px_rgba(48,16,80,0.04)] inline-flex items-center gap-1"
+                    >
+                      <TagIcon className="w-3.5 h-3.5 text-[#F10082]" />
+                      <span>{tag}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-white/95 border border-[#F0DDF4] rounded-2xl p-3 text-xs text-[#6B5082]">
+                No interests added yet. Tap Edit Profile to add your interests.
+              </div>
+            )}
           </div>
 
           {/* Quick Account & Wallet Links */}
