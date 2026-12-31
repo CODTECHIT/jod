@@ -96,10 +96,39 @@ export const OnboardingScreens: React.FC = () => {
     return url;
   };
 
+  const formatDobInput = (raw: string): string => {
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+  };
+
+  const validateDob = (dob: string): string | null => {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dob.trim());
+    if (!m) return 'Please enter a valid date of birth in DD/MM/YYYY format.';
+    const dd = Number(m[1]);
+    const mm = Number(m[2]);
+    const yyyy = Number(m[3]);
+    const currentYear = new Date().getFullYear();
+    if (yyyy < 1900 || yyyy > currentYear || mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+      return 'Please enter a valid calendar date of birth (DD/MM/YYYY).';
+    }
+    const dt = new Date(yyyy, mm - 1, dd);
+    if (dt.getFullYear() !== yyyy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) {
+      return 'Please enter a valid calendar date of birth (DD/MM/YYYY).';
+    }
+    let age = currentYear - yyyy;
+    const now = new Date();
+    const monthDiff = now.getMonth() - (mm - 1);
+    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dd)) age--;
+    if (age < 18) return 'You must be 18 years or older to join JOD.';
+    return null;
+  };
+
   useEffect(() => {
     if (!activeFemaleApplicant) return;
     if (!nickname) setNickname(activeFemaleApplicant.nickname || activeFemaleApplicant.displayName || '');
-    if (activeFemaleApplicant.dob) setVerifDob(activeFemaleApplicant.dob);
+    if (activeFemaleApplicant.dob) setVerifDob(formatDobInput(activeFemaleApplicant.dob));
     if (activeFemaleApplicant.languages?.length) setVerifLangs(activeFemaleApplicant.languages);
     if (activeFemaleApplicant.selfieUrl && !selfieUrl) {
       setSelfieUrl(activeFemaleApplicant.selfieUrl);
@@ -200,8 +229,9 @@ export const OnboardingScreens: React.FC = () => {
         setBusy(false);
         return;
       }
-      if (!regDob.trim()) {
-        setErrorMsg('Please enter your date of birth.');
+      const dobErr = validateDob(regDob);
+      if (dobErr) {
+        setErrorMsg(dobErr);
         setBusy(false);
         return;
       }
@@ -528,10 +558,12 @@ export const OnboardingScreens: React.FC = () => {
               </div>
               <FormInput
                 label="Date of birth"
-                placeholder="DD / MM / YYYY"
+                placeholder="DD/MM/YYYY"
+                inputMode="numeric"
+                maxLength={10}
                 value={regDob}
-                onChange={(e) => setRegDob(e.target.value)}
-                helper="Must be 18 or older to join JOD."
+                onChange={(e) => setRegDob(formatDobInput(e.target.value))}
+                helper="Format: DD/MM/YYYY • Must be 18 or older to join JOD."
               />
               {isFemale ? (
                 <>
@@ -1195,10 +1227,12 @@ export const OnboardingScreens: React.FC = () => {
               />
               <FormInput
                 label="Date of birth"
-                placeholder="DD / MM / YYYY"
+                placeholder="DD/MM/YYYY"
+                inputMode="numeric"
+                maxLength={10}
                 value={verifDob}
-                onChange={(e) => setVerifDob(e.target.value)}
-                helper="Must be 18 or older."
+                onChange={(e) => setVerifDob(formatDobInput(e.target.value))}
+                helper="Format: DD/MM/YYYY • Must be 18 or older."
               />
               <LanguagePickerGrid
                 selected={verifLangs}
@@ -1399,8 +1433,9 @@ export const OnboardingScreens: React.FC = () => {
                   setErrorMsg('Please enter your Nick name.');
                   return;
                 }
-                if (!verifDob.trim()) {
-                  setErrorMsg('Please enter your Date of birth.');
+                const verifDobErr = validateDob(verifDob);
+                if (verifDobErr) {
+                  setErrorMsg(verifDobErr);
                   return;
                 }
                 if (!verifLangs.length) {
