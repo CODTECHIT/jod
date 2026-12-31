@@ -2190,6 +2190,11 @@ async function startServer() {
       createdAt: formatShortDate(),
     };
     s.bankAccounts.unshift(acc);
+    const creator = s.users.find((u) => u.id === req.auth!.userId);
+    if (creator) {
+      creator.bankAccountNumber = accountNumber.trim();
+      if (upiId?.trim()) creator.upiId = upiId.trim();
+    }
     store.commit('state:updated', { type: 'payout-account-added' });
     res.json({ account: acc });
   });

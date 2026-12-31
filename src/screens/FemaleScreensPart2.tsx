@@ -75,10 +75,10 @@ export const FemaleScreensPart2: React.FC = () => {
   const [accountNumber, setAccountNumber] = useState('');
   const [confirmNumber, setConfirmNumber] = useState('');
   const [ifsc, setIfsc] = useState('');
-  const [upiId, setUpiId] = useState('');
+  const [upiId, setUpiId] = useState(femaleUser?.upiId || '');
 
   // F42 withdrawal request
-  const [withdrawAmount, setWithdrawAmount] = useState('5000');
+  const [withdrawAmount, setWithdrawAmount] = useState('100');
   const [selectedBankId, setSelectedBankId] = useState('');
 
   // F50 profile editor
@@ -465,7 +465,7 @@ export const FemaleScreensPart2: React.FC = () => {
     const activeBank =
       creatorBanks.find((b) => b.id === (selectedBankId || params.bankAccountId)) || creatorBanks[0];
 
-    const handleReview = () => {
+    const handleReview = async () => {
       const amt = Number(withdrawAmount);
       if (!Number.isFinite(amt) || amt < 100) {
         notify('Minimum withdrawal amount is ₹100.', 'error');
@@ -475,15 +475,45 @@ export const FemaleScreensPart2: React.FC = () => {
         notify('Amount exceeds your available balance.', 'error');
         return;
       }
-      if (!activeBank) {
-        notify('Please add a bank account first.', 'error');
-        navigate('F41');
-        return;
+      let targetBank = activeBank;
+      if (!targetBank) {
+        if (!accountHolder.trim() || !accountNumber.trim() || !ifsc.trim()) {
+          notify('Please fill Account holder, Account number, and IFSC to withdraw.', 'error');
+          return;
+        }
+        if (accountNumber.trim().length < 9 || accountNumber.trim().length > 18) {
+          notify('Please enter a valid 9–18 digit bank account number.', 'error');
+          return;
+        }
+        if (accountNumber.trim() !== confirmNumber.trim()) {
+          notify('Account number and confirmation do not match.', 'error');
+          return;
+        }
+        setBusy(true);
+        try {
+          const res = await api<{ account: { id: string; accountNumberMasked: string } }>('/api/payouts/accounts', {
+            method: 'POST',
+            body: JSON.stringify({
+              accountHolder,
+              bankName,
+              accountNumber,
+              ifsc,
+              upiId: upiId || femaleUser.upiId || '',
+            }),
+          });
+          targetBank = res.account as typeof activeBank;
+          notify('Bank details saved!', 'success');
+        } catch (err: any) {
+          notify(err?.message || 'Unable to save bank details', 'error');
+          return;
+        } finally {
+          setBusy(false);
+        }
       }
       navigate('F43', {
         amountInr: amt,
-        bankAccountId: activeBank.id,
-        bankLabel: activeBank.accountNumberMasked,
+        bankAccountId: targetBank.id,
+        bankLabel: targetBank.accountNumberMasked,
       });
     };
 
@@ -503,24 +533,89 @@ export const FemaleScreensPart2: React.FC = () => {
               onChange={(e) => setWithdrawAmount(e.target.value)}
               placeholder="100"
             />
-            <label className="block">
-              <span className="block text-xs font-bold text-[#301050] mb-1.5">Payout method</span>
-              <select
-                value={activeBank?.id || ''}
-                onChange={(e) => setSelectedBankId(e.target.value)}
-                className="w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050]"
-              >
-                {creatorBanks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    Bank {b.accountNumberMasked} ({b.bankName})
-                  </option>
-                ))}
-              </select>
-            </label>
+            {creatorBanks.length > 0 ? (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-[#301050]">Payout method</span>
+                  <button
+                    type="button"
+                    onClick={() => navigate('F41')}
+                    className="text-[11px] font-bold text-[#F10082] hover:underline cursor-pointer"
+                  >
+                    + Add new bank
+                  </button>
+                </div>
+                <select
+                  value={activeBank?.id || ''}
+                  onChange={(e) => setSelectedBankId(e.target.value)}
+                  className="w-full bg-white border border-[#EED9F0] rounded-2xl px-4 py-3 text-sm text-[#301050]"
+                >
+                  {creatorBanks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Bank {b.accountNumberMasked} ({b.bankName}){b.upiId ? ` • ${b.upiId}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="jod-gloss-card border border-[#EED9F0] rounded-2xl p-3.5 space-y-3">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#7200D7]">
+                    Bank Account Details (Required for Withdrawal)
+                  </div>
+                  <p className="text-[11px] text-[#6B5082] mt-0.5">
+                    Add your bank details once to receive payouts.
+                  </p>
+                </div>
+                <FormInput
+                  label="Account holder"
+                  placeholder="Verified legal name"
+                  value={accountHolder}
+                  onChange={(e) => setAccountHolder(e.target.value)}
+                />
+                <SelectInput
+                  label="Bank name"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  options={['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank', 'Kotak Mahindra Bank']}
+                />
+                <FormInput
+                  label="Account number"
+                  placeholder="9 to 18 digit account number"
+                  inputMode="numeric"
+                  maxLength={18}
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                />
+                <FormInput
+                  label="Confirm account number"
+                  placeholder="Re-enter account number"
+                  inputMode="numeric"
+                  maxLength={18}
+                  value={confirmNumber}
+                  onChange={(e) => setConfirmNumber(e.target.value.replace(/\D/g, ''))}
+                />
+                <FormInput
+                  label="IFSC code"
+                  placeholder="e.g. HDFC0001042"
+                  maxLength={11}
+                  value={ifsc}
+                  onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                />
+                <FormInput
+                  label="UPI ID (Optional)"
+                  placeholder="e.g. yourname@okaxis"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value.trim())}
+                />
+              </div>
+            )}
             <FormInput label="Minimum" value="₹100" readOnly />
             <FormInput label="Transfer fee" value="₹0" readOnly />
           </div>
-          <PrimaryButton onClick={handleReview}>Review withdrawal</PrimaryButton>
+          <PrimaryButton disabled={busy} onClick={() => void handleReview()}>
+            {busy ? 'Saving bank details...' : 'Review withdrawal'}
+          </PrimaryButton>
         </div>
       </MobileShell>
     );
