@@ -184,6 +184,7 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A15 commission rules
   const [commModel, setCommModel] = useState<'Fixed rate / Percentage' | 'Percentage'>('Fixed rate / Percentage');
+  const [coinValueInr, setCoinValueInr] = useState('1');
   const [femaleShare, setFemaleShare] = useState('40');
   const [platformShare, setPlatformShare] = useState('60');
   const [giftShare, setGiftShare] = useState('40');
@@ -266,6 +267,7 @@ export const AdminScreensPart1: React.FC = () => {
     if (db) {
       setDraftRates(db.serviceRates);
       setCommModel(db.commissionRules.model);
+      setCoinValueInr(String(db.commissionRules.coinValueInr ?? 1));
       setSignupFreeEnabled(db.appSettings.signupFreeTalkEnabled !== false);
       setSignupFreeAudioMin(String(db.appSettings.signupFreeAudioMinutes ?? 3));
       setSignupFreeVideoMin(String(db.appSettings.signupFreeVideoMinutes ?? 2));
@@ -2354,6 +2356,32 @@ export const AdminScreensPart1: React.FC = () => {
 
   // A13 • Service pricing
   if (screenId === 'A13') {
+    const coinVal = Math.max(0.01, Number(coinValueInr) || 1);
+    const sharePct = Math.min(100, Math.max(0, Number(femaleShare) || db.commissionRules.femaleSharePct || 40));
+    const creatorPerCoin = coinVal * (sharePct / 100);
+    const platformPerCoin = coinVal * ((100 - sharePct) / 100);
+
+    const saveConversionAndAutoFill = async () => {
+      try {
+        const autoRates = draftRates.map((item) => ({
+          ...item,
+          femaleRupeesPerMin: Math.max(1, Number((item.maleCoinsPerMin * creatorPerCoin).toFixed(2))),
+        }));
+        setDraftRates(autoRates);
+        await api('/api/admin/commission', {
+          method: 'PUT',
+          body: JSON.stringify({ coinValueInr: coinVal }),
+        });
+        await api('/api/admin/pricing', {
+          method: 'PUT',
+          body: JSON.stringify({ rates: autoRates }),
+        });
+        notify(`Saved 1 Coin = ₹${coinVal.toFixed(2)} and auto-calculated service payouts.`, 'success');
+      } catch (err: any) {
+        notify(err.message || 'Unable to save conversion rate', 'error');
+      }
+    };
+
     const savePricing = async () => {
       try {
         await api('/api/admin/pricing', {
@@ -2370,9 +2398,48 @@ export const AdminScreensPart1: React.FC = () => {
       <AdminLayout
         section="Pricing"
         title="Pricing & Commission"
-        subtitle="Global charges and earnings for eligible interactions"
+        subtitle="Global charges, coin-to-rupee conversion, and earnings for eligible interactions"
         subLinks={PRICING_LINKS}
       >
+        <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl p-4 sm:p-5 shadow-[0_8px_24px_rgba(48,16,80,0.06)] mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-display font-bold text-base text-[#250842]">Coins-to-Rupees Conversion</h3>
+              <p className="text-xs text-[#6B5082]">
+                Auto-calculates creator ₹/min and gift ₹ payouts from Male coins using your {sharePct}% creator share.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#FCE5F4] text-[#7200D7] text-xs font-extrabold">
+              1 Coin = ₹{coinVal.toFixed(2)}
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-4 gap-3 items-end">
+            <FormInput
+              label="1 Coin Value (₹)"
+              type="number"
+              step="0.05"
+              min={0.05}
+              value={coinValueInr}
+              onChange={(e) => setCoinValueInr(e.target.value)}
+            />
+            <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+              <div className="text-[11px] text-[#6B5082] font-semibold">Creator Payout / Coin ({sharePct}%)</div>
+              <div className="font-display font-extrabold text-base text-[#117349] mt-0.5 tabular-nums">
+                ₹{creatorPerCoin.toFixed(2)}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+              <div className="text-[11px] text-[#6B5082] font-semibold">Platform Margin / Coin ({100 - sharePct}%)</div>
+              <div className="font-display font-extrabold text-base text-[#7200D7] mt-0.5 tabular-nums">
+                ₹{platformPerCoin.toFixed(2)}
+              </div>
+            </div>
+            <PrimaryButton fullWidth onClick={() => void saveConversionAndAutoFill()}>
+              Apply &amp; Auto-Fill
+            </PrimaryButton>
+          </div>
+        </div>
+
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl p-3.5 sm:p-5 shadow-[0_8px_24px_rgba(48,16,80,0.06)]">
           <div className="overflow-x-auto rounded-2xl border border-[#EED9F0] bg-white/80">
             <table className="w-full text-left border-collapse">
@@ -2396,8 +2463,11 @@ export const AdminScreensPart1: React.FC = () => {
                         value={r.maleCoinsPerMin}
                         onChange={(e) => {
                           const v = Number(e.target.value) || 0;
+                          const autoFemale = Math.max(1, Number((v * creatorPerCoin).toFixed(2)));
                           setDraftRates((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, maleCoinsPerMin: v } : item))
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, maleCoinsPerMin: v, femaleRupeesPerMin: autoFemale } : item
+                            )
                           );
                         }}
                         className="w-16 sm:w-28 bg-[#FFF5FC] border border-[#EED9F0] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold tabular-nums"
@@ -2542,10 +2612,12 @@ export const AdminScreensPart1: React.FC = () => {
   // A15 • Commission rules
   if (screenId === 'A15') {
     const saveCommission = async () => {
+      const coinVal = Math.max(0.01, Number(coinValueInr) || 1);
       await api('/api/admin/commission', {
         method: 'PUT',
         body: JSON.stringify({
           model: commModel,
+          coinValueInr: coinVal,
           femaleSharePct: Number(femaleShare) || 40,
           platformGrossSharePct: Number(platformShare) || 60,
           giftSharePct: Number(giftShare) || 40,
@@ -2553,14 +2625,14 @@ export const AdminScreensPart1: React.FC = () => {
           effectiveDate: commDate,
         }),
       });
-      notify('Commission rules saved.', 'success');
+      notify('Commission & coin-to-rupee rules saved.', 'success');
     };
 
     return (
       <AdminLayout
         section="Pricing"
         title="Commission rules"
-        subtitle="Configure the platform share"
+        subtitle="Configure the platform share and coin-to-rupee conversion"
         subLinks={PRICING_LINKS}
         primaryAction={{ label: 'Save commission', onClick: () => void saveCommission() }}
       >
@@ -2571,6 +2643,15 @@ export const AdminScreensPart1: React.FC = () => {
               value={commModel}
               onChange={(e) => setCommModel(e.target.value as 'Fixed rate / Percentage' | 'Percentage')}
               options={['Fixed rate / Percentage', 'Percentage']}
+            />
+            <FormInput
+              label="1 Coin Value (₹)"
+              type="number"
+              step="0.05"
+              min={0.05}
+              value={coinValueInr}
+              onChange={(e) => setCoinValueInr(e.target.value)}
+              helper={`Creator gets ₹${((Math.max(0.01, Number(coinValueInr) || 1) * (Number(femaleShare) || 40)) / 100).toFixed(2)} per coin`}
             />
             <FormInput
               label="Female share (%)"
@@ -4516,8 +4597,25 @@ export const AdminScreensPart1: React.FC = () => {
                 )}
               </div>
             </div>
-            <FormInput label="Male cost (coins)" type="number" value={giftCoins} onChange={(e) => setGiftCoins(e.target.value)} />
-            <FormInput label="Creator value (₹)" type="number" value={giftCreatorVal} onChange={(e) => setGiftCreatorVal(e.target.value)} />
+            <FormInput
+              label="Male cost (coins)"
+              type="number"
+              value={giftCoins}
+              onChange={(e) => {
+                const v = e.target.value;
+                setGiftCoins(v);
+                const cVal = Math.max(0.01, Number(db.commissionRules.coinValueInr ?? 1));
+                const gPct = Math.min(100, Math.max(0, Number(db.commissionRules.giftSharePct ?? 40)));
+                setGiftCreatorVal(String(Math.max(1, Number(((Number(v) || 0) * cVal * (gPct / 100)).toFixed(2)))));
+              }}
+            />
+            <FormInput
+              label="Creator value (₹)"
+              type="number"
+              value={giftCreatorVal}
+              onChange={(e) => setGiftCreatorVal(e.target.value)}
+              helper={`Auto-calculated at ₹${(db.commissionRules.coinValueInr ?? 1).toFixed(2)}/coin × ${db.commissionRules.giftSharePct}% gift share`}
+            />
             <SelectInput
               label="Status"
               value={giftStatus}

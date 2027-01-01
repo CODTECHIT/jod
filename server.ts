@@ -2560,8 +2560,12 @@ async function startServer() {
 
   app.put('/api/admin/commission', requireAdmin, (req: AuthedRequest, res) => {
     const s = store.getState();
-    s.commissionRules = { ...s.commissionRules, ...req.body };
-    store.addAudit(getAdminActor(req), 'Pricing', 'Updated commission rules');
+    const nextCoinVal =
+      req.body.coinValueInr !== undefined
+        ? Math.max(0.01, Number(req.body.coinValueInr) || 1)
+        : s.commissionRules.coinValueInr ?? 1;
+    s.commissionRules = { ...s.commissionRules, ...req.body, coinValueInr: nextCoinVal };
+    store.addAudit(getAdminActor(req), 'Pricing', 'Updated commission & coin-to-rupee rules');
     store.commit('state:updated', { type: 'commission-updated' });
     res.json({ commissionRules: s.commissionRules });
   });

@@ -987,6 +987,7 @@ export function createSeedState(defaultPass = 'demo-pass'): DatabaseState {
     ],
     commissionRules: {
       model: 'Fixed rate / Percentage',
+      coinValueInr: 1,
       femaleSharePct: 40,
       platformGrossSharePct: 60,
       giftSharePct: 40,

@@ -156,6 +156,7 @@ export interface ServiceRateConfig {
 
 export interface CommissionRules {
   model: 'Fixed rate / Percentage' | 'Percentage';
+  coinValueInr?: number;
   femaleSharePct: number;
   platformGrossSharePct: number;
   giftSharePct: number;
