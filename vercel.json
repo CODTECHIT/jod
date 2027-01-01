@@ -15,6 +15,41 @@
       "permanent": true
     },
     {
+      "source": "/app",
+      "destination": "/maleapp",
+      "permanent": true
+    },
+    {
+      "source": "/creator",
+      "destination": "/femalecreator",
+      "permanent": true
+    },
+    {
+      "source": "/creators",
+      "destination": "/femalecreator",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/admin",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "destination": "/onboarding/O03",
+      "permanent": false
+    },
+    {
+      "source": "/register",
+      "destination": "/onboarding/O05",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "/onboarding/O05",
+      "permanent": false
+    },
+    {
       "source": "/male",
       "destination": "/onboarding/O03",
       "permanent": false
