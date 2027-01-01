@@ -87,7 +87,10 @@ async function startServer() {
   await ensureRedis();
 
   const allowedOrigins = new Set(
-    (process.env.ALLOWED_ORIGINS || 'https://jod-six.vercel.app,http://localhost:3000,http://localhost:5173')
+    (
+      process.env.ALLOWED_ORIGINS ||
+      'https://jodmeet.com,https://www.jodmeet.com,https://jod-six.vercel.app,http://localhost:3000,http://localhost:5173'
+    )
       .split(',')
       .map((s) => s.trim().replace(/\/+$/, ''))
       .filter(Boolean)
