@@ -7,4 +7,4 @@ Disallow: /admin
 Disallow: /api/
 Disallow: /uploads/
 
-Sitemap: https://jod-six.vercel.app/sitemap.xml
+Sitemap: https://www.jodmeet.com/sitemap.xml
