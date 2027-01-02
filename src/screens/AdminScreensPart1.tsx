@@ -1600,6 +1600,52 @@ export const AdminScreensPart1: React.FC = () => {
                   <div className="text-[#6B5082] font-semibold">Registered Bio</div>
                   <div className="text-[#250842] font-medium mt-0.5">{viewingFemale.bio || 'No bio added'}</div>
                 </div>
+                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="text-[#6B5082] font-semibold">Nick Name &amp; DOB</div>
+                  <div className="text-[#250842] font-bold mt-0.5">
+                    {viewingFemale.nickname || viewingFemale.displayName} • {viewingFemale.dob || '—'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB]">
+                  <div className="text-[#6B5082] font-semibold">PAN Number &amp; UPI ID</div>
+                  <div className="text-[#250842] font-bold mt-0.5 break-all">
+                    PAN: {viewingFemale.panNumber || 'Not submitted'} • UPI: {viewingFemale.upiId || 'Not provided'}
+                  </div>
+                </div>
+                {viewingFemale.avatarUrl && (
+                  <div className="col-span-2 p-3 rounded-2xl bg-[#FFF6FB] border border-[#F5D8EB] flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(withAdminMediaToken(viewingFemale.avatarUrl))}
+                      className="cursor-pointer shrink-0 group"
+                    >
+                      <img
+                        src={withAdminMediaToken(viewingFemale.avatarUrl)}
+                        alt={viewingFemale.displayName}
+                        className="w-14 h-14 object-cover rounded-2xl border border-[#EED9F0] group-hover:opacity-90"
+                      />
+                    </button>
+                    <div>
+                      <div className="text-[#6B5082] font-semibold">Profile Image / Avatar</div>
+                      <div className="text-xs font-bold text-[#7200D7] mt-0.5">Click image to view full size</div>
+                    </div>
+                  </div>
+                )}
+                <div className="col-span-2 p-3 rounded-2xl bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0]">
+                  <div className="text-[#7200D7] font-semibold mb-1">
+                    Voice Verification Recording ({viewingFemale.voiceStatus || 'Verified'})
+                  </div>
+                  {viewingFemale.voiceVerificationUrl ? (
+                    <>
+                      {viewingFemale.voicePromptText && (
+                        <div className="text-[11px] text-[#5E4E70] italic mb-1.5">&ldquo;{viewingFemale.voicePromptText}&rdquo;</div>
+                      )}
+                      <audio controls src={withAdminMediaToken(viewingFemale.voiceVerificationUrl)} className="w-full h-9" />
+                    </>
+                  ) : (
+                    <div className="text-[#765C89]">No voice recording submitted</div>
+                  )}
+                </div>
                 {(() => {
                   const fBank = db.bankAccounts.find((b) => b.userId === viewingFemale.id && b.isPrimary) || db.bankAccounts.find((b) => b.userId === viewingFemale.id);
                   return (
@@ -1607,8 +1653,10 @@ export const AdminScreensPart1: React.FC = () => {
                       <div className="text-[#7200D7] font-semibold">Bank &amp; Payout Details</div>
                       <div className="text-[#250842] font-bold mt-0.5">
                         {fBank
-                          ? `${fBank.accountHolder} • ${fBank.bankName} (${fBank.accountNumberMasked}) • IFSC: ${fBank.ifsc}${fBank.upiId ? ` • UPI: ${fBank.upiId}` : ''}`
-                          : 'No bank / UPI details submitted yet'}
+                          ? `${fBank.accountHolder} • ${fBank.bankName} (${viewingFemale.bankAccountNumber || fBank.accountNumberMasked}) • IFSC: ${fBank.ifsc}${(fBank.upiId || viewingFemale.upiId) ? ` • UPI: ${fBank.upiId || viewingFemale.upiId}` : ''}`
+                          : viewingFemale.upiId
+                            ? `UPI: ${viewingFemale.upiId} (Bank details added at withdrawal)`
+                            : 'Bank details added at withdrawal'}
                       </div>
                     </div>
                   );
@@ -1668,17 +1716,20 @@ export const AdminScreensPart1: React.FC = () => {
 
     const cards = [
       { label: 'User ID', val: u.jodId },
-      { label: 'Name', val: `${u.name} (${u.displayName})` },
+      { label: 'Name & Nick Name', val: `${u.name} (${u.nickname || u.displayName})` },
       { label: 'Email & Mobile', val: `${u.email} • ${u.mobile || '—'}` },
-      { label: 'Age & City', val: `${u.age} yrs • ${u.city || '—'}` },
+      { label: 'Date of Birth & Age', val: `${u.dob || '—'} (${u.age} yrs • ${u.city || '—'})` },
+      { label: 'Languages', val: (u.languages || []).join(', ') || '—' },
+      { label: 'PAN Number', val: u.panNumber || 'Not submitted' },
+      { label: 'UPI ID', val: u.upiId || bank?.upiId || 'Not provided' },
       { label: 'Verification', val: u.verificationStatus },
       { label: 'Availability', val: u.availabilityStatus },
       { label: 'Rating', val: u.rating.toFixed(1) },
       { label: 'Available earnings', val: formatInr(u.availableEarnings) },
       { label: 'Lifetime earnings', val: formatInr(u.lifetimeEarnings) },
-      { label: 'Bank Account Holder', val: bank?.accountHolder || 'Not added' },
-      { label: 'Bank & Account No.', val: bank ? `${bank.bankName} (${bank.accountNumberMasked})` : 'Not added' },
-      { label: 'IFSC & UPI ID', val: bank ? `${bank.ifsc}${bank.upiId ? ` • ${bank.upiId}` : ''}` : 'Not added' },
+      { label: 'Bank Account Holder', val: bank?.accountHolder || 'Added at withdrawal' },
+      { label: 'Bank & Account No.', val: bank ? `${bank.bankName} (${u.bankAccountNumber || bank.accountNumberMasked})` : 'Added at withdrawal' },
+      { label: 'IFSC Code', val: bank?.ifsc || 'Added at withdrawal' },
       { label: 'Payout Verification', val: hasBank ? 'Verified' : 'Pending' },
     ];
 
@@ -1686,11 +1737,22 @@ export const AdminScreensPart1: React.FC = () => {
       <AdminLayout
         section="Users"
         title="Female profile detail"
-        subtitle="Review profile and creator activity"
+        subtitle="Review profile, verification details, and creator activity"
         primaryAction={{ label: 'Manage profile', onClick: () => navigate('A09', { userId: u.id }) }}
       >
         <div className="jod-gloss-card border border-[#EED9F0] rounded-[22px] sm:rounded-3xl shadow-[0_8px_24px_rgba(48,16,80,0.06)] p-6">
           <div className="grid md:grid-cols-2 gap-4 mb-6">
+            {u.voiceVerificationUrl && (
+              <div className="md:col-span-2 bg-gradient-to-br from-[#FFF1F8] to-[#F7EEFF] border border-[#EED9F0] rounded-2xl p-4">
+                <div className="text-xs text-[#7200D7] font-bold mb-1">
+                  Voice Verification Recording ({u.voiceStatus || 'Verified'})
+                </div>
+                {u.voicePromptText && (
+                  <p className="text-xs text-[#5E4E70] italic mb-1.5">&ldquo;{u.voicePromptText}&rdquo;</p>
+                )}
+                <audio controls src={withAdminMediaToken(u.voiceVerificationUrl)} className="w-full h-10" />
+              </div>
+            )}
             {cards.map((c) => (
               <div key={c.label} className="bg-[#FFF5FC]/70 border border-[#EED9F0] rounded-2xl p-4">
                 <div className="text-xs text-[#765C89] font-medium">{c.label}</div>
