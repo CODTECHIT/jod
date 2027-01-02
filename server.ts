@@ -39,7 +39,9 @@ async function generateOtp(key: string, email?: string, purpose: 'verification' 
   const code = String(Math.floor(100000 + Math.random() * 900000));
   await storeOtp(key, code);
   if (email) {
-    await sendOtpEmail(email, code, purpose);
+    void sendOtpEmail(email, code, purpose).catch((err) =>
+      console.error('[OTP] Background email send error:', err)
+    );
   }
   return code;
 }

@@ -295,15 +295,26 @@ const JodWorkspace: React.FC = () => {
   const {
     db,
     loading,
+    screenId,
     activePolicy,
     setActivePolicy,
   } = useJod();
+
+  const canRenderWithoutDb =
+    screenId === 'O01' ||
+    screenId === 'O02' ||
+    screenId === 'O03' ||
+    screenId === 'O04' ||
+    screenId === 'O05' ||
+    screenId === 'O06' ||
+    screenId === 'A00' ||
+    screenId === 'A01';
 
   return (
     <div className="h-dvh overflow-hidden jod-studio-bg text-[#2A0E46] flex flex-col">
       {/* Main Stage */}
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {loading || !db ? (
+        {(loading || !db) && !canRenderWithoutDb ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8">
             <JodLogo variant="stacked" className="h-24 w-auto animate-pulse" />
             <p className="text-[13px] font-semibold text-[#7A6A8C]">Loading JOD platform...</p>

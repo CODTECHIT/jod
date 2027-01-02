@@ -13,10 +13,16 @@ const LOGO_URL = `${APP_BASE_URL}/assets/jod-logo-horizontal.png`;
 const smtpTransporter =
   SMTP_USER && SMTP_PASS
     ? nodemailer.createTransport({
+        pool: true,
+        maxConnections: 5,
+        maxMessages: 100,
         host: SMTP_HOST,
         port: SMTP_PORT,
         secure: SMTP_PORT === 465,
         requireTLS: SMTP_PORT === 587,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
         auth: {
           user: SMTP_USER,
           pass: SMTP_PASS,
