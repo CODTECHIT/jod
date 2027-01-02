@@ -1998,6 +1998,24 @@ export const AdminScreensPart1: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  onClick={async () => {
+                    const uid = reviewingApp.id;
+                    const name = reviewingApp.displayName;
+                    try {
+                      await api(`/api/admin/users/${uid}`, { method: 'DELETE' });
+                      setDecisionNote('');
+                      setReviewingAppId(null);
+                      notify(`Deleted ${name} from database`, 'info');
+                    } catch (err: any) {
+                      notify(err?.message || 'Unable to delete creator', 'error');
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+                >
+                  Delete Creator
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setDecisionNote('');
                     setReviewingAppId(null);
@@ -2146,6 +2164,22 @@ export const AdminScreensPart1: React.FC = () => {
             <OutlineButton fullWidth={false} onClick={() => void decide('Rejected')} className="px-7">
               Reject
             </OutlineButton>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await api(`/api/admin/users/${applicant.id}`, { method: 'DELETE' });
+                  notify(`Deleted ${applicant.displayName} from database`, 'info');
+                  setDecisionNote('');
+                  navigate('A08');
+                } catch (err: any) {
+                  notify(err?.message || 'Unable to delete creator', 'error');
+                }
+              }}
+              className="px-7 py-3 rounded-full bg-rose-600 text-white font-display font-bold text-sm hover:bg-rose-700 transition cursor-pointer"
+            >
+              Delete Creator
+            </button>
             <OutlineButton fullWidth={false} onClick={() => navigate('A08')} className="px-7">
               Cancel / Back
             </OutlineButton>

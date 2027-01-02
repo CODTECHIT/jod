@@ -3250,6 +3250,9 @@ async function startServer() {
       return;
     }
     s.users = s.users.filter((u) => u.id !== target.id);
+    s.bankAccounts = s.bankAccounts.filter((b) => b.userId !== target.id);
+    s.requests = s.requests.filter((r) => r.maleId !== target.id && r.femaleId !== target.id);
+    s.notifications = s.notifications.filter((n) => n.userId !== target.id);
     store.addAudit(getAdminActor(req), 'Users', `Removed user ${target.displayName} (${target.jodId})`);
     store.commit('state:updated', { type: 'user-removed', userId: target.id });
     res.json({ ok: true });
