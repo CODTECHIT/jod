@@ -342,7 +342,12 @@ export const JodProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       if (token) headers.Authorization = `Bearer ${token}`;
       const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
-      const res = await fetch(url, { ...opts, headers });
+      let res: Response;
+      try {
+        res = await fetch(url, { ...opts, headers });
+      } catch {
+        throw new Error('Network error — please check your internet connection and try again.');
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || `Request failed (${res.status})`;

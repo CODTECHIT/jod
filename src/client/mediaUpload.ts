@@ -14,15 +14,20 @@ export async function uploadMediaFile(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const signRes = await fetch(`${API_BASE}/api/media/upload-url`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      folder,
-      contentType: file.type || 'image/jpeg',
-      fileSize: file.size,
-    }),
-  });
+  let signRes: Response;
+  try {
+    signRes = await fetch(`${API_BASE}/api/media/upload-url`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        folder,
+        contentType: file.type || 'image/jpeg',
+        fileSize: file.size,
+      }),
+    });
+  } catch {
+    throw new Error('Network error while preparing upload. Please check your connection and try again.');
+  }
 
   if (!signRes.ok) {
     const err = await signRes.json().catch(() => ({}));
@@ -35,13 +40,18 @@ export async function uploadMediaFile(
     assetUrl: string;
   };
 
-  const putRes = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': file.type || 'image/jpeg',
-    },
-    body: file,
-  });
+  let putRes: Response;
+  try {
+    putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': file.type || 'image/jpeg',
+      },
+      body: file,
+    });
+  } catch {
+    throw new Error('Network error while uploading media. Please try again.');
+  }
 
   if (!putRes.ok) {
     throw new Error('Media upload failed. Please try again.');

@@ -104,7 +104,14 @@ async function startServer() {
       origin: (origin, cb) => {
         if (!origin) return cb(null, true);
         const clean = origin.replace(/\/+$/, '');
-        if (allowedOrigins.has(clean)) return cb(null, true);
+        if (
+          allowedOrigins.has(clean) ||
+          clean === 'https://jodmeet.com' ||
+          clean === 'https://www.jodmeet.com' ||
+          (clean.startsWith('https://') && clean.endsWith('.vercel.app'))
+        ) {
+          return cb(null, true);
+        }
         return cb(new Error('Not allowed by CORS'));
       },
       credentials: true,
