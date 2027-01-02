@@ -463,6 +463,9 @@ async function startServer() {
         }
       }
       const signedUrl = await createPresignedViewUrl(key);
+      if (!key.startsWith('kyc/')) {
+        res.setHeader('Cache-Control', 'public, max-age=1800');
+      }
       res.redirect(302, signedUrl);
     } catch {
       res.status(404).json({ error: 'Media not found' });
