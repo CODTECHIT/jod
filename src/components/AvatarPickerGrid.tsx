@@ -40,7 +40,7 @@ export const AvatarPickerGrid: React.FC<AvatarPickerGridProps> = ({
               }`}
             >
               <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-[#F7ECFF]">
-                <img src={item.url} alt={item.label} className="w-full h-full object-cover" />
+                <img src={item.url} alt={item.label} loading="eager" decoding="async" className="w-full h-full object-cover" />
                 {isSelected && (
                   <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full jod-gradient text-white flex items-center justify-center shadow">
                     <Check className="w-3 h-3 stroke-[3]" />
